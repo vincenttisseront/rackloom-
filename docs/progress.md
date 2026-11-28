@@ -602,7 +602,8 @@ Les décisions marquées « décidé » sont tranchées ; les autres restent ouv
 - Migration Alembic **`0036`** (`down_revision=0035` après Rudder RAC-36) : `oidc_settings`, `oidc_group_mappings`, `oidc_flow_states`, `role_bindings.binding_source`.
 - Authlib code + PKCE ; Dex Compose (`compose/compose.oidc.yaml`, issuer `https://localhost:8443/dex`) ; admin `/admin/sso` ; `rackloom oidc seed-lab|status`.
 - F12 branché sur IdP (`acr` / `auth_time`) ; F14 inchangé avec Dex arrêté.
-- Preuves : `tests/integration/test_lot4_oidc.py`, `tests/unit/test_lot4_oidc_crypto.py`, e2e `105-lot4-oidc.spec.ts`.
+- Preuves unit/intégration (FakeOidc) : `tests/integration/test_lot4_oidc.py`, `tests/unit/test_lot4_oidc_crypto.py` — **testé localement**. `compose.oidc.yaml` n'est pas requis pour `make test`.
+- E2e navigateur↔Dex (`web/e2e/105-lot4-oidc.spec.ts`) : **skip CI** — après login Dex, `GET /auth/oidc/callback` reste sans redirect (~60 s) sur les SHA `7945081` / `b5a3650` / `9fa5773` malgré IdP hors txn, timeouts courts, `trust_env=False`, `NO_PROXY`, Dex dans T25. Aucun log `api`/`dex` dans le job. Niveau parcours navigateur Dex : **non vérifié** (suivi ouvert).
 - **IdP d'entreprise : non vérifié** (D2).
 
 ## Prochain jalon
@@ -612,3 +613,4 @@ Les décisions marquées « décidé » sont tranchées ; les autres restent ouv
 3. Atelier AT02–AT04.
 4. IdP d'entreprise (hors D2) pour caler F12/F14/F41/F59 en conditions réelles.
 5. Laboratoire vSphere réel : remplir `docs/lab-vsphere-checklist.md` après autorisation Vincent ; alors seulement monter le niveau de preuve. Double validation de publication : décision Vincent sur l'ADR-0010.
+6. **Suivi Lot 4** : réactiver e2e `105-lot4-oidc` une fois le hang callback Dex diagnostiqué (dump `docker compose logs api dex caddy` à l'échec CI ; vérifier que l'échange token n'emprunte pas Caddy depuis `api`).

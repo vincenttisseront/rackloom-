@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 from urllib.parse import urlencode
 
@@ -16,6 +17,7 @@ from ..identity import service as identity
 from .deps import authenticate, check_origin, csrf_guard, session_token, unit_of_work
 
 router = APIRouter(tags=["auth"])
+log = logging.getLogger("rackloom.api.auth")
 
 
 class Strict(BaseModel):
@@ -196,6 +198,10 @@ def oidc_callback(
     except ApiError as exc:
         q = urlencode({"oidc_error": exc.code})
         return RedirectResponse(f"/connexion?{q}", status_code=302)
+    except Exception:
+        # Évite une page 500 figée sur /auth/oidc/callback (navigateur sans redirect).
+        log.exception("oidc callback unexpected failure")
+        return RedirectResponse("/connexion?oidc_error=callback_failed", status_code=302)
 
 
 @router.post("/auth/logout", dependencies=[Depends(csrf_guard)])
