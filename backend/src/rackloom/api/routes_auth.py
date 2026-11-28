@@ -126,8 +126,11 @@ def oidc_login(
     return_to: str | None = Query(default=None, max_length=500),
 ) -> RedirectResponse:
     """Démarre le flux OIDC (code + PKCE) ; redirige vers l'IdP."""
-    with unit_of_work(request, anonymous=True) as u:
-        flow = oidc.begin_flow(u.conn, purpose="login", return_to=return_to)
+    try:
+        with unit_of_work(request, anonymous=True) as u:
+            flow = oidc.begin_flow(u.conn, purpose="login", return_to=return_to)
+    except ApiError:
+        raise
     return RedirectResponse(flow["authorization_url"], status_code=302)
 
 
@@ -158,7 +161,10 @@ def oidc_callback(
     error: str | None = Query(default=None),
     error_description: str | None = Query(default=None),
 ) -> RedirectResponse:
-    """Callback OIDC : échange le code, pose le cookie (login) ou élève la session (reauth)."""
+    """Callback OIDC : échange le code, pose le cookie (login) ou élève la session (reauth).
+
+    Les appels IdP (discovery/token/jwks) sont hors transaction DB (invariant 15).
+    """
     if error:
         # Ne pas renvoyer error_description brut (peut être verbeux) ; code seulement.
         q = urlencode({"oidc_error": error[:80]})
@@ -168,10 +174,15 @@ def oidc_callback(
 
     try:
         with unit_of_work(request, anonymous=True) as u:
-            session, meta = oidc.complete_callback(
+            flow, row = oidc.claim_callback_flow(u.conn, state=state)
+        # Hors UoW : pas de connexion Postgres ouverte pendant l'appel fournisseur.
+        claims = oidc.redeem_authorization_code(row, flow, code)
+        with unit_of_work(request, anonymous=True) as u:
+            session, meta = oidc.finish_callback(
                 u.conn,
-                code=code,
-                state=state,
+                flow=flow,
+                row=row,
+                claims=claims,
                 previous_token=session_token(request),
             )
             return_to = oidc.safe_return_to(meta.get("return_to"))

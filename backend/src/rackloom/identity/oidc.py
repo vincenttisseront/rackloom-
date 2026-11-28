@@ -37,10 +37,11 @@ from .reauth import ACR_RANK, DEFAULT_MAX_AGE
 log = logging.getLogger("rackloom.oidc")
 
 FLOW_TTL = timedelta(minutes=10)
-DISCOVERY_TIMEOUT = 5.0
-TOKEN_TIMEOUT = 15.0
-PROBE_TIMEOUT = 3.0
-
+# Timeouts courts et explicites : un connect qui traîne ne doit pas bloquer le worker ASGI.
+_HTTP_TIMEOUT = httpx.Timeout(connect=3.0, read=10.0, write=10.0, pool=3.0)
+DISCOVERY_TIMEOUT = _HTTP_TIMEOUT
+TOKEN_TIMEOUT = _HTTP_TIMEOUT
+PROBE_TIMEOUT = httpx.Timeout(connect=2.0, read=3.0, write=3.0, pool=2.0)
 # ACR IdP courants mappés vers le vocabulaire Rackloom.
 ACR_ALIASES = {
     "pwd": "pwd",
@@ -315,23 +316,31 @@ def _discovery_url(issuer: str) -> str:
 
 
 def _internalize_endpoint(url: str, issuer: str) -> str:
-    """Réécrit token/jwks vers la base interne ; laisse authorization_endpoint public.
+    """Réécrit token/jwks vers la base interne Compose ; laisse authorization public.
 
-    Réécrit par *chemin* (pas seulement si le préfixe public matche) : la discovery
-    frappée via `http://dex:5556` peut renvoyer des hôtes internes ou publics.
+    1. Préfixe issuer public → base interne + même suffixe (cas Dex classique).
+    2. Hôte déjà loopback / interne → conserve le chemin sous la base interne.
+    Hors Compose (`oidc_internal_base` vide) : no-op — FakeOidc en tests unitaires.
     """
-    internal = get_settings().oidc_internal_base
+    internal = (get_settings().oidc_internal_base or "").rstrip("/")
     if not internal:
         return url
+    public_prefix = issuer.rstrip("/")
+    issuer_path = urlparse(issuer).path.rstrip("/") or ""
+    internal_prefix = internal + issuer_path
+    if url.startswith(public_prefix):
+        return internal_prefix + url[len(public_prefix) :]
     parsed = urlparse(url)
     if not parsed.scheme or not parsed.path:
         return url
-    # Conserves path+query ; force host interne HTTP (TLS seulement sur Caddy).
-    q = f"?{parsed.query}" if parsed.query else ""
-    return internal.rstrip("/") + parsed.path + q
+    internal_host = urlparse(internal).hostname
+    if parsed.hostname in {"localhost", "127.0.0.1", "dex", internal_host}:
+        q = f"?{parsed.query}" if parsed.query else ""
+        return internal + parsed.path + q
+    return url
 
 
-def probe_idp(conn: Conn, *, timeout: float = PROBE_TIMEOUT) -> dict[str, Any]:
+def probe_idp(conn: Conn, *, timeout: httpx.Timeout | float = PROBE_TIMEOUT) -> dict[str, Any]:
     """Vérifie la joignabilité de l'IdP (discovery). N'écrit aucun secret dans les logs."""
     row = get_settings_row(conn)
     if not row["issuer_url"]:
@@ -362,20 +371,24 @@ def _discovery(issuer: str) -> dict[str, Any]:
         data = resp.json()
     # Issuer public configuré (celui des id_token) — pas l'hôte interne de discovery.
     data["issuer"] = issuer.rstrip("/")
-    internal = get_settings().oidc_internal_base
+    internal = (get_settings().oidc_internal_base or "").strip()
     # token + jwks : joignables depuis l'API ; authorization : navigateur (issuer public).
     if "token_endpoint" in data:
         data["token_endpoint"] = _internalize_endpoint(str(data["token_endpoint"]), issuer)
     if "jwks_uri" in data:
         data["jwks_uri"] = _internalize_endpoint(str(data["jwks_uri"]), issuer)
-    # En Compose : forcer authorization via l'origine publique (Caddy → Dex).
-    # Hors Compose (FakeOidc en tests) : conserver l'URL renvoyée par l'IdP.
+    # En Compose : si Dex a renvoyé un hôte interne pour authorize, forcer l'origine publique.
+    # Hors Compose (FakeOidc) : conserver l'URL renvoyée par l'IdP (localhost éphémère).
     if internal:
         auth_ep = data.get("authorization_endpoint")
         if isinstance(auth_ep, str) and auth_ep:
-            path = urlparse(auth_ep).path
-            if path.startswith("/"):
-                data["authorization_endpoint"] = get_settings().public_origin.rstrip("/") + path
+            parsed = urlparse(auth_ep)
+            public = get_settings().public_origin.rstrip("/")
+            if parsed.hostname in {"dex", urlparse(internal).hostname} or (
+                parsed.hostname in {"localhost", "127.0.0.1"} and not auth_ep.startswith(public)
+            ):
+                path = parsed.path or "/"
+                data["authorization_endpoint"] = public + path
     return data
 
 
@@ -463,6 +476,17 @@ def begin_flow(
     return {"authorization_url": url, "state": state}
 
 
+def _idp_headers(target_url: str, issuer: str) -> dict[str, str]:
+    """Host public de l'issuer si on frappe l'hôte interne (Dex derrière Caddy)."""
+    headers = {"Accept": "application/json"}
+    internal = (get_settings().oidc_internal_base or "").strip()
+    if internal and str(target_url).startswith(internal.rstrip("/")):
+        host = urlparse(issuer).netloc
+        if host:
+            headers["Host"] = host
+    return headers
+
+
 def _exchange_code(row: dict[str, Any], disco: dict[str, Any], code: str, verifier: str) -> dict[str, Any]:
     token_ep = disco["token_endpoint"]
     data = {
@@ -472,7 +496,7 @@ def _exchange_code(row: dict[str, Any], disco: dict[str, Any], code: str, verifi
         "client_id": row["client_id"],
         "code_verifier": verifier,
     }
-    headers = {"Accept": "application/json"}
+    headers = _idp_headers(str(token_ep), str(row["issuer_url"] or disco.get("issuer") or ""))
     verify = not str(token_ep).startswith("http://")
     with httpx.Client(timeout=TOKEN_TIMEOUT, verify=verify) as client:
         if row["client_secret_enc"]:
@@ -498,8 +522,9 @@ def _load_jwks(disco: dict[str, Any]) -> Any:
     if not jwks_uri:
         raise ApiError(502, "idp_misconfigured", "jwks_uri absent")
     verify = not str(jwks_uri).startswith("http://")
+    headers = _idp_headers(str(jwks_uri), str(disco.get("issuer") or ""))
     with httpx.Client(timeout=DISCOVERY_TIMEOUT, verify=verify) as client:
-        resp = client.get(jwks_uri)
+        resp = client.get(jwks_uri, headers=headers)
         resp.raise_for_status()
         return JsonWebKey.import_key_set(resp.json())
 
@@ -642,17 +667,8 @@ def _upsert_user(conn: Conn, email: str, display_name: str, subject: str) -> dic
     return dict(created)
 
 
-def complete_callback(
-    conn: Conn,
-    *,
-    code: str,
-    state: str,
-    previous_token: str | None = None,
-) -> tuple[Any, dict[str, Any]]:
-    """Échange le code, crée/élève la session. Renvoie (NewSession|None, meta).
-
-    Pour purpose=login : NewSession. Pour purpose=reauth : None + meta (session mise à jour).
-    """
+def claim_callback_flow(conn: Conn, *, state: str) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Phase 1 callback : consomme le state en base. Aucun appel IdP (invariant 15)."""
     flow = conn.execute(
         "SELECT * FROM oidc_flow_states WHERE state = %s FOR UPDATE",
         (state,),
@@ -661,11 +677,18 @@ def complete_callback(
         conn.execute("DELETE FROM oidc_flow_states WHERE state = %s", (state,))
         raise ApiError(400, "oidc_state_invalid", "état OIDC absent ou expiré")
     conn.execute("DELETE FROM oidc_flow_states WHERE state = %s", (state,))
-
     row = get_settings_row(conn)
     if not enabled(conn):
         raise ApiError(404, "oidc_disabled", "SSO OIDC désactivé")
+    return dict(flow), dict(row)
 
+
+def redeem_authorization_code(
+    row: dict[str, Any],
+    flow: dict[str, Any],
+    code: str,
+) -> dict[str, Any]:
+    """Phase 2 callback : discovery + échange + vérif id_token. Hors transaction DB."""
     try:
         disco = _discovery(row["issuer_url"])
         token_resp = _exchange_code(row, disco, code, flow["code_verifier"])
@@ -679,13 +702,30 @@ def complete_callback(
     if not id_token or not isinstance(id_token, str):
         raise ApiError(401, "oidc_missing_id_token", "id_token absent")
 
-    claims = _verify_id_token(
-        id_token,
-        disco=disco,
-        client_id=row["client_id"],
-        nonce=flow["nonce"],
-    )
+    try:
+        claims = _verify_id_token(
+            id_token,
+            disco=disco,
+            client_id=row["client_id"],
+            nonce=flow["nonce"],
+        )
+    except ApiError:
+        raise
+    except Exception as exc:
+        log.warning("oidc callback verify failed")
+        raise ApiError(503, "idp_unreachable", "IdP injoignable lors de la vérification") from exc
+    return claims
 
+
+def finish_callback(
+    conn: Conn,
+    *,
+    flow: dict[str, Any],
+    row: dict[str, Any],
+    claims: dict[str, Any],
+    previous_token: str | None = None,
+) -> tuple[Any, dict[str, Any]]:
+    """Phase 3 callback : crée/élève la session. Aucun appel IdP."""
     email = str(claims.get(row["email_claim"]) or claims.get("email") or "").strip().lower()
     if not email or "@" not in email:
         raise ApiError(422, "oidc_email_required", "revendication e-mail absente côté IdP")

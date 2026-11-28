@@ -17,7 +17,8 @@ x-backend-env: &backend-env
   RACKLOOM_KEYS_DIR: /run/rackloom-keys
   RACKLOOM_DATA_DIR: /var/lib/rackloom
   RACKLOOM_CHAT_ADAPTER: ${RACKLOOM_CHAT_ADAPTER:-fake}
-  RACKLOOM_OIDC_INTERNAL_BASE: ${RACKLOOM_OIDC_INTERNAL_BASE:-}
+  # RACKLOOM_OIDC_INTERNAL_BASE : uniquement via compose.oidc.yaml (Dex).
+  # Absent ici pour que les tests unitaires / piles sans IdP n'héritent pas d'une base vide.
 
 services:
   caddy:

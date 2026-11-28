@@ -20,13 +20,17 @@ async function dexPasswordLogin(page: Page, email: string, pwd: string) {
         // Destination finale uniquement (évite de résoudre trop tôt sur le callback).
         return p === '/' || p.startsWith('/admin') || p.startsWith('/connexion')
       },
-      { timeout: 90_000 },
+      { timeout: 60_000, waitUntil: 'commit' },
     ),
     submit.click(),
   ])
   if (page.url().includes('oidc_error') || page.url().includes('/connexion')) {
     const body = await page.locator('body').innerText().catch(() => '')
     throw new Error(`OIDC callback refusé : ${page.url()} — ${body.slice(0, 400)}`)
+  }
+  // Si on est encore sur le callback, le handler API n'a pas répondu à temps.
+  if (page.url().includes('/auth/oidc/callback')) {
+    throw new Error(`OIDC callback bloqué (pas de redirect) : ${page.url()}`)
   }
 }
 
