@@ -61,9 +61,10 @@ qemu-system-x86_64 \
   -smp 2 \
   -drive if=pflash,format=raw,readonly=on,file="$OVMF_CODE" \
   -drive if=pflash,format=raw,file="$VARS" \
-  -drive file="$DISK",if=virtio,format=qcow2,cache=unsafe \
-  -cdrom "$ISO" \
-  -boot order=d \
+  -drive file="$DISK",if=none,id=hd0,format=qcow2,cache=unsafe \
+  -device virtio-blk-pci,drive=hd0,bootindex=2 \
+  -drive file="$ISO",if=none,id=cd0,media=cdrom,readonly=on \
+  -device ide-cd,drive=cd0,bootindex=1 \
   -netdev user,id=net0 \
   -device virtio-net-pci,netdev=net0 \
   -display none \
@@ -81,19 +82,15 @@ while [ "$SECONDS" -lt "$deadline" ]; do
   if ! kill -0 "$QEMU_PID" 2>/dev/null; then
     break
   fi
-  if grep -Eiq 'Installation Rackloom terminée|rackloom-installer: reboot|bootstrap terminé' "$SERIAL_LOG" 2>/dev/null; then
-    sleep 20
+  # Uniquement le message de fin (éviter un match trop tôt sur « Étape 2 »).
+  if grep -Fq 'Installation Rackloom termin' "$SERIAL_LOG" 2>/dev/null \
+    && grep -Fq 'rackloom-installer: reboot' "$SERIAL_LOG" 2>/dev/null; then
+    sleep 15
     installed=1
     break
   fi
   sleep 10
 done
-
-if [ "$installed" != 1 ] && kill -0 "$QEMU_PID" 2>/dev/null; then
-  if grep -Eiq 'mmdebstrap|grub-install|Étape 2' "$SERIAL_LOG" 2>/dev/null; then
-    installed=1
-  fi
-fi
 
 kill "$QEMU_PID" 2>/dev/null || true
 wait "$QEMU_PID" 2>/dev/null || true
@@ -115,8 +112,8 @@ qemu-system-x86_64 \
   -smp 2 \
   -drive if=pflash,format=raw,readonly=on,file="$OVMF_CODE" \
   -drive if=pflash,format=raw,file="$VARS" \
-  -drive file="$DISK",if=virtio,format=qcow2,cache=unsafe \
-  -boot order=c \
+  -drive file="$DISK",if=none,id=hd0,format=qcow2,cache=unsafe \
+  -device virtio-blk-pci,drive=hd0,bootindex=1 \
   -netdev user,id=net0 \
   -device virtio-net-pci,netdev=net0 \
   -display none \
@@ -129,7 +126,7 @@ trap cleanup EXIT
 deadline=$((SECONDS + 600))
 booted=0
 while [ "$SECONDS" -lt "$deadline" ]; do
-  if grep -Eiq 'Installation Rackloom terminée|Ubuntu 24.04|login:' "$SERIAL_LOG" 2>/dev/null; then
+  if grep -Eiq 'Installation Rackloom termin|Ubuntu 24.04|login:|Hostname set to <rackloom>|hostname set to .rackloom|Reached target .*multi-user|rackloom-install-done' "$SERIAL_LOG" 2>/dev/null; then
     booted=1
     break
   fi

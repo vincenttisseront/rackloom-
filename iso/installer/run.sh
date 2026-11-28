@@ -125,7 +125,7 @@ bash "$SELF_DIR/grub-install.sh" "$DISK_PATH"
 # Message immédiat sur la console live
 {
   printf '\n========================================\n'
-  printf '  Installation Rackloom terminée\n'
+  printf '  Installation Rackloom terminee\n'
   printf '  Redémarrage… retirez le média ISO.\n'
   printf '========================================\n\n'
 } | tee /dev/console 2>/dev/null || true

@@ -257,16 +257,24 @@ for unit in snap.subiquity.subiquity-server.service snap.subiquity.subiquity-ser
   ln -sfn /dev/null "$OVERLAY_DIR/etc/systemd/system/$unit"
 done
 
-# Empêcher serial-getty de lancer Subiquity ; getty classique.
+# Remplacer Subiquity sur la console série par l'installateur Rackloom.
+mkdir -p "$OVERLAY_DIR/usr/lib/systemd/system/serial-getty@.service.d" \
+  "$OVERLAY_DIR/usr/lib/systemd/system/getty@.service.d"
 cat >"$OVERLAY_DIR/usr/lib/systemd/system/serial-getty@.service.d/subiquity-serial.conf" <<'EOV'
 [Unit]
-Description=Serial Getty on %I (Rackloom — pas Subiquity)
+Description=Rackloom installer on serial %I
 StartLimitInterval=0
 
 [Service]
 Environment=
 ExecStart=
-ExecStart=-/sbin/agetty -o '-p -- \\u' --keep-baud 115200,57600,38400,9600 %I $TERM
+ExecStart=-/sbin/agetty -n -l /rackloom/installer/console-entry.sh %I $TERM
+Type=idle
+EOV
+cat >"$OVERLAY_DIR/usr/lib/systemd/system/getty@.service.d/autologin.conf" <<'EOV'
+[Service]
+ExecStart=
+ExecStart=-/sbin/agetty --noclear -n -l /rackloom/installer/console-entry.sh %I $TERM
 EOV
 
 cp -a "$PAYLOAD_DST/installer/." "$OVERLAY_DIR/rackloom/installer/"
@@ -280,8 +288,7 @@ if [ -x /usr/bin/mmdebstrap ]; then
 fi
 cp -a "$ROOT/iso/installer/systemd/rackloom-installer.service" \
   "$OVERLAY_DIR/etc/systemd/system/rackloom-installer.service"
-ln -sfn /etc/systemd/system/rackloom-installer.service \
-  "$OVERLAY_DIR/etc/systemd/system/multi-user.target.wants/rackloom-installer.service"
+# Démarrage via getty/serial (console-entry.sh) — pas d'unité oneshot en parallèle.
 
 # Lien /cdrom/rackloom/tool-debs pour ensure_tools (cdrom monté séparément ; copie aussi sous /rackloom).
 OVERLAY_SQ="$EXTRACT/casper/ubuntu-server-minimal.ubuntu-server.installer.rackloom.squashfs"

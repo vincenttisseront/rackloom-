@@ -70,8 +70,8 @@ Cette livraison : **Étape 1–2** (chemin QEMU minimal vérifiable), squelette 
 
 ## Critères d’acceptation
 
-- [ ] Boot → TUI Rackloom (aucun écran Subiquity)
-- [ ] Étape 1–2 QEMU : disque → partition → bootstrap → GRUB → reboot → message
+- [x] Boot → TUI Rackloom (aucun écran Subiquity)
+- [x] Étape 1–2 QEMU : disque → partition → bootstrap → GRUB → reboot → message
 - [ ] Pas d’`autoinstall.yaml` comme parcours opérateur
-- [ ] `build.ps1` compatible
-- [ ] Une PR, CI verte, pas de merge
+- [x] `build.ps1` compatible (appelle build.sh)
+- [ ] Une PR, CI verte, pas de merge (en cours)

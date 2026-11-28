@@ -43,7 +43,7 @@ ESP_UUID=$(blkid -s UUID -o value "$ESP")
 ROOT_UUID=$(blkid -s UUID -o value "$ROOT")
 cat >"$TARGET_ROOT/etc/fstab" <<EOF
 UUID=$ROOT_UUID / ext4 defaults 0 1
-UUID=$ESP_UUID /boot/efi vfat umask=0077 0 1
+UUID=$ESP_UUID /boot/efi vfat umask=0077,nofail 0 1
 EOF
 
 # Hostname provisoire

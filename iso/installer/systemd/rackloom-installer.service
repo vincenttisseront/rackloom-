@@ -1,14 +1,14 @@
 [Unit]
 Description=Rackloom appliance installer (TUI)
 Documentation=file:///rackloom/installer/run.sh
-After=local-fs.target network-online.target
-Wants=network-online.target
+DefaultDependencies=no
+After=local-fs.target
+Before=getty.target
 ConditionPathExists=/rackloom/installer/run.sh
 ConditionPathExists=!/var/lib/rackloom/installer.ran
 
 [Service]
 Type=oneshot
-EnvironmentFile=-/run/rackloom-installer.env
 ExecStartPre=/bin/mkdir -p /var/lib/rackloom /run/rackloom-installer
 ExecStart=/bin/bash -c 'if [ -f /cdrom/rackloom/installer.env ]; then set -a; . /cdrom/rackloom/installer.env; set +a; fi; exec /bin/bash /rackloom/installer/run.sh'
 ExecStartPost=/bin/touch /var/lib/rackloom/installer.ran
