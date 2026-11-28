@@ -4541,7 +4541,7 @@
     },
     "/api/v1/auth/oidc/callback": {
       "get": {
-        "description": "Callback OIDC : échange le code, pose le cookie (login) ou élève la session (reauth).",
+        "description": "Callback OIDC : échange le code, pose le cookie (login) ou élève la session (reauth).\n\nLes appels IdP (discovery/token/jwks) sont hors transaction DB (invariant 15).",
         "operationId": "oidc_callback_api_v1_auth_oidc_callback_get",
         "parameters": [
           {

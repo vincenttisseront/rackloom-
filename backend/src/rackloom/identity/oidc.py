@@ -349,7 +349,8 @@ def probe_idp(conn: Conn, *, timeout: httpx.Timeout | float = PROBE_TIMEOUT) -> 
     try:
         # Dex en Compose parle HTTP en interne ; TLS seulement sur Caddy.
         verify = not url.startswith("http://")
-        with httpx.Client(timeout=timeout, verify=verify) as client:
+        to = timeout if isinstance(timeout, httpx.Timeout) else PROBE_TIMEOUT
+        with _idp_client(verify=verify, timeout=to) as client:
             resp = client.get(url)
         if resp.status_code != 200:
             return {"reachable": False, "code": "http_error", "status": resp.status_code}
@@ -365,7 +366,7 @@ def probe_idp(conn: Conn, *, timeout: httpx.Timeout | float = PROBE_TIMEOUT) -> 
 def _discovery(issuer: str) -> dict[str, Any]:
     url = _discovery_url(issuer)
     verify = not url.startswith("http://")
-    with httpx.Client(timeout=DISCOVERY_TIMEOUT, verify=verify) as client:
+    with _idp_client(verify=verify, timeout=DISCOVERY_TIMEOUT) as client:
         resp = client.get(url)
         resp.raise_for_status()
         data = resp.json()
@@ -476,15 +477,9 @@ def begin_flow(
     return {"authorization_url": url, "state": state}
 
 
-def _idp_headers(target_url: str, issuer: str) -> dict[str, str]:
-    """Host public de l'issuer si on frappe l'hôte interne (Dex derrière Caddy)."""
-    headers = {"Accept": "application/json"}
-    internal = (get_settings().oidc_internal_base or "").strip()
-    if internal and str(target_url).startswith(internal.rstrip("/")):
-        host = urlparse(issuer).netloc
-        if host:
-            headers["Host"] = host
-    return headers
+def _idp_client(*, verify: bool, timeout: httpx.Timeout) -> httpx.Client:
+    """Client IdP : trust_env=False pour ne pas suivre HTTP(S)_PROXY (CI / Compose)."""
+    return httpx.Client(timeout=timeout, verify=verify, trust_env=False)
 
 
 def _exchange_code(row: dict[str, Any], disco: dict[str, Any], code: str, verifier: str) -> dict[str, Any]:
@@ -496,9 +491,9 @@ def _exchange_code(row: dict[str, Any], disco: dict[str, Any], code: str, verifi
         "client_id": row["client_id"],
         "code_verifier": verifier,
     }
-    headers = _idp_headers(str(token_ep), str(row["issuer_url"] or disco.get("issuer") or ""))
+    headers = {"Accept": "application/json"}
     verify = not str(token_ep).startswith("http://")
-    with httpx.Client(timeout=TOKEN_TIMEOUT, verify=verify) as client:
+    with _idp_client(verify=verify, timeout=TOKEN_TIMEOUT) as client:
         if row["client_secret_enc"]:
             _ensure_keys_for_tests(get_settings().keys_dir)
             secret = decrypt_client_secret(bytes(row["client_secret_enc"]))
@@ -522,9 +517,8 @@ def _load_jwks(disco: dict[str, Any]) -> Any:
     if not jwks_uri:
         raise ApiError(502, "idp_misconfigured", "jwks_uri absent")
     verify = not str(jwks_uri).startswith("http://")
-    headers = _idp_headers(str(jwks_uri), str(disco.get("issuer") or ""))
-    with httpx.Client(timeout=DISCOVERY_TIMEOUT, verify=verify) as client:
-        resp = client.get(jwks_uri, headers=headers)
+    with _idp_client(verify=verify, timeout=DISCOVERY_TIMEOUT) as client:
+        resp = client.get(jwks_uri, headers={"Accept": "application/json"})
         resp.raise_for_status()
         return JsonWebKey.import_key_set(resp.json())
 

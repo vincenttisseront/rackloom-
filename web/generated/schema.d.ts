@@ -1668,6 +1668,8 @@ export interface paths {
         /**
          * Oidc Callback
          * @description Callback OIDC : échange le code, pose le cookie (login) ou élève la session (reauth).
+         *
+         *     Les appels IdP (discovery/token/jwks) sont hors transaction DB (invariant 15).
          */
         get: operations["oidc_callback_api_v1_auth_oidc_callback_get"];
         put?: never;

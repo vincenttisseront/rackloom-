@@ -22,12 +22,17 @@ services:
   api:
     environment:
       RACKLOOM_OIDC_INTERNAL_BASE: http://dex:5556
+      # Évite qu'un proxy CI intercepte les appels Docker-internes vers Dex.
+      NO_PROXY: dex,caddy,postgres,localhost,127.0.0.1
+      no_proxy: dex,caddy,postgres,localhost,127.0.0.1
     depends_on:
       - dex
 
   cli:
     environment:
       RACKLOOM_OIDC_INTERNAL_BASE: http://dex:5556
+      NO_PROXY: dex,caddy,postgres,localhost,127.0.0.1
+      no_proxy: dex,caddy,postgres,localhost,127.0.0.1
 
   caddy:
     depends_on:
