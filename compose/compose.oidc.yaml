@@ -1,0 +1,39 @@
+# Overlay Lot 4 : IdP OIDC local (Dex). À inclure seulement pour démo / e2e OIDC.
+# Mot de passe IdP labo (Dex) : rackloom-oidc-lab — distinct des comptes locaux F14.
+# Pas de profile Compose : `depends_on: dex` sur api/caddy exige un service toujours défini.
+# Les tests unitaires / FakeOidc n'incluent pas ce fichier (pas de Dex requis).
+
+services:
+  dex:
+    image: ghcr.io/dexidp/dex:v2.43.1
+    user: "1001:1001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    networks: [core]
+    command: ["dex", "serve", "/etc/dex/config.yaml"]
+    volumes:
+      - ./dex/config.yaml:/etc/dex/config.yaml:ro
+    tmpfs: ["/tmp:rw,noexec,nosuid,size=32m"]
+    # Image distroless : pas de wget/curl. La readiness est sondée après T25
+    # par `rackloom oidc status` (scripts/smoke-d1.py).
+
+  api:
+    environment:
+      RACKLOOM_OIDC_INTERNAL_BASE: http://dex:5556
+      # Évite qu'un proxy CI intercepte les appels Docker-internes vers Dex.
+      NO_PROXY: dex,caddy,postgres,localhost,127.0.0.1
+      no_proxy: dex,caddy,postgres,localhost,127.0.0.1
+    depends_on:
+      - dex
+
+  cli:
+    environment:
+      RACKLOOM_OIDC_INTERNAL_BASE: http://dex:5556
+      NO_PROXY: dex,caddy,postgres,localhost,127.0.0.1
+      no_proxy: dex,caddy,postgres,localhost,127.0.0.1
+
+  caddy:
+    depends_on:
+      - dex

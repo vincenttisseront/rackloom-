@@ -15,6 +15,7 @@ en double.
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import subprocess
 import sys
@@ -30,11 +31,15 @@ ROOT = Path(__file__).resolve().parents[1]
 BASE = "https://localhost:8443"
 API = f"{BASE}/api/v1"
 TIMEOUT_S = 600
-APPLIANCE = ["caddy", "api", "worker", "launcher", "postgres"]
+# Inclure dex : après T25, un Dex orphelin reste sur l'ancien réseau core et
+# l'API recrée ne peut plus joindre l'IdP (callback / discovery en échec).
+APPLIANCE = ["caddy", "api", "worker", "launcher", "postgres", "dex"]
 
 
 def compose(*args: str) -> None:
-    files = ["compose/compose.yaml", "compose/compose.demo.yaml"]
+    # Toujours inclure compose.oidc.yaml (Dex) : sinon T25 recrée api sans
+    # RACKLOOM_OIDC_INTERNAL_BASE et laisse dex orphelin.
+    files = ["compose/compose.yaml", "compose/compose.demo.yaml", "compose/compose.oidc.yaml"]
     if os.environ.get("RACKLOOM_COMPOSE_EXTRA"):
         files.append(os.environ["RACKLOOM_COMPOSE_EXTRA"])
     cmd = ["docker", "compose", *[a for f in files for a in ("-f", f)], *args]
@@ -106,6 +111,29 @@ def restart_during(alice: httpx.Client, cid: str, kind: str) -> None:
     print(f"T25 : job {kind} en cours, arrêt de l'appliance (volumes conservés)")
     compose("down", *APPLIANCE)
     compose("up", "-d", "--wait", *APPLIANCE)
+    # Dex (distroless) : pas de healthcheck Compose fiable — sonder la discovery
+    # via le cli (même réseau + RACKLOOM_OIDC_INTERNAL_BASE) avant de continuer.
+    files = ["compose/compose.yaml", "compose/compose.demo.yaml", "compose/compose.oidc.yaml"]
+    if os.environ.get("RACKLOOM_COMPOSE_EXTRA"):
+        files.append(os.environ["RACKLOOM_COMPOSE_EXTRA"])
+    cmd = [
+        "docker", "compose",
+        *[a for f in files for a in ("-f", f)],
+        "run", "--rm", "--no-deps", "cli", "oidc", "status",
+    ]
+    for attempt in range(30):
+        proc = subprocess.run(cmd, cwd=ROOT, check=False, capture_output=True, text=True)
+        out = (proc.stdout or "").strip()
+        try:
+            payload = json.loads(out.splitlines()[-1]) if out else {}
+        except (json.JSONDecodeError, IndexError, TypeError):
+            payload = {}
+        if payload.get("idp_reachable") is True:
+            print(f"T25 : IdP Dex joignable après redémarrage (essai {attempt + 1})")
+            break
+        time.sleep(2)
+    else:
+        print("T25 : avertissement — probe IdP non confirmé (e2e OIDC pourra échouer)", file=sys.stderr)
 
 
 def main() -> int:
