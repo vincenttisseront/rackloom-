@@ -62,7 +62,7 @@
 | Exposition (seul `127.0.0.1:8443` publié) | livré | testé localement | T28 |
 | Parcours Lot 2-D2 (VM lab-vm, catalogue, service, paquets, logs ; 2ᵉ exécution ; échec Ansible) | livré | testé localement | `docs/lot-2-plan.md` ; T22, T27, AT01 second pass, D1 ; badges « Simulé » |
 | Connecteur vCenter réel (session REST, inventaire, suivi) | hors D2 ; checklist `docs/lab-vsphere-checklist.md` | non vérifié | — |
-| ISO, premier boot, sauvegarde, restauration | lot 3 (ISO + firstboot livrés) | testé localement (build + boot UEFI/GRUB) ; install QEMU complète et restauration : non vérifié | `make iso` ; artefact `dist/rackloom-appliance-24.04.5-20261127-amd64.iso` ; SHA-256 `fd38022067374fea42bc2fec451afed24e0e18698c9bdcfd2f00c0019db42c88` ; doc déploiement hors dépôt (magasin projet) |
+| ISO, premier boot, sauvegarde, restauration | lot 3 (ISO autoinstall + assistant console, ADR-0011) | testé localement : build, installation QEMU complète (UEFI, sans KVM), premier démarrage, redémarrage ; sauvegarde/restauration sur VM : non vérifié | `./iso/build.sh --test-unattended` puis `./iso/test.sh` ; ISO de test SHA-256 `c7cf2fe9e17eb1d5a6f3e3432b327ce4100992e71149f60835130eba8f8e577b` (commit `5726eae`) ; `iso/README.md` |
 | OIDC (Dex local, Authlib code+PKCE, mapping groupes, F12/F14 branchés) | livré (lot 4) | testé localement | `test_lot4_oidc.py`, e2e `105-lot4-oidc.spec.ts` ; IdP d'entreprise : **non vérifié** |
 | Gel d'urgence par environnement (F28, règle R080, bundle `builtin@2`) | livré | testé localement | `test_freeze.py`, `test_lab_flow.py` (F28), `60-f28-gel.spec.ts` ; vidéo `media/lot-a-f28-gel-urgence.webm` |
 | Atelier de templates, première tranche (AT01) : brouillon assisté, revue, publication par une autre personne, vagues `pilot` | livré | testé localement | `tests/integration/test_studio.py` ; `tests/integration/test_lab_flow.py` (deux nœuds) |
@@ -596,6 +596,16 @@ Les décisions marquées « décidé » sont tranchées ; les autres restent ouv
 - Rebuild obligatoire (Windows : `.\iso\build.ps1 -SkipImages`) depuis tip ≥ RAC-63 ; ancienne ISO / #53 `…installer.rackloom` à jeter.
 - Preuve QEMU : bannière `Rackloom installer live (no Subiquity/snapd)` + TUI ; pas de `Mounted snap-subiquity` / `Failed to start snapd`.
 
+### Lot 3 bis : ISO autoinstall comme pxebuntu, voipbuntu, scanoria (2026-11-29)
+
+- Branche `claude/iso-autoinstall-appliance`, PR #55. ADR-0011 ; invariant 28 de `CLAUDE.md` réécrit. L'installateur TUI/mmdebstrap (`iso/installer/`, RAC-61 à RAC-63 ci-dessus) est retiré et remplacé.
+- ISO Ubuntu 24.04.5 officielle vérifiée (SHA256SUMS + clé CD Image), graine nocloud `interactive-sections: []`, dépôt apt hors ligne (Docker 29.1.3, Compose 2.40.3), images `:appliance` embarquées, `xorriso -boot_image any replay` (BIOS + UEFI).
+- Premier démarrage : assistant tty1 `rackloom-setup` (FQDN, réseau, mot de passe de maintenance) puis `rackloom-firstboot` (secrets, clés, TLS autosigné, migrations, catalogue, pile). Jeton d'amorçage affiché sur tty1 seulement.
+- Identité visuelle : `branding/` (SVG + PNG), WebUI (favicon, en-tête, connexion), thème GRUB, bannière console.
+- Commandes exécutées : `iso/scripts/check-static.sh` → OK ; `RACKLOOM_ISO_REUSE_IMAGES=1 ./iso/build.sh --test-unattended` → ISO 4,3 Go ; `./iso/test.sh` (QEMU TCG, OVMF, 2 vCPU, 6 Go) → **OK** : installation 81 min, premier démarrage 12 min, `health/ready` 200 (migration `0036`), WebUI servie, arrêt ACPI, redémarrage, pile revenue seule, premier démarrage non rejoué.
+- Corrigé pendant les essais : lien usrmerge `/lib` écrasé par la charge utile, Caddy sur 8443 (non root), droits des secrets et de la clé TLS, contrôles de santé trop courts sans KVM (`start_period`, délais 60 s), `/etc/issue.d` absent.
+- Limites : runners `runner-ansible` / `runner-terraform` de l'ISO de test locale remplacés par des images de substitution (deb.debian.org bloqué dans le bac à sable) ; la CI (`iso.yml`, KVM) construit les vraies images. Secure Boot, restauration et D3/D5 : non vérifiés.
+
 ### Lot 2-D2 : parcours mission sous contrainte D2 (2026-11-28, heure de Paris)
 
 - Branche `cursor/lot-2-d2-laboratoire-6d20`. **Aucun vCenter réel** (D2 toujours en vigueur).
@@ -616,7 +626,7 @@ Les décisions marquées « décidé » sont tranchées ; les autres restent ouv
 
 ## Prochain jalon
 
-1. Exercer `make test-iso` (install QEMU + reboot sans média + firstboot) puis sauvegarde/restauration sur VM jetable.
+1. Faire tourner `iso.yml` (KVM) sur `main` avec les vraies images runners, puis sauvegarde/restauration sur VM jetable.
 2. Trancher D3 (Terraform / OpenTofu) et D5 (Podman sans root) avant publication hors labo.
 3. Atelier AT02–AT04.
 4. IdP d'entreprise (hors D2) pour caler F12/F14/F41/F59 en conditions réelles.
