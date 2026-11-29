@@ -73,13 +73,19 @@ fi
 
 # Unités systemd.
 if command -v systemd-analyze >/dev/null; then
-  for u in iso/payload/lib/systemd/system/*.service; do
+  for u in iso/payload/usr/lib/systemd/system/*.service; do
     out=$(systemd-analyze verify "$u" 2>&1 | grep -v -e 'not executable' -e 'No such file' -e 'Unit .* not found' -e 'is not a valid' || true)
     [ -z "$out" ] && ok "systemd $u" || { printf '%s\n' "$out" >&2; ko "systemd $u"; }
   done
 fi
-cmp -s iso/payload/lib/systemd/system/rackloom.service deploy/systemd/rackloom.service \
+cmp -s iso/payload/usr/lib/systemd/system/rackloom.service deploy/systemd/rackloom.service \
   && ok "deploy/systemd/rackloom.service aligné" || ko "deploy/systemd/rackloom.service diffère de la charge utile"
+
+# Charge utile : jamais /lib, /bin ou /sbin à la racine (liens usrmerge du système cible).
+for d in lib lib64 bin sbin; do
+  [ -e "iso/payload/$d" ] && ko "iso/payload/$d : utiliser usr/$d (usrmerge)"
+done
+grep -q -- '--keep-directory-symlink' iso/scripts/late-install.sh && ok "late-install préserve les liens usrmerge" || ko "late-install sans --keep-directory-symlink"
 
 # Plancher matériel.
 hw() { RACKLOOM_HW_CPUS=$1 RACKLOOM_HW_MEM_KB=$2 RACKLOOM_HW_DISK_BYTES=$3 sh iso/scripts/check-hardware.sh >/dev/null 2>&1; }

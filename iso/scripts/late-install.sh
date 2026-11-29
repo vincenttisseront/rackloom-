@@ -64,7 +64,8 @@ in_target docker compose version >>"$LOG"
 
 # --- 3. Charge utile Rackloom -------------------------------------------------
 log "charge utile Rackloom"
-tar -C "$T" --no-same-owner -xzf "$SRC/payload.tar.gz"
+# --keep-directory-symlink : /lib, /bin… sont des liens vers /usr (usrmerge).
+tar -C "$T" --no-same-owner --keep-directory-symlink -xzf "$SRC/payload.tar.gz"
 install -d -m 0750 "$T/etc/rackloom" "$T/var/lib/rackloom"
 install -m 0644 "$SRC/VERSION" "$T/etc/rackloom/VERSION"
 # Banc de test uniquement : réponses de l'assistant (aucune question).

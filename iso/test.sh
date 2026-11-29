@@ -140,8 +140,9 @@ log "installation de $(basename "$ISO") (firmware $FIRMWARE, délai ${INSTALL_TI
 start=$SECONDS
 rc=0
 wait_for "$INSTALL_TIMEOUT" install "$WORK/logs/install-serial.log" "" || rc=$?
+elapsed=$(((SECONDS - start) / 60))
 case $rc in
-  3) log "installation terminée en $(((SECONDS - start) / 60)) min (machine éteinte)" ;;
+  3) log "installation terminée en $elapsed min (machine éteinte)" ;;
   2) die "l'installateur signale une erreur" ;;
   *) die "installation non terminée dans le délai" ;;
 esac
