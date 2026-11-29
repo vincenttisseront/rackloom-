@@ -13,7 +13,7 @@ RemainAfterExit=yes
 WorkingDirectory=/opt/rackloom/compose
 ExecStart=/usr/bin/docker compose --env-file /etc/rackloom/appliance.env -f /opt/rackloom/compose/compose.yaml up -d --wait
 ExecStop=/usr/bin/docker compose --env-file /etc/rackloom/appliance.env -f /opt/rackloom/compose/compose.yaml down
-TimeoutStartSec=600
+TimeoutStartSec=1800
 TimeoutStopSec=120
 
 [Install]

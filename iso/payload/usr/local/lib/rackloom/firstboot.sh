@@ -113,7 +113,7 @@ COMPOSE=(docker compose --env-file "$ENV_FILE" -f "$COMPOSE_DIR/compose.yaml")
 
 if [ "$RECONFIGURE" -eq 1 ]; then
   log "redémarrage de la pile avec le nouveau nom"
-  "${COMPOSE[@]}" up -d --wait --force-recreate
+  "${COMPOSE[@]}" up -d --wait --wait-timeout 1500 --force-recreate
   log "reconfiguration terminée : https://$FQDN"
   exit 0
 fi
@@ -128,7 +128,13 @@ log "migrations"
 log "chargement du catalogue"
 "${COMPOSE[@]}" run --rm cli catalog load
 log "démarrage des services"
-"${COMPOSE[@]}" up -d --wait
+if ! "${COMPOSE[@]}" up -d --wait --wait-timeout 1500; then
+  # Diagnostic lisible sur la console série (aucun secret dans ces journaux).
+  "${COMPOSE[@]}" ps -a 2>&1 | while IFS= read -r l; do serial "ps: $l"; done
+  "${COMPOSE[@]}" logs --no-color --tail 40 api worker caddy 2>&1 \
+    | while IFS= read -r l; do serial "logs: $l"; done
+  die "la pile n'a pas démarré (voir « docker compose ps » et « journalctl -u rackloom-firstboot »)"
+fi
 
 # --- Jeton d'amorçage (affiché une fois, jamais écrit sur disque) --------------
 TOKEN=$("${COMPOSE[@]}" run --rm -T cli bootstrap-token 2>/dev/null) \
@@ -138,7 +144,9 @@ date -u +%Y-%m-%dT%H:%M:%SZ >"$MARKER"
 chmod 0644 "$MARKER"
 
 IPS=$(host_ipv4 | paste -sd' ' - || true)
-{ cat /usr/local/lib/rackloom/banner.txt 2>/dev/null; cat <<EOF
+# Bannière de la console de connexion (agetty lit /etc/issue.d, absent par défaut).
+install -d -m 0755 /etc/issue.d
+{ cat /usr/local/lib/rackloom/banner.txt 2>/dev/null || true; cat <<EOF
 
   Rackloom $(cat "$CONF_DIR/VERSION" 2>/dev/null) : https://$FQDN  (adresses : ${IPS:-aucune})
   Compte de maintenance : rackloom. Nouveau jeton d'amorçage : sudo rackloom-token
@@ -158,8 +166,9 @@ BANNER=$(cat /usr/local/lib/rackloom/banner.txt 2>/dev/null; cat <<EOF
 
 EOF
 )
-printf '%s\n' "$BANNER"
-for tty in /dev/console /dev/tty1; do
-  [ -w "$tty" ] && printf '%s\n' "$BANNER" >"$tty" 2>/dev/null || true
-done
+# Le jeton ne s'affiche que sur la console locale (tty1) : ni journal, ni port
+# série (souvent capturé par l'hyperviseur).
+[ -w /dev/tty1 ] && printf '\033[2J\033[H%s\n' "$BANNER" >/dev/tty1 2>/dev/null || true
+unset TOKEN BANNER
+log "appliance prête : https://$FQDN (jeton affiché sur la console locale)"
 serial "RACKLOOM-URL https://$FQDN"
