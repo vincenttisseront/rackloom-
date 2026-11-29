@@ -589,6 +589,12 @@ Les décisions marquées « décidé » sont tranchées ; les autres restent ouv
 - Architecture : live sans Subiquity ; TUI Étape 1–2 (disque, partition, mmdebstrap, GRUB, message « Installation Rackloom terminée »).
 - Cibles : `make validate`, `make build-iso`, `make test-qemu-*`. `build.ps1` conservé.
 
+### Lot 3 : boot ISO sans Subiquity/snapd (RAC-63, 2026-11-29, heure de Paris)
+
+- Symptôme vSphere (`vmtools-rackloom01`) : hang `snapd.seeded` / montages `snap-subiquity` — couche live #53 encore empilée sur `…installer…`.
+- Correctif : layerfs `ubuntu-server-minimal.ubuntu-server.rackloom.squashfs` (**hors** squashfs installer), masks `snapd*` + Subiquity, bannière live, DHCP networkd, attente DNS avant mmdebstrap.
+- Rebuild obligatoire (Windows : `.\iso\build.ps1 -SkipImages`) depuis tip ≥ RAC-63 ; ancienne ISO / #53 `…installer.rackloom` à jeter.
+- Preuve QEMU : bannière `Rackloom installer live (no Subiquity/snapd)` + TUI ; pas de `Mounted snap-subiquity` / `Failed to start snapd`.
 
 ### Lot 2-D2 : parcours mission sous contrainte D2 (2026-11-28, heure de Paris)
 

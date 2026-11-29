@@ -43,8 +43,34 @@ else
   ok "build.sh chemin installateur réel"
 fi
 
+# Boot live : hors couche installer (Subiquity/snaps), mask snapd.
+if ! grep -q 'ubuntu-server-minimal.ubuntu-server.rackloom.squashfs' "$ROOT/iso/build.sh"; then
+  fail "build.sh doit utiliser layerfs …ubuntu-server.rackloom (pas …installer…)"
+else
+  ok "layerfs hors squashfs installer Subiquity"
+fi
+if grep -qE 'installer\.rackloom\.squashfs' "$ROOT/iso/build.sh" \
+  && ! grep -q 'rm -f .*installer\.rackloom\.squashfs' "$ROOT/iso/build.sh"; then
+  fail "build.sh référence encore …installer.rackloom comme couche active"
+fi
+if ! grep -q 'systemd.mask=snapd.service' "$ROOT/iso/build.sh" \
+  && ! grep -q 'snapd.service' "$ROOT/iso/build.sh"; then
+  fail "build.sh ne masque pas snapd.service"
+else
+  ok "mask snapd prévu dans build.sh"
+fi
+if grep -Eq '^[[:space:]]*AUTOINSTALL_ARGS=|ds=nocloud\\;' "$ROOT/iso/build.sh"; then
+  fail "build.sh réinjecte autoinstall/nocloud"
+elif grep -Eq '^[[:space:]]*cp .*autoinstall/user-data' "$ROOT/iso/build.sh"; then
+  fail "build.sh copie encore une graine autoinstall"
+else
+  ok "pas d'autoinstall dans build.sh"
+fi
+
 [ -f "$INST/systemd/rackloom-installer.service" ] || fail "unité systemd live absente"
 ok "systemd rackloom-installer.service"
+[ -f "$INST/console-entry.sh" ] || fail "console-entry.sh absent"
+ok "console-entry.sh"
 
 [ -f "$ROOT/iso/payload/usr/local/lib/rackloom/firstboot.sh" ] || fail "firstboot absent"
 ok "firstboot payload"
