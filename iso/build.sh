@@ -96,7 +96,12 @@ stage_images() {
           say "image réutilisée : $ref"
         else
           say "construction de $ref"
-          docker build --quiet -f "$ROOT/$df" -t "$ref" "$ROOT" >/dev/null
+          # Journal complet conservé : --quiet masque la sortie de l'étape en échec.
+          if ! docker build --progress=plain -f "$ROOT/$df" -t "$ref" "$ROOT" >"$WORK/build-$name.log" 2>&1; then
+            tail -n 60 "$WORK/build-$name.log" >&5
+            cp "$WORK/build-$name.log" "$OUT_DIR/build-$name.log" 2>/dev/null || true
+            die "construction de $ref en échec (journal : $(basename "$OUT_DIR")/build-$name.log)"
+          fi
         fi
       else
         docker image inspect "$ref" >/dev/null 2>&1 || docker pull --quiet "$ref" >/dev/null

@@ -13,8 +13,15 @@ RUN curl -fsSLo /tmp/terraform.zip \
  && echo "${TERRAFORM_SHA256}  /tmp/terraform.zip" | sha256sum -c - \
  && unzip -d /usr/local/bin /tmp/terraform.zip terraform \
  && rm /tmp/terraform.zip
+# Providers pris sur releases.hashicorp.com et contrôlés contre les empreintes du
+# verrou (registry.terraform.io n'est pas nécessaire), puis init hors ligne
+# depuis le miroir pour vérifier qu'il suffit.
 COPY catalog/terraform/lab-vm/1.0.0 /tmp/lab-vm
-RUN cd /tmp/lab-vm && CHECKPOINT_DISABLE=1 terraform providers mirror -platform=linux_amd64 /opt/rackloom/providers
+COPY runners/terraform/fetch_providers.py runners/terraform/terraformrc /tmp/
+RUN python3 -I /tmp/fetch_providers.py /tmp/lab-vm/.terraform.lock.hcl /opt/rackloom/providers \
+ && cd /tmp/lab-vm && rm -rf .terraform \
+ && CHECKPOINT_DISABLE=1 TF_CLI_CONFIG_FILE=/tmp/terraformrc terraform init -input=false -backend=false -lockfile=readonly \
+ && rm -rf /tmp/lab-vm/.terraform
 
 FROM python:3.12-slim-bookworm
 RUN groupadd -g 10001 runner && useradd -u 10001 -g 10001 -M -d /nonexistent -s /usr/sbin/nologin runner
