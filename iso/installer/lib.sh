@@ -66,6 +66,38 @@ confirm_yes() {
   esac
 }
 
+# Attendre DNS/HTTP avant mmdebstrap (live casper : networkd/DHCP parfois tardif).
+wait_for_network() {
+  local host=${1:-archive.ubuntu.com} i
+  log "attente réseau / DNS ($host)"
+  # DNS de secours QEMU user-net + publics (si resolv vide).
+  if [ ! -s /etc/resolv.conf ] || ! grep -qE '^nameserver ' /etc/resolv.conf 2>/dev/null; then
+    printf 'nameserver 10.0.2.3\nnameserver 1.1.1.1\nnameserver 8.8.8.8\n' >/etc/resolv.conf 2>/dev/null || true
+  fi
+  for i in $(seq 1 90); do
+    # Tenter DHCP si aucune adresse IPv4 hors loopback.
+    if ! ip -4 -o addr show scope global 2>/dev/null | grep -q .; then
+      if have dhclient; then
+        dhclient -1 2>/dev/null || true
+      elif have networkctl; then
+        networkctl renew eth0 2>/dev/null || networkctl up eth0 2>/dev/null || true
+      elif have ip; then
+        ip link set eth0 up 2>/dev/null || true
+      fi
+    fi
+    if getent ahostsv4 "$host" >/dev/null 2>&1; then
+      log "réseau OK (DNS $host)"
+      return 0
+    fi
+    if have curl && curl -4 -fsS --connect-timeout 2 --max-time 5 "http://${host}/" >/dev/null 2>&1; then
+      log "réseau OK (HTTP $host)"
+      return 0
+    fi
+    sleep 2
+  done
+  die "réseau/DNS indisponible pour $host (mmdebstrap)"
+}
+
 # Liste « chemin<TAB>taille modèle » en excluant le média d'installation si possible.
 list_candidate_disks() {
   local cdrom_src=""

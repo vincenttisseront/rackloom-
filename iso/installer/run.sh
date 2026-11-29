@@ -71,9 +71,12 @@ ensure_tools
 
 if [ "$AUTO" = 1 ]; then
   mkdir -p /run
-  exec > >(tee -a /run/rackloom-installer.log /dev/console) 2>&1
+  # Dupliquer stdout/stderr vers le journal ET les consoles (série QEMU + VGA).
+  # Ne pas remplacer le TTY getty par /dev/console seul (souvent tty0 hors série).
+  exec > >(tee -a /run/rackloom-installer.log /dev/ttyS0 /dev/console 2>/dev/null) 2>&1
   log "mode automatique"
-  TTY=/dev/console
+  TTY=/dev/ttyS0
+  [ -w "$TTY" ] || TTY=/dev/console
 else
   TTY=$(installer_tty) || die "aucune console pour l'installateur"
   exec <"$TTY" >"$TTY" 2>&1
@@ -134,7 +137,9 @@ sync
 umount -R "$TARGET_ROOT" 2>/dev/null || true
 
 if [ "$NO_REBOOT" = 1 ]; then
+  sync
   log "Étape 1–2 OK (--no-reboot)"
+  touch /var/lib/rackloom/installer.ran 2>/dev/null || true
   exit 0
 fi
 

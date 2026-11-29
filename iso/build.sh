@@ -4,7 +4,7 @@
 #
 # Usage :
 #   ./iso/build.sh              # ISO de production (stockage interactif)
-#   ./iso/build.sh --test-seed  # graine autoinstall non interactive (CI / test-iso)
+#   ./iso/build.sh --test-seed  # installateur auto (RACKLOOM_INSTALLER_AUTO=1, CI / test-iso)
 #   RACKLOOM_ISO_SKIP_IMAGES=1 ./iso/build.sh
 #   RACKLOOM_ISO_IMAGE_DIR=/path/to/tars ./iso/build.sh  # images déjà sauvées (Windows)
 #
@@ -165,11 +165,14 @@ else
     # apt-get download suffit avec les index existants (hôte Linux).
     # Conteneur builder frais : pas de listes → update (root) puis download.
     if ! ls /var/lib/apt/lists/*_Packages >/dev/null 2>&1; then
-      apt-get update -qq
+      if [ "$(id -u)" -eq 0 ]; then apt-get update -qq; else sudo apt-get update -qq; fi
     fi
-    apt-get download docker.io docker-compose-v2 containerd runc iptables \
+    DL=(apt-get download)
+    if [ "$(id -u)" -ne 0 ]; then DL=(sudo apt-get download); fi
+    "${DL[@]}" docker.io docker-compose-v2 containerd runc iptables \
       libip4tc2 libip6tc2 libxtables12 libnfnetlink0 libnetfilter-conntrack3 \
       libnftnl11 libnftables1 libmnl0
+    sudo chown -R "$(id -u):$(id -g)" "$DEB_STAGE" 2>/dev/null || true
   )
 fi
 (cd "$DEB_STAGE" && sha256sum ./*.deb >manifest.sha256)
@@ -227,20 +230,66 @@ fi
 # Retirer toute graine autoinstall éventuelle (pas d'UX Subiquity).
 rm -rf "$EXTRACT/nocloud"
 
-# Kernel : masquer Subiquity + console série (QEMU) ; pas d'autoinstall.
-KERNEL_ARGS='layerfs-path=ubuntu-server-minimal.ubuntu-server.installer.rackloom.squashfs systemd.mask=snap.subiquity.subiquity-server.service systemd.mask=snap.subiquity.subiquity-service.service systemd.mask=subiquity.service console=ttyS0 console=tty0'
-for cfg in "$EXTRACT/boot/grub/grub.cfg" "$EXTRACT/boot/grub/loopback.cfg"; do
-  [ -f "$cfg" ] || continue
-  if grep -q 'systemd.mask=subiquity' "$cfg"; then continue; fi
+# Couche live SANS le squashfs « installer » (Subiquity + snaps préseed).
+# Stack : minimal → ubuntu-server → rackloom (pas …installer…).
+LAYERFS_NAME='ubuntu-server-minimal.ubuntu-server.rackloom.squashfs'
+# snapd est enable dans ubuntu-server-minimal ; le masquer côté cmdline + overlay
+# sinon snapd.seeded peut bloquer la console (symptôme vSphere / Subiquity).
+SNAPD_MASKS=(
+  snapd.service
+  snapd.socket
+  snapd.seeded.service
+  snapd.apparmor.service
+  snapd.autoimport.service
+  snapd.core-fixup.service
+  snapd.recovery-chooser-trigger.service
+  snapd.failure.service
+  snapd.system-shutdown.service
+)
+SUBIQUITY_MASKS=(
+  snap.subiquity.subiquity-server.service
+  snap.subiquity.subiquity-service.service
+  subiquity.service
+  subiquity-server.service
+  subiquity-service.service
+)
+MASK_ARGS=""
+for u in "${SNAPD_MASKS[@]}" "${SUBIQUITY_MASKS[@]}"; do
+  MASK_ARGS+=" systemd.mask=${u}"
+done
+KERNEL_ARGS="layerfs-path=${LAYERFS_NAME}${MASK_ARGS} console=ttyS0 console=tty0"
+
+inject_kernel_args() {
+  local cfg=$1
+  [ -f "$cfg" ] || return 0
+  # Remplace un layerfs-path / masks déjà injectés (rebuild idempotent).
+  if grep -q 'layerfs-path=ubuntu-server-minimal.ubuntu-server.rackloom.squashfs' "$cfg"; then
+    return 0
+  fi
+  # Retire un éventuel layerfs installer.rackloom (#53) avant réinjection.
+  sed -i -E \
+    -e 's/[[:space:]]*layerfs-path=ubuntu-server-minimal\.ubuntu-server\.installer\.rackloom\.squashfs//g' \
+    -e 's/[[:space:]]*systemd\.mask=[^[:space:]]+//g' \
+    "$cfg"
   sed -i -E "s|(linux[[:space:]]+/casper/(hwe-)?vmlinuz[[:space:]]*)(---)|\\1${KERNEL_ARGS} \\3|" "$cfg"
+}
+
+for cfg in \
+  "$EXTRACT/boot/grub/grub.cfg" \
+  "$EXTRACT/boot/grub/loopback.cfg" \
+  "$EXTRACT/EFI/ubuntu/grub.cfg" \
+  "$EXTRACT/EFI/BOOT/grub.cfg" \
+  "$EXTRACT/EFI/boot/grub.cfg"
+do
+  inject_kernel_args "$cfg"
 done
 
 # Branding menu GRUB / splash (remplace « Try or Install Ubuntu Server »).
 say "branding GRUB Rackloom"
 bash "$ROOT/iso/branding/apply-grub-branding.sh" "$EXTRACT" "$ROOT/iso/branding"
 
-# Live squashfs : activer rackloom-installer, masquer Subiquity, outils bootstrap.
-say "overlay live rackloom (layerfs, masque Subiquity)"
+# Live squashfs : couche rackloom hors installer Subiquity ; masque snapd ; TUI.
+say "overlay live rackloom (layerfs hors installer, masque snapd/Subiquity)"
 need unsquashfs
 need mksquashfs
 OVERLAY_DIR="$WORK/rackloom-overlay"
@@ -251,19 +300,47 @@ mkdir -p "$OVERLAY_DIR/etc/systemd/system/multi-user.target.wants" \
   "$OVERLAY_DIR/rackloom/installer" \
   "$OVERLAY_DIR/rackloom/tool-debs"
 
-# Masquer les unités snap Subiquity (Ubuntu 24.04 live-server).
-for unit in snap.subiquity.subiquity-server.service snap.subiquity.subiquity-service.service \
-  subiquity.service subiquity-server.service subiquity-service.service; do
+# Masquer snapd + Subiquity (unités). Les wants du live minimal restent
+# inoffensifs : une unité masquée n'est jamais démarrée.
+for unit in "${SNAPD_MASKS[@]}" "${SUBIQUITY_MASKS[@]}"; do
   ln -sfn /dev/null "$OVERLAY_DIR/etc/systemd/system/$unit"
 done
 
-# Remplacer Subiquity sur la console série par l'installateur Rackloom.
+# Marqueur boot visible (console VGA vSphere + série).
+mkdir -p "$OVERLAY_DIR/etc" "$OVERLAY_DIR/usr/lib/systemd/system"
+cat >"$OVERLAY_DIR/etc/issue" <<'EOV'
+Rackloom appliance installer (live)
+Subiquity/snapd désactivés — TUI Rackloom uniquement.
+
+EOV
+cat >"$OVERLAY_DIR/usr/lib/systemd/system/rackloom-boot-banner.service" <<'EOV'
+[Unit]
+Description=Rackloom live boot banner
+DefaultDependencies=no
+After=local-fs.target
+Before=getty.target multi-user.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'printf "\\n*** Rackloom installer live (no Subiquity/snapd) ***\\n" > /dev/console; printf "\\n*** Rackloom installer live (no Subiquity/snapd) ***\\n" > /dev/ttyS0 2>/dev/null || true'
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
+EOV
+ln -sfn /usr/lib/systemd/system/rackloom-boot-banner.service \
+  "$OVERLAY_DIR/etc/systemd/system/multi-user.target.wants/rackloom-boot-banner.service"
+
+# Remplacer toute console getty par l'installateur Rackloom.
 mkdir -p "$OVERLAY_DIR/usr/lib/systemd/system/serial-getty@.service.d" \
   "$OVERLAY_DIR/usr/lib/systemd/system/getty@.service.d"
-cat >"$OVERLAY_DIR/usr/lib/systemd/system/serial-getty@.service.d/subiquity-serial.conf" <<'EOV'
+cat >"$OVERLAY_DIR/usr/lib/systemd/system/serial-getty@.service.d/rackloom-serial.conf" <<'EOV'
 [Unit]
 Description=Rackloom installer on serial %I
 StartLimitInterval=0
+# Ne pas attendre snapd (masqué) ni un installateur Ubuntu.
+After=local-fs.target
+Conflicts=snapd.service snapd.seeded.service
 
 [Service]
 Environment=
@@ -271,7 +348,14 @@ ExecStart=
 ExecStart=-/sbin/agetty -n -l /rackloom/installer/console-entry.sh %I $TERM
 Type=idle
 EOV
+# Compat : ancien nom Subiquity sur serial (si une couche amont le référence).
+cp -a "$OVERLAY_DIR/usr/lib/systemd/system/serial-getty@.service.d/rackloom-serial.conf" \
+  "$OVERLAY_DIR/usr/lib/systemd/system/serial-getty@.service.d/subiquity-serial.conf"
 cat >"$OVERLAY_DIR/usr/lib/systemd/system/getty@.service.d/autologin.conf" <<'EOV'
+[Unit]
+After=local-fs.target
+Conflicts=snapd.service snapd.seeded.service
+
 [Service]
 ExecStart=
 ExecStart=-/sbin/agetty --noclear -n -l /rackloom/installer/console-entry.sh %I $TERM
@@ -290,22 +374,72 @@ cp -a "$ROOT/iso/installer/systemd/rackloom-installer.service" \
   "$OVERLAY_DIR/etc/systemd/system/rackloom-installer.service"
 # Démarrage via getty/serial (console-entry.sh) — pas d'unité oneshot en parallèle.
 
-# Lien /cdrom/rackloom/tool-debs pour ensure_tools (cdrom monté séparément ; copie aussi sous /rackloom).
-OVERLAY_SQ="$EXTRACT/casper/ubuntu-server-minimal.ubuntu-server.installer.rackloom.squashfs"
+# Marqueur de couche pour diagnostics (ancienne ISO vs rebuild).
+printf 'rackloom-live-layer=ubuntu-server.rackloom\n' >"$OVERLAY_DIR/etc/rackloom-live-layer"
+printf 'no-subiquity=1\nno-snapd-installer=1\n' >>"$OVERLAY_DIR/etc/rackloom-live-layer"
+
+# DHCP live (networkd) — mmdebstrap a besoin de DNS/HTTP.
+mkdir -p "$OVERLAY_DIR/etc/systemd/network" \
+  "$OVERLAY_DIR/etc/systemd/system/multi-user.target.wants"
+cat >"$OVERLAY_DIR/etc/systemd/network/20-rackloom-dhcp.network" <<'EOV'
+[Match]
+Name=en* eth*
+
+[Network]
+DHCP=yes
+EOV
+ln -sfn /usr/lib/systemd/system/systemd-networkd.service \
+  "$OVERLAY_DIR/etc/systemd/system/multi-user.target.wants/systemd-networkd.service" 2>/dev/null || true
+ln -sfn /usr/lib/systemd/system/systemd-resolved.service \
+  "$OVERLAY_DIR/etc/systemd/system/multi-user.target.wants/systemd-resolved.service" 2>/dev/null || true
+
+# Mode test : env auto aussi dans le live (indépendant de /cdrom).
+if [ "$TEST_SEED" = 1 ]; then
+  cat >"$OVERLAY_DIR/rackloom/installer.env" <<'EOF'
+RACKLOOM_INSTALLER_AUTO=1
+RACKLOOM_DISK=/dev/vda
+RACKLOOM_INSTALLER_NO_REBOOT=1
+EOF
+fi
+
+# Hors couche « installer » Ubuntu : pas de snap-subiquity / core22 préseed.
+OVERLAY_SQ="$EXTRACT/casper/$LAYERFS_NAME"
+# Retirer l'ancien overlay #53 s'il traîne dans un workdir réutilisé.
+rm -f "$EXTRACT/casper/ubuntu-server-minimal.ubuntu-server.installer.rackloom.squashfs"
 mksquashfs "$OVERLAY_DIR" "$OVERLAY_SQ" -comp xz -noappend
 rm -rf "$OVERLAY_DIR"
-say "overlay écrit : $(basename "$OVERLAY_SQ")"
+say "overlay écrit : $(basename "$OVERLAY_SQ") (sans couche installer Subiquity)"
+
+# Garde-fou : le menu GRUB doit porter layerfs rackloom + masks snapd.
+if ! grep -q "layerfs-path=${LAYERFS_NAME}" "$EXTRACT/boot/grub/grub.cfg"; then
+  echo "GRUB sans layerfs rackloom après injection" >&2
+  exit 1
+fi
+if ! grep -q 'systemd.mask=snapd.service' "$EXTRACT/boot/grub/grub.cfg"; then
+  echo "GRUB sans mask snapd.service" >&2
+  exit 1
+fi
+if grep -qE 'autoinstall|ds=nocloud' "$EXTRACT/boot/grub/grub.cfg"; then
+  echo "GRUB contient encore autoinstall/nocloud" >&2
+  exit 1
+fi
 
 if [ "$TEST_SEED" = 1 ]; then
   mkdir -p "$EXTRACT/rackloom"
+  # NO_REBOOT : le test QEMU coupe l'ISO puis redémarre lui-même (évite un
+  # second passage auto qui re-zap le disque juste après le succès).
   cat >"$EXTRACT/rackloom/installer.env" <<'EOF'
 RACKLOOM_INSTALLER_AUTO=1
 RACKLOOM_DISK=/dev/vda
+RACKLOOM_INSTALLER_NO_REBOOT=1
 EOF
   for cfg in "$EXTRACT/boot/grub/grub.cfg" "$EXTRACT/boot/grub/loopback.cfg"; do
     [ -f "$cfg" ] || continue
     sed -i -E 's/^set timeout=.*/set timeout=0/' "$cfg"
     sed -i -E 's/^terminal_output gfxterm/terminal_output console/' "$cfg"
+    if ! grep -q 'rackloom.auto=1' "$cfg"; then
+      sed -i -E 's|(layerfs-path=[^[:space:]]+)|\1 rackloom.auto=1 rackloom.disk=/dev/vda rackloom.noreboot=1|' "$cfg"
+    fi
   done
 fi
 

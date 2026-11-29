@@ -15,14 +15,19 @@ INCLUDE=${RACKLOOM_BOOTSTRAP_INCLUDE:-linux-image-generic,grub-efi-amd64,shim-si
 [ -d "$TARGET_ROOT" ] || die "cible non montée: $TARGET_ROOT"
 mountpoint -q "$TARGET_ROOT" || die "cible non montée: $TARGET_ROOT"
 
+wait_for_network archive.ubuntu.com
+
 if have mmdebstrap; then
   log "mmdebstrap noble → $TARGET_ROOT"
+  # Forcer IPv4 (évite les échecs DNS AAAA / v6 dans le live QEMU).
+  export APT_CONFIG=${APT_CONFIG:-}
   mmdebstrap \
     --arch=amd64 \
     --variant=minbase \
     --components=main,universe \
     --include="$INCLUDE" \
     --skip=check/empty \
+    --aptopt='Acquire::ForceIPv4 "true";' \
     noble \
     "$TARGET_ROOT" \
     "$MIRROR"

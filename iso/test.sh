@@ -42,6 +42,7 @@ say() { printf '\n== %s\n' "$*"; }
 
 say "préparation disque et firmware UEFI"
 rm -f "$DISK" "$VARS" "$SERIAL_LOG"
+: >"$SERIAL_LOG"
 qemu-img create -f qcow2 "$DISK" "${DISK_G}G"
 cp "$OVMF_VARS_TEMPLATE" "$VARS"
 
@@ -78,14 +79,38 @@ trap cleanup EXIT
 
 deadline=$((SECONDS + TIMEOUT))
 installed=0
+tui_seen=0
+boot_banner_seen=0
 while [ "$SECONDS" -lt "$deadline" ]; do
   if ! kill -0 "$QEMU_PID" 2>/dev/null; then
     break
   fi
-  # Uniquement le message de fin (éviter un match trop tôt sur « Étape 2 »).
+  if grep -Fq 'Rackloom installer live (no Subiquity/snapd)' "$SERIAL_LOG" 2>/dev/null; then
+    boot_banner_seen=1
+  fi
+  if grep -Fq 'Rackloom appliance installer' "$SERIAL_LOG" 2>/dev/null \
+    || grep -Fq 'rackloom-installer: mode automatique' "$SERIAL_LOG" 2>/dev/null \
+    || grep -Fq 'rackloom-installer: Étape 1' "$SERIAL_LOG" 2>/dev/null; then
+    tui_seen=1
+  fi
+  # Échec si le live a encore monté/démarré Subiquity ou snapd (pas les masks cmdline).
+  if tr -cd '\11\12\15\40-\176' <"$SERIAL_LOG" 2>/dev/null \
+    | grep -Eiq '\[ *FAILED *\].*snapd\.service|Mounted snap-subiquity|Mounted snap-core22|Job snapd\.seeded\.service/start|snap\.subiquity\.hook'; then
+    echo "boot live encore sur snapd/Subiquity ; voir $SERIAL_LOG" >&2
+    tr -cd '\11\12\15\40-\176' <"$SERIAL_LOG" | tail -160 >&2 || true
+    kill "$QEMU_PID" 2>/dev/null || true
+    wait "$QEMU_PID" 2>/dev/null || true
+    trap - EXIT
+    exit 1
+  fi
+  # Succès Étape 1–2 (test-seed : NO_REBOOT — pas de « reboot » guest).
   if grep -Fq 'Installation Rackloom termin' "$SERIAL_LOG" 2>/dev/null \
-    && grep -Fq 'rackloom-installer: reboot' "$SERIAL_LOG" 2>/dev/null; then
-    sleep 15
+    && {
+      grep -Fq 'rackloom-installer: reboot' "$SERIAL_LOG" 2>/dev/null \
+        || grep -Fq 'rackloom-installer: Étape 1–2 OK' "$SERIAL_LOG" 2>/dev/null \
+        || grep -Fq 'rackloom-installer: GRUB install' "$SERIAL_LOG" 2>/dev/null
+    }; then
+    sleep 5
     installed=1
     break
   fi
@@ -101,6 +126,11 @@ if [ "$installed" != 1 ]; then
   tail -120 "$SERIAL_LOG" 2>/dev/null | tr -cd '\11\12\15\40-\176' >&2 || true
   exit 1
 fi
+if [ "$tui_seen" != 1 ] && [ "$boot_banner_seen" != 1 ]; then
+  echo "TUI / bannière Rackloom absents du journal série (mauvaise ISO ?)" >&2
+  exit 1
+fi
+say "boot live OK (pas de snapd/Subiquity ; TUI Rackloom vu)"
 
 say "phase 2 : redémarrage sans ISO (message de fin)"
 : >"$SERIAL_LOG"

@@ -13,7 +13,7 @@
   (iso/Dockerfile.builder) qui reutilise iso/build.sh.
 
 .PARAMETER TestSeed
-  Graine autoinstall non interactive (equivalent --test-seed).
+  Mode installateur auto non interactif (equivalent --test-seed : RACKLOOM_INSTALLER_AUTO=1).
 
 .PARAMETER SkipImages
   N'embarque pas les images Docker (equivalent --skip-images).
@@ -86,10 +86,11 @@ Usage: .\iso\build.ps1 [-TestSeed] [-SkipImages] [-Help]
 Construit l'ISO appliance sous Windows via Docker Desktop (Linux containers).
 Aucune distro WSL ni installation locale de xorriso/gpg/apt.
 
-  -TestSeed     graine autoinstall non interactive
+  -TestSeed     installateur Rackloom en mode auto (QEMU /dev/vda)
   -SkipImages   n'embarque pas les images Docker
 
 Sortie : dist\rackloom-appliance-*.iso (+ .sha256 + .manifest.txt)
+Reconstruire depuis main post-RAC-63 (layerfs …ubuntu-server.rackloom, sans Subiquity).
 D3 : ne pas publier hors laboratoire.
 "@
   exit 0
