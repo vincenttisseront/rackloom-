@@ -19,8 +19,14 @@ NETPLAN=/etc/netplan/60-rackloom.yaml
 USER_NAME=rackloom
 
 serial() { [ -w /dev/ttyS0 ] && printf '%s\n' "$*" >/dev/ttyS0 2>/dev/null || true; }
-log() { printf 'rackloom-setup: %s\n' "$*"; serial "rackloom-setup: $*"; }
-die() { log "ERREUR : $*"; exit 1; }
+log() {
+  printf 'rackloom-setup: %s\n' "$*"
+  serial "rackloom-setup: $*"
+  logger -t rackloom-setup -- "$*" 2>/dev/null || true
+}
+# Sur la console, laisser le temps de lire l'erreur avant la reprise (Restart=).
+die() { log "ERREUR : $*"; [ -t 1 ] && sleep 5; exit 1; }
+trap 'log "ERREUR : ligne $LINENO : $BASH_COMMAND"' ERR
 
 [ "$(id -u)" -eq 0 ] || die "exécuter en root"
 install -d -m 0750 "$CONF_DIR" "$STATE_DIR"
@@ -61,6 +67,8 @@ ask() { # question défaut → REPLY
 
 interactive() {
   local iface pw1 pw2 dns_in
+  # Messages du noyau hors de la console pendant la saisie.
+  dmesg -n 1 2>/dev/null || true
   clear 2>/dev/null || true
   cat /usr/local/lib/rackloom/banner.txt 2>/dev/null || true
   cat <<'EOF'

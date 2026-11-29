@@ -1,7 +1,7 @@
 [Unit]
 Description=Rackloom : assistant de configuration initiale (console)
 Documentation=file:///opt/rackloom/README.md
-After=systemd-user-sessions.service plymouth-quit-wait.service cloud-init.service
+After=systemd-user-sessions.service plymouth-quit-wait.service cloud-init.service cloud-init-network.service cloud-config.service
 Before=getty@tty1.service rackloom-firstboot.service
 ConditionPathExists=!/var/lib/rackloom/setup.done
 
@@ -11,11 +11,16 @@ RemainAfterExit=yes
 ExecStart=/usr/local/sbin/rackloom-setup --firstboot
 StandardInput=tty
 StandardOutput=tty
-StandardError=journal+console
+# read -p écrit ses questions sur stderr : elles doivent aller sur tty1.
+StandardError=tty
 TTYPath=/dev/tty1
 TTYReset=yes
 TTYVHangup=yes
 TimeoutStartSec=infinity
+# Un assistant interrompu reprend au lieu de laisser place à une invite de
+# connexion inutilisable (compte verrouillé tant qu'il n'a pas abouti).
+Restart=on-failure
+RestartSec=3
 
 [Install]
 WantedBy=multi-user.target

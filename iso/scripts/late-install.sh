@@ -95,3 +95,15 @@ in_target systemctl enable docker.service rackloom-setup.service rackloom-firstb
 # Présentation neutre de la console (pas de publicité Ubuntu dans le motd).
 in_target chmod -x /etc/update-motd.d/10-help-text /etc/update-motd.d/50-motd-news 2>/dev/null || true
 log "terminé"
+# Consigne à l'écran : la machine s'éteint ensuite (shutdown: poweroff).
+for tty in /dev/tty1 /dev/console; do
+  [[ -w "$tty" ]] || continue
+  printf '\033[2J\033[H\n%s\n' "  ==================================================================
+    Installation de Rackloom terminée : la machine va s'éteindre.
+
+    1. Retirez (déconnectez) l'ISO du lecteur.
+    2. Rallumez la machine : l'assistant de configuration s'affiche
+       sur cette console (nom, réseau, mot de passe de maintenance).
+  ==================================================================" >"$tty" 2>/dev/null || true
+done
+sleep 15

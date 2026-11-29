@@ -86,6 +86,10 @@ for d in lib lib64 bin sbin; do
   [ -e "iso/payload/$d" ] && ko "iso/payload/$d : utiliser usr/$d (usrmerge)"
 done
 grep -q -- '--keep-directory-symlink' iso/scripts/late-install.sh && ok "late-install préserve les liens usrmerge" || ko "late-install sans --keep-directory-symlink"
+U=iso/payload/usr/lib/systemd/system/rackloom-setup.service
+grep -qx 'StandardInput=tty' "$U" && grep -qx 'StandardOutput=tty' "$U" && grep -qx 'StandardError=tty' "$U" \
+  && grep -qx 'TTYPath=/dev/tty1' "$U" && ok "assistant : questions (stderr) sur tty1" || ko "assistant : entrée/sorties pas toutes sur tty1"
+grep -qx 'Restart=on-failure' "$U" && ok "assistant relancé après échec" || ko "assistant sans Restart=on-failure"
 
 # Plancher matériel.
 hw() { RACKLOOM_HW_CPUS=$1 RACKLOOM_HW_MEM_KB=$2 RACKLOOM_HW_DISK_BYTES=$3 sh iso/scripts/check-hardware.sh >/dev/null 2>&1; }
