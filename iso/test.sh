@@ -1,181 +1,170 @@
 #!/usr/bin/env bash
-# Installe via l'installateur TUI Rackloom sur disque virtuel jetable (QEMU + OVMF),
-# retire le média, redémarre et vérifie le message de fin (RAC-62).
+# Test de démarrage de l'ISO de test (./iso/build.sh --test-unattended) dans QEMU :
+#
+#   ./iso/test.sh [ISO] [RÉPERTOIRE_DE_TRAVAIL]
+#
+# 1. Installation : la VM (UEFI OVMF par défaut, 2 vCPU, 6 Gio, disque jetable
+#    de 48 Go) démarre l'ISO ; l'entrée par défaut lance l'autoinstall, qui
+#    éteint la machine à la fin.
+# 2. Premier démarrage sur le disque, sans l'ISO : l'assistant lit les réponses
+#    de test, rackloom-firstboot démarre la pile et écrit sur le port série
+#    « RACKLOOM-FIRSTBOOT-END ok ». Contrôle : /api/v1/health/ready (via le
+#    443 de la VM redirigé sur 127.0.0.1:RACKLOOM_ISO_TEST_HTTPS_PORT) et page
+#    d'accueil de la WebUI.
+# 3. Redémarrage : arrêt ACPI, nouveau démarrage, la pile revient seule
+#    (rackloom.service) avec ses données.
+#
+# Variables : RACKLOOM_ISO_TEST_FIRMWARE=uefi|bios, RACKLOOM_ISO_TEST_INSTALL_TIMEOUT
+# (défaut 3600 s, 10800 s sans KVM), RACKLOOM_ISO_TEST_BOOT_TIMEOUT (défaut 1800 s),
+# RACKLOOM_ISO_TEST_HTTPS_PORT (défaut 8443), RACKLOOM_ISO_TEST_MEM (Mio, défaut 6144).
+# Journaux série et captures d'écran : RÉPERTOIRE_DE_TRAVAIL/logs.
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-# shellcheck source=versions.env
-source "$ROOT/iso/versions.env"
-
-need() { command -v "$1" >/dev/null 2>&1 || { echo "outil requis absent: $1" >&2; exit 1; }; }
-need qemu-system-x86_64
-need qemu-img
-
-OVMF_CODE="${OVMF_CODE:-/usr/share/OVMF/OVMF_CODE_4M.fd}"
-OVMF_VARS_TEMPLATE="${OVMF_VARS_TEMPLATE:-/usr/share/OVMF/OVMF_VARS_4M.fd}"
-[ -f "$OVMF_CODE" ] || { echo "OVMF_CODE introuvable: $OVMF_CODE" >&2; exit 1; }
-[ -f "$OVMF_VARS_TEMPLATE" ] || { echo "OVMF_VARS introuvable: $OVMF_VARS_TEMPLATE" >&2; exit 1; }
-
-OUT_DIR="${RACKLOOM_ISO_OUT:-$ROOT/dist}"
-ISO="${1:-}"
-if [ -z "$ISO" ]; then
-  ISO=$(ls -1t "$OUT_DIR"/rackloom-appliance-*-test-amd64.iso 2>/dev/null | head -1 || true)
-  if [ -z "$ISO" ]; then
-    ISO=$(ls -1t "$OUT_DIR"/rackloom-appliance-*-amd64.iso 2>/dev/null | head -1 || true)
-  fi
-fi
-[ -n "$ISO" ] && [ -f "$ISO" ] || {
-  echo "ISO absente. Lancez d'abord : ./iso/build.sh --test-seed" >&2
+log() { echo "iso-test: $*"; }
+die() {
+  echo "iso-test: ÉCHEC : $*" >&2
+  for f in "${WORK:-/nonexistent}"/logs/*-serial.log; do
+    [ -s "$f" ] || continue
+    echo "----- $(basename "$f") (120 dernières lignes)" >&2
+    tail -n 120 "$f" | tr -d '\r' | sed 's/\x1b\[[0-9;?]*[A-Za-z]//g' >&2
+  done
   exit 1
 }
 
-TEST_DIR="${RACKLOOM_ISO_TEST_DIR:-/tmp/rackloom-iso-test}"
-MEM="${RACKLOOM_ISO_TEST_MEM:-4096}"
-DISK_G="${RACKLOOM_ISO_TEST_DISK:-25}"
-TIMEOUT="${RACKLOOM_ISO_TEST_TIMEOUT:-3600}"
-mkdir -p "$TEST_DIR"
-DISK="$TEST_DIR/disk.qcow2"
-VARS="$TEST_DIR/OVMF_VARS.fd"
-SERIAL_LOG="$TEST_DIR/serial.log"
+ISO=${1:-$(ls -1t "$ROOT"/dist/rackloom-*-test-amd64.iso 2>/dev/null | head -1 || true)}
+[ -n "$ISO" ] && [ -f "$ISO" ] || die "ISO de test absente : lancer ./iso/build.sh --test-unattended"
+ISO=$(realpath "$ISO")
+WORK=${2:-${TMPDIR:-/tmp}/rackloom-iso-test}
+mkdir -p "$WORK/logs"
+WORK=$(realpath "$WORK")
+DISK="$WORK/disk.qcow2"
+MON="$WORK/monitor.sock"
+PIDFILE="$WORK/qemu.pid"
+PORT=${RACKLOOM_ISO_TEST_HTTPS_PORT:-8443}
+FIRMWARE=${RACKLOOM_ISO_TEST_FIRMWARE:-uefi}
+FQDN=rackloom-test.exemple.test
 
-say() { printf '\n== %s\n' "$*"; }
+command -v qemu-system-x86_64 >/dev/null || die "qemu-system-x86_64 absent (paquet qemu-system-x86)"
+command -v qemu-img >/dev/null || die "qemu-img absent (paquet qemu-utils)"
+command -v socat >/dev/null || die "socat absent"
 
-say "préparation disque et firmware UEFI"
-rm -f "$DISK" "$VARS" "$SERIAL_LOG"
-: >"$SERIAL_LOG"
-qemu-img create -f qcow2 "$DISK" "${DISK_G}G"
-cp "$OVMF_VARS_TEMPLATE" "$VARS"
+# shellcheck disable=SC2054
+ACCEL=(-machine q35,accel=tcg -cpu max)
+INSTALL_TIMEOUT_DEFAULT=10800
+if [ -c /dev/kvm ] && [ -w /dev/kvm ]; then
+  # shellcheck disable=SC2054
+  ACCEL=(-machine q35,accel=kvm -cpu host)
+  INSTALL_TIMEOUT_DEFAULT=3600
+else
+  log "KVM indisponible : émulation TCG, beaucoup plus lente"
+fi
+INSTALL_TIMEOUT=${RACKLOOM_ISO_TEST_INSTALL_TIMEOUT:-$INSTALL_TIMEOUT_DEFAULT}
+BOOT_TIMEOUT=${RACKLOOM_ISO_TEST_BOOT_TIMEOUT:-1800}
 
-QEMU_ACCEL=tcg
-QEMU_CPU=max
-if [ -r /dev/kvm ] && [ "${RACKLOOM_ISO_TEST_TCG:-0}" != 1 ]; then
-  QEMU_ACCEL=kvm
-  QEMU_CPU=host
+FW=()
+if [ "$FIRMWARE" = uefi ]; then
+  OVMF_CODE=${OVMF_CODE:-/usr/share/OVMF/OVMF_CODE_4M.fd}
+  OVMF_VARS=${OVMF_VARS:-/usr/share/OVMF/OVMF_VARS_4M.fd}
+  [ -f "$OVMF_CODE" ] && [ -f "$OVMF_VARS" ] || die "OVMF absent (paquet ovmf)"
+  cp "$OVMF_VARS" "$WORK/OVMF_VARS.fd"
+  FW=(-drive "if=pflash,format=raw,readonly=on,file=$OVMF_CODE" -drive "if=pflash,format=raw,file=$WORK/OVMF_VARS.fd")
 fi
 
-say "phase 1 : installateur Rackloom depuis l'ISO (accel=$QEMU_ACCEL, timeout ${TIMEOUT}s)"
-qemu-system-x86_64 \
-  -name rackloom-iso-test \
-  -machine q35,accel="$QEMU_ACCEL" \
-  -cpu "$QEMU_CPU" \
-  -m "$MEM" \
-  -smp 2 \
-  -drive if=pflash,format=raw,readonly=on,file="$OVMF_CODE" \
-  -drive if=pflash,format=raw,file="$VARS" \
-  -drive file="$DISK",if=none,id=hd0,format=qcow2,cache=unsafe \
-  -device virtio-blk-pci,drive=hd0,bootindex=2 \
-  -drive file="$ISO",if=none,id=cd0,media=cdrom,readonly=on \
-  -device ide-cd,drive=cd0,bootindex=1 \
-  -netdev user,id=net0 \
-  -device virtio-net-pci,netdev=net0 \
-  -display none \
-  -serial file:"$SERIAL_LOG" \
-  -monitor none \
-  &
-QEMU_PID=$!
-
-cleanup() { kill "$QEMU_PID" 2>/dev/null || true; }
-trap cleanup EXIT
-
-deadline=$((SECONDS + TIMEOUT))
-installed=0
-tui_seen=0
-boot_banner_seen=0
-while [ "$SECONDS" -lt "$deadline" ]; do
-  if ! kill -0 "$QEMU_PID" 2>/dev/null; then
-    break
+vm_running() { [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; }
+monitor() { printf '%s\n' "$1" | socat - "UNIX-CONNECT:$MON" >/dev/null 2>&1 || true; }
+screenshot() {
+  monitor "screendump $WORK/logs/$1.ppm"
+  sleep 1
+  if command -v pnmtopng >/dev/null && [ -f "$WORK/logs/$1.ppm" ]; then
+    pnmtopng "$WORK/logs/$1.ppm" >"$WORK/logs/$1.png" 2>/dev/null && rm -f "$WORK/logs/$1.ppm"
   fi
-  if grep -Fq 'Rackloom installer live (no Subiquity/snapd)' "$SERIAL_LOG" 2>/dev/null; then
-    boot_banner_seen=1
+}
+stop_vm() {
+  if vm_running; then
+    kill "$(cat "$PIDFILE")" 2>/dev/null || true
+    sleep 2
+    kill -9 "$(cat "$PIDFILE")" 2>/dev/null || true
   fi
-  if grep -Fq 'Rackloom appliance installer' "$SERIAL_LOG" 2>/dev/null \
-    || grep -Fq 'rackloom-installer: mode automatique' "$SERIAL_LOG" 2>/dev/null \
-    || grep -Fq 'rackloom-installer: Étape 1' "$SERIAL_LOG" 2>/dev/null; then
-    tui_seen=1
-  fi
-  # Échec si le live a encore monté/démarré Subiquity ou snapd (pas les masks cmdline).
-  if tr -cd '\11\12\15\40-\176' <"$SERIAL_LOG" 2>/dev/null \
-    | grep -Eiq '\[ *FAILED *\].*snapd\.service|Mounted snap-subiquity|Mounted snap-core22|Job snapd\.seeded\.service/start|snap\.subiquity\.hook'; then
-    echo "boot live encore sur snapd/Subiquity ; voir $SERIAL_LOG" >&2
-    tr -cd '\11\12\15\40-\176' <"$SERIAL_LOG" | tail -160 >&2 || true
-    kill "$QEMU_PID" 2>/dev/null || true
-    wait "$QEMU_PID" 2>/dev/null || true
-    trap - EXIT
-    exit 1
-  fi
-  # Succès Étape 1–2 (test-seed : NO_REBOOT — pas de « reboot » guest).
-  if grep -Fq 'Installation Rackloom termin' "$SERIAL_LOG" 2>/dev/null \
-    && {
-      grep -Fq 'rackloom-installer: reboot' "$SERIAL_LOG" 2>/dev/null \
-        || grep -Fq 'rackloom-installer: Étape 1–2 OK' "$SERIAL_LOG" 2>/dev/null \
-        || grep -Fq 'rackloom-installer: GRUB install' "$SERIAL_LOG" 2>/dev/null
-    }; then
-    sleep 5
-    installed=1
-    break
-  fi
-  sleep 10
-done
+  rm -f "$PIDFILE"
+}
+trap 'stop_vm; rm -f "$MON"' EXIT
 
-kill "$QEMU_PID" 2>/dev/null || true
-wait "$QEMU_PID" 2>/dev/null || true
-trap - EXIT
+# shellcheck disable=SC2054
+QEMU=(qemu-system-x86_64 -name rackloom-test "${ACCEL[@]}" -smp 2 -m "${RACKLOOM_ISO_TEST_MEM:-6144}"
+  "${FW[@]}" -display none -vga std
+  -drive "file=$DISK,if=virtio,format=qcow2,cache=unsafe"
+  -netdev "user,id=n0,net=192.0.2.0/24,host=192.0.2.2,dhcpstart=192.0.2.15,dns=192.0.2.3,hostfwd=tcp:127.0.0.1:$PORT-:443"
+  -device virtio-net-pci,netdev=n0
+  -monitor "unix:$MON,server,nowait" -daemonize -pidfile "$PIDFILE")
 
-if [ "$installed" != 1 ]; then
-  echo "installation non confirmée dans le délai ; voir $SERIAL_LOG" >&2
-  tail -120 "$SERIAL_LOG" 2>/dev/null | tr -cd '\11\12\15\40-\176' >&2 || true
-  exit 1
-fi
-if [ "$tui_seen" != 1 ] && [ "$boot_banner_seen" != 1 ]; then
-  echo "TUI / bannière Rackloom absents du journal série (mauvaise ISO ?)" >&2
-  exit 1
-fi
-say "boot live OK (pas de snapd/Subiquity ; TUI Rackloom vu)"
+# wait_until DÉLAI ÉTIQUETTE JOURNAL MOTIF : 0 motif vu, 1 délai, 2 erreur, 3 VM arrêtée
+wait_for() {
+  local deadline=$((SECONDS + $1)) label=$2 serial=$3 pattern=$4 n=0
+  while :; do
+    if [ -n "$pattern" ] && grep -aq "$pattern" "$serial" 2>/dev/null; then return 0; fi
+    if grep -aqE 'An error occurred|install_fail|RACKLOOM-FIRSTBOOT-END error|Installation refusée' "$serial" 2>/dev/null; then
+      screenshot "$label-error"; return 2
+    fi
+    vm_running || return 3
+    [ $SECONDS -lt "$deadline" ] || { screenshot "$label-timeout"; return 1; }
+    sleep 15
+    n=$((n + 1))
+    if ((n % 20 == 0)); then screenshot "$label-$((n / 4))min"; log "$label : $((n / 4)) min"; fi
+  done
+}
 
-say "phase 2 : redémarrage sans ISO (message de fin)"
-: >"$SERIAL_LOG"
-qemu-system-x86_64 \
-  -name rackloom-iso-test-reboot \
-  -machine q35,accel="$QEMU_ACCEL" \
-  -cpu "$QEMU_CPU" \
-  -m "$MEM" \
-  -smp 2 \
-  -drive if=pflash,format=raw,readonly=on,file="$OVMF_CODE" \
-  -drive if=pflash,format=raw,file="$VARS" \
-  -drive file="$DISK",if=none,id=hd0,format=qcow2,cache=unsafe \
-  -device virtio-blk-pci,drive=hd0,bootindex=1 \
-  -netdev user,id=net0 \
-  -device virtio-net-pci,netdev=net0 \
-  -display none \
-  -serial file:"$SERIAL_LOG" \
-  -monitor none \
-  &
-QEMU_PID=$!
-trap cleanup EXIT
+https_get() { # chemin → code HTTP
+  curl -sk --noproxy '*' --max-time 10 --resolve "$FQDN:$PORT:127.0.0.1" -o "$WORK/logs/last-body" \
+    -w '%{http_code}' "https://$FQDN:$PORT$1" 2>/dev/null || true
+}
+check_stack() {
+  local deadline=$((SECONDS + 600)) code=""
+  while [ $SECONDS -lt "$deadline" ]; do
+    code=$(https_get /api/v1/health/ready)
+    [ "$code" = 200 ] && break
+    sleep 10
+  done
+  [ "$code" = 200 ] || die "$1 : /api/v1/health/ready répond « $code »"
+  log "$1 : health/ready → $(cat "$WORK/logs/last-body")"
+  code=$(https_get /)
+  [ "$code" = 200 ] && grep -q '<title>Rackloom</title>' "$WORK/logs/last-body" || die "$1 : WebUI absente (HTTP $code)"
+  log "$1 : WebUI servie"
+}
 
-deadline=$((SECONDS + 600))
-booted=0
-while [ "$SECONDS" -lt "$deadline" ]; do
-  if grep -Eiq 'Installation Rackloom termin|Ubuntu 24.04|login:|Hostname set to <rackloom>|hostname set to .rackloom|Reached target .*multi-user|rackloom-install-done' "$SERIAL_LOG" 2>/dev/null; then
-    booted=1
-    break
-  fi
-  kill -0 "$QEMU_PID" 2>/dev/null || break
-  sleep 5
-done
+# --- 1. Installation ------------------------------------------------------------
+rm -f "$DISK" "$WORK"/logs/*
+qemu-img create -q -f qcow2 "$DISK" 48G
+log "installation de $(basename "$ISO") (firmware $FIRMWARE, délai ${INSTALL_TIMEOUT}s)"
+"${QEMU[@]}" -drive "file=$ISO,media=cdrom,readonly=on" -boot order=d -serial "file:$WORK/logs/install-serial.log"
+start=$SECONDS
+rc=0
+wait_for "$INSTALL_TIMEOUT" install "$WORK/logs/install-serial.log" "" || rc=$?
+case $rc in
+  3) log "installation terminée en $(((SECONDS - start) / 60)) min (machine éteinte)" ;;
+  2) die "l'installateur signale une erreur" ;;
+  *) die "installation non terminée dans le délai" ;;
+esac
+grep -aq 'rackloom-install: terminé' "$WORK/logs/install-serial.log" || die "late-install n'a pas terminé"
 
-kill "$QEMU_PID" 2>/dev/null || true
-wait "$QEMU_PID" 2>/dev/null || true
-trap - EXIT
+# --- 2. Premier démarrage ----------------------------------------------------------
+log "premier démarrage sur le disque, sans l'ISO"
+"${QEMU[@]}" -boot order=c -serial "file:$WORK/logs/firstboot-serial.log"
+start=$SECONDS
+rc=0
+wait_for "$BOOT_TIMEOUT" firstboot "$WORK/logs/firstboot-serial.log" 'RACKLOOM-FIRSTBOOT-END ok' || rc=$?
+[ $rc -eq 0 ] || die "premier démarrage en échec (code $rc)"
+log "premier démarrage terminé en $(((SECONDS - start) / 60)) min"
+check_stack "premier démarrage"
+screenshot firstboot-done
 
-if [ "$booted" != 1 ]; then
-  echo "redémarrage sans ISO non confirmé ; voir $SERIAL_LOG" >&2
-  tail -120 "$SERIAL_LOG" 2>/dev/null | tr -cd '\11\12\15\40-\176' >&2 || true
-  exit 1
-fi
-
-say "test-iso OK"
-echo "disk=$DISK"
-echo "serial_log=$SERIAL_LOG"
-echo "iso=$ISO"
-exit 0
+# --- 3. Redémarrage -------------------------------------------------------------------
+log "arrêt ACPI puis redémarrage"
+monitor system_powerdown
+for _ in $(seq 1 60); do vm_running || break; sleep 5; done
+vm_running && die "la VM ne s'arrête pas (arrêt ACPI)"
+"${QEMU[@]}" -boot order=c -serial "file:$WORK/logs/reboot-serial.log"
+check_stack "redémarrage"
+grep -aq 'RACKLOOM-FIRSTBOOT-END' "$WORK/logs/reboot-serial.log" && die "rackloom-firstboot a été relancé au redémarrage"
+screenshot reboot-done
+log "OK : installation, premier démarrage et redémarrage vérifiés"

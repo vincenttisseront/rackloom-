@@ -1,65 +1,70 @@
 #cloud-config
-# Graine bootstrap Rackloom (ADR-0004 / RAC-61).
+# Installation sans intervention de l'appliance Rackloom @VERSION@ (ADR-0011).
+# Lu depuis /cdrom/nocloud/ (ds=nocloud;s=/cdrom/nocloud/ dans grub.cfg).
 #
-# Ce que voit l'opérateur :
-#   - Menu GRUB Rackloom (« Install Rackloom appliance »)
-#   - Installateur console Rackloom (early-commands) : réseau, hostname,
-#     mot de passe compte initial, confirmation explicite du disque
+# Aucune question pendant l'installation : le disque le plus grand est effacé
+# (le menu GRUB le dit), puis la machine s'éteint. Au premier démarrage sur le
+# disque, l'assistant console Rackloom demande le nom, le réseau et le mot de
+# passe de maintenance, puis la pile Rackloom démarre.
 #
-# Ce qu'il ne voit PAS :
-#   - Aucun écran Subiquity stock (language, keyboard, mirror, source,
-#     updates, SSH, snaps, Ubuntu Pro, etc.)
-#
-# Sous le capot : live-server Ubuntu 24.04 + Subiquity/curtin appliquent
-# la graine réécrite (100 % non interactive) par iso/installer/run.sh.
-#
-# Aucun secret, mot de passe applicatif ou certificat privé n'est embarqué.
+# Aucun secret ici : le compte de maintenance reste verrouillé jusqu'à
+# l'assistant ; secrets, clés et certificat sont générés sur la machine.
 autoinstall:
   version: 1
+  interactive-sections: []
+  refresh-installer:
+    update: false
+  # Refus sous le plancher matériel, avant toute écriture disque.
   early-commands:
-    # UI console Rackloom ; réécrit /autoinstall.yaml sans interactive-sections.
-    # bash explicite : le bit +x n'est pas toujours honoré sur ISO 9660.
-    - bash /cdrom/rackloom/installer/run.sh
-  # Stubs volontairement inutilisables si l'installateur n'a pas tourné
-  # (échec fail-closed : pas d'effacement silencieux).
+    - ["sh", "/cdrom/rackloom/check-hardware.sh"]
   locale: fr_FR.UTF-8
   keyboard:
     layout: fr
-    variant: ""
   timezone: Etc/UTC
-  refresh-installer:
-    update: false
-  identity:
-    hostname: rackloom
-    username: rackloom
-    # Placeholder : remplacé par le hash saisi dans l'installateur console.
-    password: "$6$rackloom$InstallerMustReplaceThisPlaceholderHashValueXXXX"
+  network:
+    version: 2
+    ethernets:
+      all-en:
+        match:
+          name: "en*"
+        dhcp4: true
+        optional: true
+      all-eth:
+        match:
+          name: "eth*"
+        dhcp4: true
+        optional: true
+  apt:
+    geoip: false
+    fallback: offline-install
+  source:
+    id: ubuntu-server
+    search_drivers: false
+  drivers:
+    install: false
+  codecs:
+    install: false
   storage:
     layout:
       name: lvm
+      sizing-policy: all
       match:
-        path: /dev/disk/by-id/rackloom-installer-must-select-disk
+        size: largest
   ssh:
     install-server: true
-    allow-pw: false
-  packages:
-    - qemu-guest-agent
-    - curl
-    - ca-certificates
-    - openssl
-  apt:
-    preserve_sources_list: false
-    fallback: offline-install
-  snaps: []
+    allow-pw: true
+  updates: security
+  # Arrêt en fin d'installation : retirer le support avant de rallumer, sinon
+  # le menu GRUB relancerait l'installation au bout du délai.
+  shutdown: poweroff
+  user-data:
+    disable_root: true
+    hostname: rackloom
+    users:
+      - name: rackloom
+        gecos: Rackloom maintenance
+        groups: [sudo, adm]
+        shell: /bin/bash
+        lock_passwd: true
   late-commands:
-    - /cdrom/rackloom/install-debs.sh
-    - curtin in-target -- mkdir -p /opt/rackloom /etc/rackloom /var/lib/rackloom
-    - curtin in-target -- mkdir -p /etc/rackloom/secrets /etc/rackloom/keys /etc/rackloom/tls
-    - cp -a /cdrom/rackloom/payload/. /target/
-    - curtin in-target -- chmod 0755 /usr/local/sbin/rackloom-firstboot /usr/local/lib/rackloom/*.sh
-    - curtin in-target -- chmod 0644 /lib/systemd/system/rackloom.service /lib/systemd/system/rackloom-firstboot.service
-    - curtin in-target -- systemctl enable docker.service
-    - curtin in-target -- systemctl enable rackloom-firstboot.service
-    - curtin in-target -- systemctl enable rackloom.service
-    - curtin in-target -- usermod -aG docker rackloom || true
-  shutdown: reboot
+    - ["bash", "/cdrom/rackloom/late-install.sh"]

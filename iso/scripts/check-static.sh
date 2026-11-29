@@ -1,0 +1,94 @@
+#!/usr/bin/env bash
+# Contrôles statiques de l'ISO, sans réseau ni ISO amont (make test, CI) :
+# syntaxe et shellcheck des scripts, graine autoinstall, menu GRUB ASCII,
+# Compose de l'appliance, unités systemd, plancher matériel.
+set -euo pipefail
+
+ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+cd "$ROOT"
+fail=0
+ok() { printf '  ok  %s\n' "$*"; }
+ko() { printf '  KO  %s\n' "$*" >&2; fail=1; }
+
+scripts=(iso/build.sh iso/test.sh iso/scripts/*.sh iso/payload/usr/local/sbin/* iso/payload/usr/local/lib/rackloom/*.sh)
+for f in "${scripts[@]}"; do
+  if [ "$(head -c2 "$f")" = '#!' ] && head -1 "$f" | grep -q 'sh'; then
+    sh_kind=bash
+    head -1 "$f" | grep -q 'bin/sh$' && sh_kind="sh"
+    $sh_kind -n "$f" && ok "syntaxe $f" || ko "syntaxe $f"
+    [ -x "$f" ] && ok "exécutable $f" || ko "non exécutable : $f"
+  fi
+done
+if command -v shellcheck >/dev/null; then
+  shellcheck -S warning -x "${scripts[@]}" && ok "shellcheck" || ko "shellcheck"
+else
+  echo "  --  shellcheck absent, ignoré"
+fi
+
+# Graine autoinstall : YAML valide, aucune question, aucun secret.
+python3 - iso/autoinstall/user-data <<'EOF' && ok "graine autoinstall" || ko "graine autoinstall"
+import sys, yaml
+text = open(sys.argv[1]).read()
+assert text.startswith("#cloud-config\n"), "première ligne #cloud-config attendue"
+ai = yaml.safe_load(text)["autoinstall"]
+assert ai["version"] == 1
+assert ai.get("interactive-sections") == [], "interactive-sections doit être vide"
+assert ai["shutdown"] == "poweroff", "arrêt attendu en fin d'installation"
+assert "identity" not in ai and "password" not in text, "aucun mot de passe dans la graine"
+assert any("late-install.sh" in " ".join(c) for c in ai["late-commands"])
+assert any("check-hardware.sh" in " ".join(c) for c in ai["early-commands"])
+EOF
+
+# Menu GRUB : ASCII (BIOS), entrée par défaut autoinstall + nocloud.
+if LC_ALL=C grep -q "$(printf '[^\t -~]')" iso/grub/grub.cfg; then ko "grub.cfg non ASCII"; else ok "grub.cfg ASCII"; fi
+grep -q 'autoinstall ds=nocloud\\;s=/cdrom/nocloud/' iso/grub/grub.cfg && ok "grub.cfg autoinstall" || ko "grub.cfg sans autoinstall"
+
+# Paquets hors ligne : noms valides.
+grep -Ev '^[[:space:]]*(#|$)' iso/packages.list | grep -Evq '^[a-z0-9][a-z0-9.+-]+$' \
+  && ko "packages.list : nom invalide" || ok "packages.list"
+
+# Compose de l'appliance : images :appliance, aucun build, seul Caddy publie.
+python3 - iso/payload/opt/rackloom/compose/compose.yaml <<'EOF' && ok "compose appliance" || ko "compose appliance"
+import sys, yaml
+c = yaml.safe_load(open(sys.argv[1]))
+for name, s in c["services"].items():
+    assert "build" not in s, f"{name} : build interdit"
+    assert s["image"].endswith(":appliance") or s["image"].startswith("postgres:"), f"{name} : image {s['image']}"
+    assert not s.get("privileged"), f"{name} : privileged"
+    assert s.get("network_mode") != "host", f"{name} : network_mode host"
+    if name != "caddy":
+        assert not s.get("ports"), f"{name} : port publié"
+    socks = [v for v in s.get("volumes", []) if "docker.sock" in str(v)]
+    assert not socks or name == "launcher", f"{name} : socket Docker"
+assert c["services"]["caddy"]["ports"] == ["443:8443"]
+EOF
+if command -v docker >/dev/null && docker compose version >/dev/null 2>&1; then
+  tmp=$(mktemp -d)
+  printf 'RACKLOOM_PUBLIC_ORIGIN=https://rackloom.exemple.test\n' >"$tmp/env"
+  sed "s|/etc/rackloom/secrets/|$tmp/|" iso/payload/opt/rackloom/compose/compose.yaml >"$tmp/compose.yaml"
+  touch "$tmp/pg_owner" "$tmp/pg_api" "$tmp/pg_worker"
+  docker compose --env-file "$tmp/env" -f "$tmp/compose.yaml" config -q && ok "docker compose config" || ko "docker compose config"
+  rm -rf "$tmp"
+fi
+
+# Unités systemd.
+if command -v systemd-analyze >/dev/null; then
+  for u in iso/payload/lib/systemd/system/*.service; do
+    out=$(systemd-analyze verify "$u" 2>&1 | grep -v -e 'not executable' -e 'No such file' -e 'Unit .* not found' -e 'is not a valid' || true)
+    [ -z "$out" ] && ok "systemd $u" || { printf '%s\n' "$out" >&2; ko "systemd $u"; }
+  done
+fi
+cmp -s iso/payload/lib/systemd/system/rackloom.service deploy/systemd/rackloom.service \
+  && ok "deploy/systemd/rackloom.service aligné" || ko "deploy/systemd/rackloom.service diffère de la charge utile"
+
+# Plancher matériel.
+hw() { RACKLOOM_HW_CPUS=$1 RACKLOOM_HW_MEM_KB=$2 RACKLOOM_HW_DISK_BYTES=$3 sh iso/scripts/check-hardware.sh >/dev/null 2>&1; }
+hw 2 4000000 48000000000 && ok "plancher : machine suffisante acceptée" || ko "plancher : machine suffisante refusée"
+hw 1 4000000 48000000000 && ko "plancher : 1 vCPU accepté" || ok "plancher : 1 vCPU refusé"
+hw 2 2000000 48000000000 && ko "plancher : 2 Go accepté" || ok "plancher : 2 Go refusé"
+hw 2 4000000 20000000000 && ko "plancher : 20 Go accepté" || ok "plancher : 20 Go refusé"
+
+# Aucun reste de l'ancien installateur TUI.
+grep -rqs --exclude=check-static.sh -e 'mmdebstrap' -e 'rackloom/installer' iso/ && ko "références à l'ancien installateur TUI" || ok "aucun reste de l'installateur TUI"
+
+[ "$fail" -eq 0 ] && echo "check-static : OK" || { echo "check-static : ÉCHEC" >&2; exit 1; }

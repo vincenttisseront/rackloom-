@@ -1,0 +1,21 @@
+[Unit]
+Description=Rackloom : assistant de configuration initiale (console)
+Documentation=file:///opt/rackloom/README.md
+After=systemd-user-sessions.service plymouth-quit-wait.service cloud-init.service
+Before=getty@tty1.service rackloom-firstboot.service
+ConditionPathExists=!/var/lib/rackloom/setup.done
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/rackloom-setup --firstboot
+StandardInput=tty
+StandardOutput=tty
+StandardError=journal+console
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+TimeoutStartSec=infinity
+
+[Install]
+WantedBy=multi-user.target

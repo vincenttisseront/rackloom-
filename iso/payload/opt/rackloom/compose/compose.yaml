@@ -1,6 +1,8 @@
 # Pile appliance (Lot 3) : images préchargées, secrets générés au premier boot.
 # Aucun `build:` : construction hors ligne uniquement depuis les tar embarqués.
-# Seul Caddy publie 443. PostgreSQL, launcher et runners restent internes.
+# Seul Caddy publie 443 (écoute 8443 dans le conteneur, sans capacité réseau).
+# PostgreSQL, launcher et runners restent internes. Généré pour l'ISO à partir de
+# compose/compose.yaml : garder les deux fichiers alignés.
 name: rackloom
 
 x-hardened: &hardened
@@ -21,7 +23,7 @@ services:
   caddy:
     <<: *hardened
     image: rackloom/web:appliance
-    ports: ["443:443"]
+    ports: ["443:8443"]
     networks: [edge, core]
     volumes:
       - caddy-data:/data
@@ -83,10 +85,10 @@ services:
     command:
       - >-
         rackloom keys init --dir /keys/worker
-        && cp /keys/worker/artifact-b.key /keys/worker/secrets-box.pub /keys/api/
+        && cp /keys/worker/artifact-b.key /keys/worker/secrets-box.pub /keys/worker/oidc-client.key /keys/api/
         && cp /keys/worker/offline-bundle-sign.key /keys/worker/offline-bundle-sign.pub /keys/api/
         && chown -R 10001:10001 /keys/worker /keys/api
-        && chmod 0600 /keys/api/artifact-b.key /keys/api/offline-bundle-sign.key
+        && chmod 0600 /keys/api/artifact-b.key /keys/api/offline-bundle-sign.key /keys/api/oidc-client.key
         && chmod 0644 /keys/api/offline-bundle-sign.pub
         && chown 10001:10001 /vol/workspaces /vol/artifacts /vol/audit-export /vol/offline-bundles
         && chmod 0770 /vol/workspaces /vol/artifacts /vol/audit-export /vol/offline-bundles

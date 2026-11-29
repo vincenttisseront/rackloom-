@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Émet un nouveau jeton d'amorçage (usage unique, 30 minutes) tant qu'aucun
+# administrateur de plateforme n'existe. Le jeton n'est écrit nulle part.
+set -euo pipefail
+[ "$(id -u)" -eq 0 ] || { echo "rackloom-token : exécuter avec sudo" >&2; exit 1; }
+exec docker compose --env-file /etc/rackloom/appliance.env -f /opt/rackloom/compose/compose.yaml \
+  run --rm -T cli bootstrap-token

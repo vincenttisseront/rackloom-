@@ -1,538 +1,305 @@
 #!/usr/bin/env bash
-# Construit l'ISO appliance Rackloom à partir de l'ISO Ubuntu Server 24.04 LTS
-# (vérifiée SHA-256 + signature GPG) — ADR-0004.
+# Construit l'ISO d'installation de l'appliance Rackloom (ADR-0004, ADR-0011) :
+# ISO Ubuntu Server 24.04 LTS vérifiée (SHA256SUMS signé par Canonical), plus
+# une graine autoinstall sans question, un dépôt de paquets hors ligne (Docker),
+# les images Docker de Rackloom et la charge utile de l'appliance.
 #
-# Usage :
-#   ./iso/build.sh              # ISO de production (stockage interactif)
-#   ./iso/build.sh --test-seed  # installateur auto (RACKLOOM_INSTALLER_AUTO=1, CI / test-iso)
-#   RACKLOOM_ISO_SKIP_IMAGES=1 ./iso/build.sh
-#   RACKLOOM_ISO_IMAGE_DIR=/path/to/tars ./iso/build.sh  # images déjà sauvées (Windows)
+#   ./iso/build.sh                     ISO de production dans dist/
+#   ./iso/build.sh --test-unattended   ISO de banc de test : aucune question,
+#                                      réponses de l'assistant embarquées
+#   ./iso/build.sh --iso FICHIER       ISO Ubuntu déjà téléchargée
+#   ./iso/build.sh --out DOSSIER       dossier de sortie (défaut : dist/)
+#   ./iso/build.sh --cache DOSSIER     cache des téléchargements (défaut : dist/cache/)
 #
-# Sous Windows (Docker Desktop, sans WSL) : iso/build.ps1
+# Variables : RACKLOOM_ISO_IMAGE_DIR=DOSSIER  images déjà sauvées (*.tar.gz +
+#             images.sha256, chemin Windows / CI) au lieu de docker build.
 #
-# Sortie : dist/rackloom-appliance-<version>-amd64.iso (+ .sha256 + .manifest.txt)
+# Prérequis : Linux, docker (images), xorriso, gpgv, curl, apt-get,
+# dpkg-scanpackages (dpkg-dev), ubuntu-keyring. Sans ces outils, la
+# reconstruction de l'ISO tourne dans un conteneur ubuntu:24.04 (Docker).
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-# Filet CRLF (montage Windows) : source une copie sans CR.
+ISO_DIR="$ROOT/iso"
+# Filet CRLF (checkout Windows) : lecture sans CR.
 # shellcheck source=versions.env
-source <(sed 's/\r$//' "$ROOT/iso/versions.env")
+source <(sed 's/\r$//' "$ISO_DIR/versions.env")
 
-TEST_SEED=0
-EMBED_IMAGES="${RACKLOOM_ISO_EMBED_IMAGES:-1}"
-SKIP_IMAGES="${RACKLOOM_ISO_SKIP_IMAGES:-0}"
-[ "$SKIP_IMAGES" = 1 ] && EMBED_IMAGES=0
+exec 5>&2
+say() { printf '[rackloom-iso] %s\n' "$*" >&5; }
+die() { printf '[rackloom-iso] ERREUR : %s\n' "$*" >&5; exit 1; }
 
-for arg in "$@"; do
-  case "$arg" in
-    --test-seed) TEST_SEED=1 ;;
-    --skip-images) EMBED_IMAGES=0 ;;
-    -h|--help)
-      sed -n '2,14p' "$0"
-      exit 0
-      ;;
-    *) echo "option inconnue: $arg" >&2; exit 2 ;;
+OUT_DIR="$ROOT/dist"
+CACHE_DIR=""
+ISO_IN=""
+TEST_UNATTENDED=0
+IN_CONTAINER=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --iso) [ $# -ge 2 ] || die "--iso attend un fichier"; ISO_IN=$2; shift 2 ;;
+    --out) [ $# -ge 2 ] || die "--out attend un dossier"; OUT_DIR=$2; shift 2 ;;
+    --cache) [ $# -ge 2 ] || die "--cache attend un dossier"; CACHE_DIR=$2; shift 2 ;;
+    --test-unattended) TEST_UNATTENDED=1; shift ;;
+    --in-container) IN_CONTAINER=1; shift ;;
+    -h|--help) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) die "option inconnue : $1 (voir --help)" ;;
   esac
 done
+mkdir -p "$OUT_DIR"
+OUT_DIR=$(cd "$OUT_DIR" && pwd)
+CACHE_DIR=${CACHE_DIR:-$OUT_DIR/cache}
+mkdir -p "$CACHE_DIR"
+CACHE_DIR=$(cd "$CACHE_DIR" && pwd)
 
-need() { command -v "$1" >/dev/null 2>&1 || { echo "outil requis absent: $1" >&2; exit 1; }; }
-need xorriso
-need curl
-need gpg
-need sha256sum
-# docker n'est requis que si l'on construit/sauve les images ici (pas via RACKLOOM_ISO_IMAGE_DIR).
-if [ -z "${RACKLOOM_ISO_IMAGE_DIR:-}" ] && [ "$EMBED_IMAGES" = 1 ]; then
-  need docker
-fi
+GIT_SHA=${RACKLOOM_ISO_GIT_SHA:-$(git -C "$ROOT" rev-parse --short=12 HEAD 2>/dev/null || echo unknown)}
+VERSION=$RACKLOOM_VERSION
+[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "RACKLOOM_VERSION invalide : $VERSION"
+NAME="rackloom-$VERSION-amd64"
+[ "$TEST_UNATTENDED" -eq 1 ] && NAME="rackloom-$VERSION-test-amd64"
+OUT_ISO="$OUT_DIR/$NAME.iso"
 
-CACHE="${RACKLOOM_ISO_CACHE:-${TMPDIR:-/tmp}/rackloom-iso-cache}"
-WORK="${RACKLOOM_ISO_WORK:-${TMPDIR:-/tmp}/rackloom-iso-work}"
-OUT_DIR="${RACKLOOM_ISO_OUT:-$ROOT/dist}"
-mkdir -p "$CACHE" "$WORK" "$OUT_DIR"
+sha256_of() { sha256sum "$1" | awk '{print $1}'; }
 
-STAMP=$(date -u +%Y%m%d)
-GIT_SHA="${RACKLOOM_ISO_GIT_SHA:-$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo unknown)}"
-VERSION_LABEL="lot3-${STAMP}-${GIT_SHA}"
-ISO_OUT="$OUT_DIR/rackloom-appliance-${UBUNTU_ISO_VERSION}-${STAMP}-amd64.iso"
-[ "$TEST_SEED" = 1 ] && ISO_OUT="$OUT_DIR/rackloom-appliance-${UBUNTU_ISO_VERSION}-${STAMP}-test-amd64.iso"
-
-say() { printf '\n== %s\n' "$*"; }
-
-# --- 1. ISO amont ------------------------------------------------------------
-say "ISO Ubuntu $UBUNTU_ISO_VERSION (cache $CACHE)"
-ISO_SRC="$CACHE/$UBUNTU_ISO_NAME"
-SUMS="$CACHE/SHA256SUMS"
-SUMS_GPG="$CACHE/SHA256SUMS.gpg"
-
-curl -fsSL -o "$SUMS" "$UBUNTU_SHA256SUMS_URL"
-curl -fsSL -o "$SUMS_GPG" "$UBUNTU_SHA256SUMS_GPG_URL"
-
-if ! gpg --list-keys "$UBUNTU_CD_SIGNING_KEY" >/dev/null 2>&1; then
-  curl -fsSL "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x${UBUNTU_CD_SIGNING_KEY}" \
-    | gpg --import
-fi
-gpg --verify "$SUMS_GPG" "$SUMS"
-
-EXPECTED=$(awk -v n="$UBUNTU_ISO_NAME" '$2 == "*"n || $2 == n {print $1; exit}' "$SUMS")
-[ -n "$EXPECTED" ] || { echo "empreinte absente de SHA256SUMS pour $UBUNTU_ISO_NAME" >&2; exit 1; }
-
-if [ ! -f "$ISO_SRC" ]; then
-  say "téléchargement $UBUNTU_ISO_URL"
-  curl -fL --retry 3 -o "$ISO_SRC.partial" "$UBUNTU_ISO_URL"
-  mv "$ISO_SRC.partial" "$ISO_SRC"
-fi
-echo "$EXPECTED  $ISO_SRC" | sha256sum -c -
-
-# --- 2. Images Docker (optionnel) --------------------------------------------
-IMG_STAGE="$WORK/images"
-rm -rf "$IMG_STAGE"
-mkdir -p "$IMG_STAGE"
-
-if [ -n "${RACKLOOM_ISO_IMAGE_DIR:-}" ]; then
-  # Chemin Windows (build.ps1) : images déjà construites/sauvegardées sur l'hôte.
-  say "images pré-construites depuis $RACKLOOM_ISO_IMAGE_DIR"
-  for name in backend launcher web runner-ansible runner-terraform postgres; do
-    [ -f "$RACKLOOM_ISO_IMAGE_DIR/$name.tar" ] || {
-      echo "archive image absente: $RACKLOOM_ISO_IMAGE_DIR/$name.tar" >&2
-      exit 1
-    }
+need_tools() {
+  local missing="" t
+  for t in xorriso gpg gpgv openssl curl apt-get dpkg-scanpackages dpkg-deb gzip tar awk sha256sum; do
+    command -v "$t" >/dev/null 2>&1 || missing="$missing $t"
   done
-  cp -a "$RACKLOOM_ISO_IMAGE_DIR/." "$IMG_STAGE/"
-  if [ ! -f "$IMG_STAGE/manifest.sha256" ]; then
-    (cd "$IMG_STAGE" && sha256sum ./*.tar >manifest.sha256)
-  fi
-elif [ "$EMBED_IMAGES" = 1 ]; then
-  say "construction / sauvegarde des images :$RACKLOOM_IMAGE_TAG"
-  export DOCKER_BUILDKIT=1
-  # --network=host accélère sur Linux natif ; Docker Desktop (Windows) ne le gère pas.
-  # RACKLOOM_ISO_DOCKER_NETWORK=host|bridge|… (vide = défaut du démon).
-  NET_ARGS=()
-  if [ -n "${RACKLOOM_ISO_DOCKER_NETWORK:-}" ]; then
-    NET_ARGS=(--network="$RACKLOOM_ISO_DOCKER_NETWORK")
-  elif [ "$(uname -s)" = Linux ] && [ -z "${DOCKER_DESKTOP:-}" ]; then
-    NET_ARGS=(--network=host)
-  fi
-  # Réutilise les images locales si déjà présentes (make images / build précédent).
-  for pair in \
-    "rackloom/backend:$RACKLOOM_IMAGE_TAG|$ROOT/backend/Dockerfile" \
-    "rackloom/launcher:$RACKLOOM_IMAGE_TAG|$ROOT/launcher/Dockerfile" \
-    "rackloom/runner-ansible:$RACKLOOM_IMAGE_TAG|$ROOT/runners/ansible/Dockerfile" \
-    "rackloom/web:$RACKLOOM_IMAGE_TAG|$ROOT/compose/caddy/Dockerfile" \
-    "rackloom/runner-terraform:$RACKLOOM_IMAGE_TAG|$ROOT/runners/terraform/Dockerfile"
-  do
-    ref=${pair%%|*}
-    df=${pair#*|}
-    if ! docker image inspect "$ref" >/dev/null 2>&1; then
-      docker build "${NET_ARGS[@]}" -f "$df" -t "$ref" "$ROOT"
-    else
-      echo "-- image déjà présente : $ref"
-    fi
-  done
-  # D3 (ouverte) : runner Terraform = binaire HashiCorp BSL 1.1 ; avis juridique avant publication.
-  docker pull postgres:16.11-bookworm
-
-  : >"$IMG_STAGE/manifest.sha256"
-  : >"$IMG_STAGE/image-ids.txt"
-  save_one() {
-    local ref=$1 name=$2
-    local dest="$IMG_STAGE/$name.tar"
-    echo "-- docker save $ref → $name.tar"
-    docker save -o "$dest" "$ref"
-    (cd "$IMG_STAGE" && sha256sum "$name.tar" >>manifest.sha256)
-    docker image inspect --format '{{.Id}} {{index .RepoTags 0}}' "$ref" >>"$IMG_STAGE/image-ids.txt"
-  }
-  save_one "rackloom/backend:$RACKLOOM_IMAGE_TAG" backend
-  save_one "rackloom/launcher:$RACKLOOM_IMAGE_TAG" launcher
-  save_one "rackloom/web:$RACKLOOM_IMAGE_TAG" web
-  save_one "rackloom/runner-ansible:$RACKLOOM_IMAGE_TAG" runner-ansible
-  save_one "rackloom/runner-terraform:$RACKLOOM_IMAGE_TAG" runner-terraform
-  save_one "postgres:16.11-bookworm" postgres
-else
-  say "images Docker non embarquées (RACKLOOM_ISO_SKIP_IMAGES=1)"
-  echo "images non embarquées ; fournir un bundle F17 ou reconstruire avec embarquement" >"$IMG_STAGE/README.txt"
-fi
-
-# --- 3. Paquets Docker hors ligne --------------------------------------------
-DEB_STAGE="$WORK/debs"
-rm -rf "$DEB_STAGE"
-mkdir -p "$DEB_STAGE"
-say "paquets Docker hors ligne"
-if [ -d "${RACKLOOM_ISO_DEB_DIR:-}" ]; then
-  cp -a "${RACKLOOM_ISO_DEB_DIR}/." "$DEB_STAGE/"
-else
-  (
-    cd "$DEB_STAGE"
-    # apt-get download suffit avec les index existants (hôte Linux).
-    # Conteneur builder frais : pas de listes → update (root) puis download.
-    if ! ls /var/lib/apt/lists/*_Packages >/dev/null 2>&1; then
-      if [ "$(id -u)" -eq 0 ]; then apt-get update -qq; else sudo apt-get update -qq; fi
-    fi
-    DL=(apt-get download)
-    if [ "$(id -u)" -ne 0 ]; then DL=(sudo apt-get download); fi
-    "${DL[@]}" docker.io docker-compose-v2 containerd runc iptables \
-      libip4tc2 libip6tc2 libxtables12 libnfnetlink0 libnetfilter-conntrack3 \
-      libnftnl11 libnftables1 libmnl0
-    sudo chown -R "$(id -u):$(id -g)" "$DEB_STAGE" 2>/dev/null || true
-  )
-fi
-(cd "$DEB_STAGE" && sha256sum ./*.deb >manifest.sha256)
-
-# --- 4. Extraction et remaster -----------------------------------------------
-say "extraction de l'ISO amont"
-EXTRACT="$WORK/extract"
-rm -rf "$EXTRACT"
-mkdir -p "$EXTRACT"
-# Les fichiers issus de l'ISO sont souvent en lecture seule.
-xorriso -osirrox on -indev "$ISO_SRC" -extract / "$EXTRACT"
-chmod -R u+w "$EXTRACT"
-
-say "injection installateur Rackloom + payload (pas d'autoinstall UX)"
-PAYLOAD_DST="$EXTRACT/rackloom"
-rm -rf "$PAYLOAD_DST"
-mkdir -p "$PAYLOAD_DST/payload" "$PAYLOAD_DST/debs" "$PAYLOAD_DST/installer"
-cp -a "$ROOT/iso/payload/." "$PAYLOAD_DST/payload/"
-printf '%s\n' "$VERSION_LABEL" >"$PAYLOAD_DST/payload/etc/rackloom/VERSION"
-cp -a "$DEB_STAGE/." "$PAYLOAD_DST/debs/"
-# Installateur TUI réel (partition + mmdebstrap) — pas early-commands Subiquity.
-cp -a "$ROOT/iso/installer/." "$PAYLOAD_DST/installer/"
-chmod 0755 "$PAYLOAD_DST/installer/"*.sh
-# Lien live : /rackloom → contenu ISO (casper monte /cdrom ; on expose aussi à la racine live via squashfs).
-mkdir -p "$PAYLOAD_DST/payload/opt/rackloom/images"
-if [ "$EMBED_IMAGES" = 1 ]; then
-  cp -a "$IMG_STAGE/." "$PAYLOAD_DST/payload/opt/rackloom/images/"
-else
-  cp -a "$IMG_STAGE/README.txt" "$PAYLOAD_DST/payload/opt/rackloom/images/" 2>/dev/null || true
-fi
-
-# Paquets outils installateur (mmdebstrap, gdisk, …) pour le live.
-TOOL_DEB_STAGE="$WORK/tool-debs"
-rm -rf "$TOOL_DEB_STAGE"
-mkdir -p "$TOOL_DEB_STAGE" "$PAYLOAD_DST/tool-debs"
-if [ -d "${RACKLOOM_ISO_TOOL_DEB_DIR:-}" ]; then
-  cp -a "${RACKLOOM_ISO_TOOL_DEB_DIR}/." "$TOOL_DEB_STAGE/"
-else
-  (
-    cd "$TOOL_DEB_STAGE"
-    if ! ls /var/lib/apt/lists/*_Packages >/dev/null 2>&1; then
-      if [ "$(id -u)" -eq 0 ]; then apt-get update -qq; else sudo apt-get update -qq; fi
-    fi
-    DL=(apt-get download)
-    if [ "$(id -u)" -ne 0 ]; then DL=(sudo apt-get download); fi
-    "${DL[@]}" mmdebstrap gdisk parted dosfstools e2fsprogs || true
-    # apt-get download as root may leave root-owned files
-    sudo chown -R "$(id -u):$(id -g)" "$TOOL_DEB_STAGE" 2>/dev/null || true
-  )
-fi
-if ls "$TOOL_DEB_STAGE"/*.deb >/dev/null 2>&1; then
-  cp -a "$TOOL_DEB_STAGE"/. "$PAYLOAD_DST/tool-debs/"
-fi
-
-# Retirer toute graine autoinstall éventuelle (pas d'UX Subiquity).
-rm -rf "$EXTRACT/nocloud"
-
-# Couche live SANS le squashfs « installer » (Subiquity + snaps préseed).
-# Stack : minimal → ubuntu-server → rackloom (pas …installer…).
-LAYERFS_NAME='ubuntu-server-minimal.ubuntu-server.rackloom.squashfs'
-# snapd est enable dans ubuntu-server-minimal ; le masquer côté cmdline + overlay
-# sinon snapd.seeded peut bloquer la console (symptôme vSphere / Subiquity).
-SNAPD_MASKS=(
-  snapd.service
-  snapd.socket
-  snapd.seeded.service
-  snapd.apparmor.service
-  snapd.autoimport.service
-  snapd.core-fixup.service
-  snapd.recovery-chooser-trigger.service
-  snapd.failure.service
-  snapd.system-shutdown.service
-)
-SUBIQUITY_MASKS=(
-  snap.subiquity.subiquity-server.service
-  snap.subiquity.subiquity-service.service
-  subiquity.service
-  subiquity-server.service
-  subiquity-service.service
-)
-MASK_ARGS=""
-for u in "${SNAPD_MASKS[@]}" "${SUBIQUITY_MASKS[@]}"; do
-  MASK_ARGS+=" systemd.mask=${u}"
-done
-KERNEL_ARGS="layerfs-path=${LAYERFS_NAME}${MASK_ARGS} console=ttyS0 console=tty0"
-
-inject_kernel_args() {
-  local cfg=$1
-  [ -f "$cfg" ] || return 0
-  # Remplace un layerfs-path / masks déjà injectés (rebuild idempotent).
-  if grep -q 'layerfs-path=ubuntu-server-minimal.ubuntu-server.rackloom.squashfs' "$cfg"; then
-    return 0
-  fi
-  # Retire un éventuel layerfs installer.rackloom (#53) avant réinjection.
-  sed -i -E \
-    -e 's/[[:space:]]*layerfs-path=ubuntu-server-minimal\.ubuntu-server\.installer\.rackloom\.squashfs//g' \
-    -e 's/[[:space:]]*systemd\.mask=[^[:space:]]+//g' \
-    "$cfg"
-  sed -i -E "s|(linux[[:space:]]+/casper/(hwe-)?vmlinuz[[:space:]]*)(---)|\\1${KERNEL_ARGS} \\3|" "$cfg"
+  [ -r /usr/share/keyrings/ubuntu-archive-keyring.gpg ] || missing="$missing ubuntu-keyring"
+  printf '%s' "$missing"
 }
 
-for cfg in \
-  "$EXTRACT/boot/grub/grub.cfg" \
-  "$EXTRACT/boot/grub/loopback.cfg" \
-  "$EXTRACT/EFI/ubuntu/grub.cfg" \
-  "$EXTRACT/EFI/BOOT/grub.cfg" \
-  "$EXTRACT/EFI/boot/grub.cfg"
-do
-  inject_kernel_args "$cfg"
-done
-
-# Branding menu GRUB / splash (remplace « Try or Install Ubuntu Server »).
-say "branding GRUB Rackloom"
-bash "$ROOT/iso/branding/apply-grub-branding.sh" "$EXTRACT" "$ROOT/iso/branding"
-
-# Live squashfs : couche rackloom hors installer Subiquity ; masque snapd ; TUI.
-say "overlay live rackloom (layerfs hors installer, masque snapd/Subiquity)"
-need unsquashfs
-need mksquashfs
-OVERLAY_DIR="$WORK/rackloom-overlay"
-rm -rf "$OVERLAY_DIR"
-mkdir -p "$OVERLAY_DIR/etc/systemd/system/multi-user.target.wants" \
-  "$OVERLAY_DIR/etc/systemd/system/serial-getty@.service.d" \
-  "$OVERLAY_DIR/usr/lib/systemd/system/serial-getty@.service.d" \
-  "$OVERLAY_DIR/rackloom/installer" \
-  "$OVERLAY_DIR/rackloom/tool-debs"
-
-# Masquer snapd + Subiquity (unités). Les wants du live minimal restent
-# inoffensifs : une unité masquée n'est jamais démarrée.
-for unit in "${SNAPD_MASKS[@]}" "${SUBIQUITY_MASKS[@]}"; do
-  ln -sfn /dev/null "$OVERLAY_DIR/etc/systemd/system/$unit"
-done
-
-# Marqueur boot visible (console VGA vSphere + série).
-mkdir -p "$OVERLAY_DIR/etc" "$OVERLAY_DIR/usr/lib/systemd/system"
-cat >"$OVERLAY_DIR/etc/issue" <<'EOV'
-Rackloom appliance installer (live)
-Subiquity/snapd désactivés — TUI Rackloom uniquement.
-
-EOV
-cat >"$OVERLAY_DIR/usr/lib/systemd/system/rackloom-boot-banner.service" <<'EOV'
-[Unit]
-Description=Rackloom live boot banner
-DefaultDependencies=no
-After=local-fs.target
-Before=getty.target multi-user.target
-
-[Service]
-Type=oneshot
-ExecStart=/bin/sh -c 'printf "\\n*** Rackloom installer live (no Subiquity/snapd) ***\\n" > /dev/console; printf "\\n*** Rackloom installer live (no Subiquity/snapd) ***\\n" > /dev/ttyS0 2>/dev/null || true'
-RemainAfterExit=yes
-
-[Install]
-WantedBy=multi-user.target
-EOV
-ln -sfn /usr/lib/systemd/system/rackloom-boot-banner.service \
-  "$OVERLAY_DIR/etc/systemd/system/multi-user.target.wants/rackloom-boot-banner.service"
-
-# Remplacer toute console getty par l'installateur Rackloom.
-mkdir -p "$OVERLAY_DIR/usr/lib/systemd/system/serial-getty@.service.d" \
-  "$OVERLAY_DIR/usr/lib/systemd/system/getty@.service.d"
-cat >"$OVERLAY_DIR/usr/lib/systemd/system/serial-getty@.service.d/rackloom-serial.conf" <<'EOV'
-[Unit]
-Description=Rackloom installer on serial %I
-StartLimitInterval=0
-# Ne pas attendre snapd (masqué) ni un installateur Ubuntu.
-After=local-fs.target
-Conflicts=snapd.service snapd.seeded.service
-
-[Service]
-Environment=
-ExecStart=
-ExecStart=-/sbin/agetty -n -l /rackloom/installer/console-entry.sh %I $TERM
-Type=idle
-EOV
-# Compat : ancien nom Subiquity sur serial (si une couche amont le référence).
-cp -a "$OVERLAY_DIR/usr/lib/systemd/system/serial-getty@.service.d/rackloom-serial.conf" \
-  "$OVERLAY_DIR/usr/lib/systemd/system/serial-getty@.service.d/subiquity-serial.conf"
-cat >"$OVERLAY_DIR/usr/lib/systemd/system/getty@.service.d/autologin.conf" <<'EOV'
-[Unit]
-After=local-fs.target
-Conflicts=snapd.service snapd.seeded.service
-
-[Service]
-ExecStart=
-ExecStart=-/sbin/agetty --noclear -n -l /rackloom/installer/console-entry.sh %I $TERM
-EOV
-
-cp -a "$PAYLOAD_DST/installer/." "$OVERLAY_DIR/rackloom/installer/"
-chmod 0755 "$OVERLAY_DIR/rackloom/installer/"*.sh
-if ls "$PAYLOAD_DST/tool-debs"/*.deb >/dev/null 2>&1; then
-  cp -a "$PAYLOAD_DST/tool-debs/." "$OVERLAY_DIR/rackloom/tool-debs/"
-fi
-if [ -x /usr/bin/mmdebstrap ]; then
-  mkdir -p "$OVERLAY_DIR/usr/bin"
-  cp -a /usr/bin/mmdebstrap "$OVERLAY_DIR/usr/bin/mmdebstrap"
-fi
-cp -a "$ROOT/iso/installer/systemd/rackloom-installer.service" \
-  "$OVERLAY_DIR/etc/systemd/system/rackloom-installer.service"
-# Démarrage via getty/serial (console-entry.sh) — pas d'unité oneshot en parallèle.
-
-# Marqueur de couche pour diagnostics (ancienne ISO vs rebuild).
-printf 'rackloom-live-layer=ubuntu-server.rackloom\n' >"$OVERLAY_DIR/etc/rackloom-live-layer"
-printf 'no-subiquity=1\nno-snapd-installer=1\n' >>"$OVERLAY_DIR/etc/rackloom-live-layer"
-
-# DHCP live (networkd) — mmdebstrap a besoin de DNS/HTTP.
-mkdir -p "$OVERLAY_DIR/etc/systemd/network" \
-  "$OVERLAY_DIR/etc/systemd/system/multi-user.target.wants"
-cat >"$OVERLAY_DIR/etc/systemd/network/20-rackloom-dhcp.network" <<'EOV'
-[Match]
-Name=en* eth*
-
-[Network]
-DHCP=yes
-EOV
-ln -sfn /usr/lib/systemd/system/systemd-networkd.service \
-  "$OVERLAY_DIR/etc/systemd/system/multi-user.target.wants/systemd-networkd.service" 2>/dev/null || true
-ln -sfn /usr/lib/systemd/system/systemd-resolved.service \
-  "$OVERLAY_DIR/etc/systemd/system/multi-user.target.wants/systemd-resolved.service" 2>/dev/null || true
-
-# Mode test : env auto aussi dans le live (indépendant de /cdrom).
-if [ "$TEST_SEED" = 1 ]; then
-  cat >"$OVERLAY_DIR/rackloom/installer.env" <<'EOF'
-RACKLOOM_INSTALLER_AUTO=1
-RACKLOOM_DISK=/dev/vda
-RACKLOOM_INSTALLER_NO_REBOOT=1
-EOF
-fi
-
-# Hors couche « installer » Ubuntu : pas de snap-subiquity / core22 préseed.
-OVERLAY_SQ="$EXTRACT/casper/$LAYERFS_NAME"
-# Retirer l'ancien overlay #53 s'il traîne dans un workdir réutilisé.
-rm -f "$EXTRACT/casper/ubuntu-server-minimal.ubuntu-server.installer.rackloom.squashfs"
-mksquashfs "$OVERLAY_DIR" "$OVERLAY_SQ" -comp xz -noappend
-rm -rf "$OVERLAY_DIR"
-say "overlay écrit : $(basename "$OVERLAY_SQ") (sans couche installer Subiquity)"
-
-# Garde-fou : le menu GRUB doit porter layerfs rackloom + masks snapd.
-if ! grep -q "layerfs-path=${LAYERFS_NAME}" "$EXTRACT/boot/grub/grub.cfg"; then
-  echo "GRUB sans layerfs rackloom après injection" >&2
-  exit 1
-fi
-if ! grep -q 'systemd.mask=snapd.service' "$EXTRACT/boot/grub/grub.cfg"; then
-  echo "GRUB sans mask snapd.service" >&2
-  exit 1
-fi
-if grep -qE 'autoinstall|ds=nocloud' "$EXTRACT/boot/grub/grub.cfg"; then
-  echo "GRUB contient encore autoinstall/nocloud" >&2
-  exit 1
-fi
-
-if [ "$TEST_SEED" = 1 ]; then
-  mkdir -p "$EXTRACT/rackloom"
-  # NO_REBOOT : le test QEMU coupe l'ISO puis redémarre lui-même (évite un
-  # second passage auto qui re-zap le disque juste après le succès).
-  cat >"$EXTRACT/rackloom/installer.env" <<'EOF'
-RACKLOOM_INSTALLER_AUTO=1
-RACKLOOM_DISK=/dev/vda
-RACKLOOM_INSTALLER_NO_REBOOT=1
-EOF
-  for cfg in "$EXTRACT/boot/grub/grub.cfg" "$EXTRACT/boot/grub/loopback.cfg"; do
-    [ -f "$cfg" ] || continue
-    sed -i -E 's/^set timeout=.*/set timeout=0/' "$cfg"
-    sed -i -E 's/^terminal_output gfxterm/terminal_output console/' "$cfg"
-    if ! grep -q 'rackloom.auto=1' "$cfg"; then
-      sed -i -E 's|(layerfs-path=[^[:space:]]+)|\1 rackloom.auto=1 rackloom.disk=/dev/vda rackloom.noreboot=1|' "$cfg"
-    fi
-  done
-fi
-
-if [ -f "$EXTRACT/md5sum.txt" ]; then
-  (
-    cd "$EXTRACT"
-    find casper -type f -print0 | sort -z | xargs -0 md5sum >md5sum.txt
-  ) || true
-fi
-
-# Identifiant de volume ISO 9660 : A–Z, 0–9, underscore, ≤ 32 caractères.
-VOLID="RACKLOOM_${STAMP}"
-
-say "reconstruction ISO hybride (BIOS + UEFI, options amont Ubuntu 24.04)"
-# Options reprises de `xorriso -report_el_torito as_mkisofs` sur l'ISO 24.04.5 :
-# la partition EFI reste lue depuis l'ISO amont (intervalles d'octets figés).
-rm -f "$ISO_OUT"
-set +e
-xorriso -as mkisofs -r \
-  -V "$VOLID" \
-  -o "$ISO_OUT" \
-  --grub2-mbr --interval:local_fs:0s-15s:zero_mbrpt,zero_gpt:"$ISO_SRC" \
-  --protective-msdos-label \
-  -partition_cyl_align off \
-  -partition_offset 16 \
-  --mbr-force-bootable \
-  -append_partition 2 28732ac11ff8d211ba4b00a0c93ec93b \
-    --interval:local_fs:7958876d-7969035d::"$ISO_SRC" \
-  -appended_part_as_gpt \
-  -iso_mbr_part_type a2a0d0ebe5b9334487c068b6b72699c7 \
-  -c '/boot.catalog' \
-  -b '/boot/grub/i386-pc/eltorito.img' \
-  -no-emul-boot \
-  -boot-load-size 4 \
-  -boot-info-table \
-  --grub2-boot-info \
-  -eltorito-alt-boot \
-  -e '--interval:appended_partition_2_start_1989719s_size_10160d:all::' \
-  -no-emul-boot \
-  -boot-load-size 10160 \
-  "$EXTRACT"
-rc=$?
-set -e
-
-if [ "$rc" -ne 0 ] || [ ! -s "$ISO_OUT" ]; then
-  say "repli reconstruction classique"
-  MBR="$WORK/isohdpfx.bin"
-  dd if="$ISO_SRC" bs=1 count=432 of="$MBR" status=none
-  rm -f "$ISO_OUT"
-  xorriso -as mkisofs \
-    -r -V "$VOLID" \
-    -o "$ISO_OUT" \
-    -J -joliet-long \
-    --grub2-mbr "$MBR" \
-    --protective-msdos-label \
-    -partition_offset 16 \
-    -b boot/grub/i386-pc/eltorito.img \
-    -c boot.catalog \
-    -no-emul-boot -boot-load-size 4 -boot-info-table --grub2-boot-info \
-    -eltorito-alt-boot \
-    -e EFI/boot/bootx64.efi \
-    -no-emul-boot \
-    -isohybrid-gpt-basdat \
-    "$EXTRACT"
-fi
-
-[ -s "$ISO_OUT" ] || { echo "échec de reconstruction ISO" >&2; exit 1; }
-
-say "somme de contrôle et manifeste"
-(
-  cd "$OUT_DIR"
-  sha256sum "$(basename "$ISO_OUT")" | tee "$(basename "$ISO_OUT").sha256"
+# ------------------------------------------------------------------ images
+# Sur l'hôte (le démon Docker y est) ; le reste peut tourner dans un conteneur.
+IMAGES=(
+  "rackloom/backend:$RACKLOOM_IMAGE_TAG|backend/Dockerfile|backend"
+  "rackloom/launcher:$RACKLOOM_IMAGE_TAG|launcher/Dockerfile|launcher"
+  "rackloom/web:$RACKLOOM_IMAGE_TAG|compose/caddy/Dockerfile|web"
+  "rackloom/runner-ansible:$RACKLOOM_IMAGE_TAG|runners/ansible/Dockerfile|runner-ansible"
+  "rackloom/runner-terraform:$RACKLOOM_IMAGE_TAG|runners/terraform/Dockerfile|runner-terraform"
+  "$POSTGRES_IMAGE||postgres"
 )
 
-MANIFEST="$ISO_OUT.manifest.txt"
-{
-  echo "name: $(basename "$ISO_OUT")"
-  echo "version_label: $VERSION_LABEL"
-  echo "ubuntu_iso: $UBUNTU_ISO_NAME"
-  echo "ubuntu_sha256: $EXPECTED"
-  echo "git: $GIT_SHA"
-  echo "built_at_utc: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-  echo "test_seed: $TEST_SEED"
-  echo "images_embedded: $EMBED_IMAGES"
-  echo "d3_terraform_runner: embedded (legal review open — ADR-0002 / D3)"
-  if [ -f "$IMG_STAGE/image-ids.txt" ]; then
-    echo "images:"
-    sed 's/^/  /' "$IMG_STAGE/image-ids.txt"
+stage_images() {
+  local dest=$1 entry ref df name
+  mkdir -p "$dest"
+  if [ -n "${RACKLOOM_ISO_IMAGE_DIR:-}" ]; then
+    say "images pré-construites : $RACKLOOM_ISO_IMAGE_DIR"
+    cp -a "$RACKLOOM_ISO_IMAGE_DIR/." "$dest/"
+  else
+    command -v docker >/dev/null 2>&1 || die "docker est requis pour construire les images"
+    : >"$dest/images.list"
+    for entry in "${IMAGES[@]}"; do
+      IFS='|' read -r ref df name <<<"$entry"
+      if [ -n "$df" ]; then
+        if [ "${RACKLOOM_ISO_REUSE_IMAGES:-0}" = 1 ] && docker image inspect "$ref" >/dev/null 2>&1; then
+          say "image réutilisée : $ref"
+        else
+          say "construction de $ref"
+          docker build --quiet -f "$ROOT/$df" -t "$ref" "$ROOT" >/dev/null
+        fi
+      else
+        docker image inspect "$ref" >/dev/null 2>&1 || docker pull --quiet "$ref" >/dev/null
+      fi
+      say "sauvegarde de $ref"
+      docker save "$ref" | gzip -1 >"$dest/$name.tar.gz"
+      printf '%s %s %s\n' "$name" "$ref" "$(docker image inspect --format '{{.Id}}' "$ref")" >>"$dest/images.list"
+    done
   fi
-} >"$MANIFEST"
+  for name in backend launcher web runner-ansible runner-terraform postgres; do
+    [ -s "$dest/$name.tar.gz" ] || die "image absente : $name.tar.gz"
+  done
+  (cd "$dest" && sha256sum ./*.tar.gz | sed 's| \./| |' >images.sha256)
+}
 
-printf '%s\n' "$VERSION_LABEL" >"$ROOT/iso/payload/etc/rackloom/VERSION"
+run_in_container() {
+  command -v docker >/dev/null 2>&1 || die "outils manquants :$(need_tools) (et docker absent pour les fournir)"
+  local imgs="$OUT_DIR/.images-$NAME"
+  rm -rf "$imgs"
+  stage_images "$imgs"
+  say "reconstruction de l'ISO dans un conteneur ubuntu:24.04"
+  docker run --rm -v "$ROOT:/src:ro" -v "$OUT_DIR:/out" -v "$CACHE_DIR:/cache" \
+    -e RACKLOOM_ISO_IMAGE_DIR="/out/.images-$NAME" -e RACKLOOM_ISO_GIT_SHA="$GIT_SHA" \
+    ${ISO_IN:+-v "$(cd "$(dirname "$ISO_IN")" && pwd)/$(basename "$ISO_IN"):/base.iso:ro"} \
+    ubuntu:24.04 bash -c '
+      set -e
+      export DEBIAN_FRONTEND=noninteractive
+      apt-get update -qq && apt-get install -y -qq --no-install-recommends \
+        xorriso gpg gpgv openssl curl ca-certificates dpkg-dev ubuntu-keyring gzip tar gawk coreutils git >/dev/null
+      exec bash /src/iso/build.sh --in-container --out /out --cache /cache '"${ISO_IN:+--iso /base.iso} $([ "$TEST_UNATTENDED" -eq 1 ] && echo --test-unattended)"
+  rm -rf "$imgs"
+}
 
-say "terminé"
-ls -lh "$ISO_OUT" "$ISO_OUT.sha256" "$MANIFEST"
-echo "ISO=$ISO_OUT"
+if [ "$IN_CONTAINER" -eq 0 ] && [ -n "$(need_tools)" ]; then
+  run_in_container
+  exit 0
+fi
+[ -z "$(need_tools)" ] || die "outils manquants :$(need_tools)"
+
+WORK=$(mktemp -d "${TMPDIR:-/tmp}/rackloom-iso.XXXXXX")
+cleanup() { rm -rf "$WORK"; }
+trap cleanup EXIT
+STAGE="$WORK/stage"
+MEDIA="$STAGE/rackloom"
+mkdir -p "$MEDIA"
+say "Rackloom $VERSION ($GIT_SHA), base Ubuntu $UBUNTU_ISO_VERSION$([ "$TEST_UNATTENDED" -eq 1 ] && echo ', ISO de test')"
+
+# ------------------------------------------------------------------ 1. ISO amont
+fetch_iso() {
+  local sums="$CACHE_DIR/SHA256SUMS" sig="$CACHE_DIR/SHA256SUMS.gpg" status expected actual
+  say "sommes de contrôle Ubuntu $UBUNTU_ISO_VERSION"
+  curl -fsSL -o "$sums" "$UBUNTU_BASE_URL/SHA256SUMS"
+  curl -fsSL -o "$sig" "$UBUNTU_BASE_URL/SHA256SUMS.gpg"
+  # Clé versionnée dans le dépôt : aucune dépendance à un serveur de clés.
+  gpg --batch --quiet --dearmor <"$ISO_DIR/keys/ubuntu-cdimage-2012.asc" >"$WORK/cdimage.gpg"
+  status=$(gpgv --status-fd 1 --keyring "$WORK/cdimage.gpg" "$sig" "$sums" 2>/dev/null) \
+    || die "signature Canonical de SHA256SUMS invalide"
+  printf '%s\n' "$status" | grep -q "VALIDSIG $UBUNTU_CD_SIGNING_KEY " \
+    || die "SHA256SUMS n'est pas signé par la clé attendue $UBUNTU_CD_SIGNING_KEY"
+  expected=$(awk -v f="*$UBUNTU_ISO_NAME" '$2==f {print $1}' "$sums")
+  [ -n "$expected" ] || die "$UBUNTU_ISO_NAME absent de SHA256SUMS"
+  if [ -n "$ISO_IN" ]; then
+    BASE_ISO=$ISO_IN
+  else
+    BASE_ISO="$CACHE_DIR/$UBUNTU_ISO_NAME"
+    if [ ! -s "$BASE_ISO" ] || [ "$(sha256_of "$BASE_ISO")" != "$expected" ]; then
+      say "téléchargement de $UBUNTU_ISO_NAME (environ 3,8 Go)"
+      curl -fSL --retry 3 -o "$BASE_ISO.part" "$UBUNTU_BASE_URL/$UBUNTU_ISO_NAME"
+      mv "$BASE_ISO.part" "$BASE_ISO"
+    fi
+  fi
+  actual=$(sha256_of "$BASE_ISO")
+  [ "$actual" = "$expected" ] || die "empreinte SHA-256 de $BASE_ISO incorrecte ($actual)"
+  BASE_SHA=$actual
+  say "ISO Ubuntu vérifiée : $actual"
+}
+
+# ------------------------------------------------------------------ 2. dépôt hors ligne
+build_pool() {
+  local apt="$WORK/apt" pool="$MEDIA/pool" keyring=/usr/share/keyrings/ubuntu-archive-keyring.gpg pkgs
+  mkdir -p "$apt/lists/partial" "$apt/cache/archives/partial" "$apt/etc/sources.list.d" \
+    "$apt/etc/preferences.d" "$pool"
+  : >"$apt/status"
+  cat >"$apt/etc/sources.list" <<EOF
+deb [arch=amd64 signed-by=$keyring] $UBUNTU_ARCHIVE_URL noble main universe
+deb [arch=amd64 signed-by=$keyring] $UBUNTU_ARCHIVE_URL noble-updates main universe
+deb [arch=amd64 signed-by=$keyring] $UBUNTU_SECURITY_URL noble-security main universe
+EOF
+  local opts=(-o "Dir::State=$apt" -o "Dir::State::Lists=$apt/lists" -o "Dir::State::status=$apt/status"
+    -o "Dir::Cache=$apt/cache" -o "Dir::Etc::SourceList=$apt/etc/sources.list"
+    -o "Dir::Etc::SourceParts=$apt/etc/sources.list.d" -o "Dir::Etc::Preferences=$apt/etc/preferences"
+    -o "Dir::Etc::PreferencesParts=$apt/etc/preferences.d" -o APT::Architecture=amd64
+    -o APT::Install-Recommends=false -o APT::Sandbox::User=root -o Debug::NoLocking=1 -o Acquire::Languages=none)
+  pkgs=$(grep -Ev '^[[:space:]]*(#|$)' "$ISO_DIR/packages.list" | tr '\n' ' ')
+  say "dépôt embarqué : $pkgs"
+  apt-get "${opts[@]}" -qq update >&5
+  # shellcheck disable=SC2086
+  apt-get "${opts[@]}" -y -qq --download-only install $pkgs >&5
+  cp "$apt/cache/archives/"*.deb "$pool/"
+  (cd "$pool" && dpkg-scanpackages --multiversion . /dev/null 2>/dev/null >Packages && gzip -9nk Packages)
+  (cd "$pool" && for d in *.deb; do
+    printf '%s %s %s\n' "$(dpkg-deb -f "$d" Package)" "$(dpkg-deb -f "$d" Version)" "$(sha256_of "$d")"
+  done) | sort >"$WORK/packages.lock"
+  grep -E '^(docker\.io|docker-compose-v2) ' "$WORK/packages.lock" | sed 's/^/  /' >&5
+  say "dépôt embarqué : $(find "$pool" -name '*.deb' | wc -l) paquets, $(du -sh "$pool" | awk '{print $1}')"
+}
+
+# ------------------------------------------------------------------ 3. charge utile
+build_payload() {
+  local root="$WORK/payload"
+  mkdir -p "$root"
+  cp -a "$ISO_DIR/payload/." "$root/"
+  rm -f "$root/etc/rackloom/VERSION"
+  find "$root" -type f \( -name '*.sh' -o -path '*/sbin/*' \) -exec chmod 0755 {} +
+  tar --owner=0 --group=0 --numeric-owner --sort=name --mtime='@0' -C "$root" -czf "$MEDIA/payload.tar.gz" .
+  printf '%s\n' "$VERSION" >"$MEDIA/VERSION"
+  install -m 0755 "$ISO_DIR/scripts/late-install.sh" "$MEDIA/late-install.sh"
+  install -m 0755 "$ISO_DIR/scripts/check-hardware.sh" "$MEDIA/check-hardware.sh"
+  grep -Ev '^[[:space:]]*(#|$)' "$ISO_DIR/packages.list" >"$MEDIA/packages.list"
+  stage_images "$MEDIA/images"
+  if [ "$TEST_UNATTENDED" -eq 1 ]; then
+    # Banc de test uniquement : réponses publiques, mot de passe de test connu.
+    cat >"$MEDIA/setup.env" <<EOF
+RACKLOOM_SETUP_FQDN=rackloom-test.exemple.test
+RACKLOOM_SETUP_NET=dhcp
+RACKLOOM_SETUP_PASSWORD_HASH=$(openssl passwd -6 -salt rackloomtest 'Rackloom-Test-2026!')
+EOF
+  fi
+  (cd "$MEDIA" && find . -type f ! -name SHA256SUMS | LC_ALL=C sort | sed 's|^\./||' \
+    | while read -r f; do sha256sum "$f"; done >"$WORK/SHA256SUMS")
+  mv "$WORK/SHA256SUMS" "$MEDIA/SHA256SUMS"
+  say "charge utile : $(du -sh "$MEDIA" | awk '{print $1}') (dont images $(du -sh "$MEDIA/images" | awk '{print $1}'))"
+}
+
+# ------------------------------------------------------------------ 4. démarrage
+build_boot_config() {
+  local timeout=30
+  [ "$TEST_UNATTENDED" -eq 1 ] && timeout=3
+  mkdir -p "$STAGE/nocloud" "$STAGE/boot/grub"
+  sed "s/@VERSION@/$VERSION/g" "$ISO_DIR/autoinstall/user-data" >"$STAGE/nocloud/user-data"
+  cp "$ISO_DIR/autoinstall/meta-data" "$STAGE/nocloud/meta-data"
+  rm -rf "$STAGE/rackloom-theme"
+  mkdir -p "$STAGE/rackloom-theme"
+  cp "$ISO_DIR/branding/theme.txt" "$ISO_DIR/branding/splash.png" "$ISO_DIR/branding/logo.png" "$STAGE/rackloom-theme/"
+  sed -e "s/@VERSION@/$VERSION/g" -e "s/@TIMEOUT@/$timeout/g" "$ISO_DIR/grub/grub.cfg" >"$STAGE/boot/grub/grub.cfg"
+  if LC_ALL=C grep -q "$(printf '[^\t -~]')" "$STAGE/boot/grub/grub.cfg"; then
+    die "grub.cfg contient des caractères non ASCII (illisibles en mode BIOS)"
+  fi
+  # Le noyau et l'initrd référencés doivent exister sur l'ISO amont.
+  xorriso -indev "$BASE_ISO" -find /casper -name vmlinuz 2>/dev/null | grep -q vmlinuz \
+    || die "/casper/vmlinuz absent de l'ISO amont"
+}
+
+# ------------------------------------------------------------------ 5. ISO
+build_iso() {
+  rm -f "$OUT_ISO"
+  say "assemblage de l'ISO hybride BIOS + UEFI"
+  # « replay » reprend tel quel le démarrage El Torito et la partition EFI de
+  # l'ISO amont ; seuls les fichiers ajoutés ou remplacés changent.
+  xorriso -indev "$BASE_ISO" -outdev "$OUT_ISO" \
+    -volid "RACKLOOM_${VERSION//./_}" \
+    -map "$STAGE/nocloud" /nocloud \
+    -map "$STAGE/rackloom" /rackloom \
+    -map "$STAGE/rackloom-theme" /rackloom-theme \
+    -map "$STAGE/boot/grub/grub.cfg" /boot/grub/grub.cfg \
+    -boot_image any replay >"$WORK/xorriso.log" 2>&1 \
+    || { cat "$WORK/xorriso.log" >&5; die "xorriso a échoué"; }
+}
+
+verify_iso() {
+  local report f
+  report=$(xorriso -indev "$OUT_ISO" -report_el_torito plain 2>/dev/null)
+  printf '%s\n' "$report" | grep -Eq 'El Torito boot img : +1 +BIOS' || die "image de démarrage BIOS absente"
+  printf '%s\n' "$report" | grep -Eq 'El Torito boot img : +2 +UEFI' || die "image de démarrage UEFI absente"
+  mkdir -p "$WORK/check"
+  for f in /nocloud/user-data /boot/grub/grub.cfg /rackloom/SHA256SUMS /rackloom/payload.tar.gz \
+    /rackloom/late-install.sh /rackloom/images/images.sha256 /rackloom-theme/theme.txt; do
+    xorriso -osirrox on -indev "$OUT_ISO" -extract "$f" "$WORK/check/x" >/dev/null 2>&1 || die "$f absent de l'ISO"
+    [ "$(sha256_of "$WORK/check/x")" = "$(sha256_of "$STAGE$f")" ] || die "$f diffère dans l'ISO"
+    rm -f "$WORK/check/x"
+  done
+  (cd "$OUT_DIR" && sha256sum "$(basename "$OUT_ISO")" >"$(basename "$OUT_ISO").sha256")
+  {
+    echo "name: $(basename "$OUT_ISO")"
+    echo "rackloom_version: $VERSION"
+    echo "git: $GIT_SHA"
+    echo "test_unattended: $TEST_UNATTENDED"
+    echo "ubuntu_iso: $UBUNTU_ISO_NAME"
+    echo "ubuntu_iso_sha256: $BASE_SHA"
+    echo "built_at_utc: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    echo "images:"
+    sed 's/^/  /' "$MEDIA/images/images.list" 2>/dev/null || true
+    echo "packages:"
+    sed 's/^/  /' "$WORK/packages.lock"
+  } >"$OUT_DIR/$NAME.manifest.txt"
+  say "ISO vérifiée : démarrage BIOS et UEFI présents, fichiers ajoutés identiques"
+  say "résultat : $OUT_ISO ($(du -h "$OUT_ISO" | awk '{print $1}'))"
+}
+
+fetch_iso
+build_pool
+build_payload
+build_boot_config
+build_iso
+verify_iso
+echo "ISO=$OUT_ISO"

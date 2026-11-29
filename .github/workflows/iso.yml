@@ -1,0 +1,96 @@
+# ISO appliance (ADR-0011). Sur chaque PR qui touche l'ISO : contrôles statiques.
+# Sur main, à la demande et chaque semaine : construction de l'ISO de test,
+# installation sans intervention dans QEMU/KVM, premier démarrage, contrôle de
+# /api/v1/health/ready et de la WebUI, puis redémarrage (iso/test.sh).
+# À la demande avec « publier » : construction de l'ISO de production, publiée
+# comme artefact (SHA-256 et manifeste joints).
+name: ISO
+
+on:
+  pull_request:
+    paths: ["iso/**", "compose/**", "deploy/**", ".github/workflows/iso.yml", ".github/scripts/**"]
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      publier:
+        description: "Construire aussi l'ISO de production et la publier comme artefact"
+        type: boolean
+        default: false
+  schedule:
+    - cron: "17 3 * * 2"
+
+concurrency:
+  group: iso-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  static:
+    name: contrôles statiques de l'ISO
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sudo apt-get install -y -q --no-install-recommends shellcheck yamllint
+      - run: ./iso/scripts/check-static.sh
+
+  boot-test:
+    name: construction et test de démarrage (QEMU/KVM)
+    if: github.event_name != 'pull_request'
+    needs: static
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Place disque
+        run: .github/scripts/free-disk-space.sh
+      - name: KVM, QEMU et outils de construction
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends \
+            qemu-system-x86 qemu-utils ovmf socat netpbm xorriso gpgv dpkg-dev ubuntu-keyring
+          ls -l /dev/kvm
+      - name: Cache de l'ISO Ubuntu vérifiée
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: dist/cache
+          key: ubuntu-iso-${{ hashFiles('iso/versions.env') }}
+      - name: ./iso/build.sh --test-unattended
+        run: sudo ./iso/build.sh --test-unattended --out dist
+      - name: Installation, premier démarrage et redémarrage dans QEMU/KVM
+        run: ./iso/test.sh dist/rackloom-*-test-amd64.iso "$RUNNER_TEMP/iso-test"
+      - name: Journaux du test de démarrage
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: iso-boot-logs
+          path: ${{ runner.temp }}/iso-test/logs
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: ISO de production
+        if: github.event_name == 'workflow_dispatch' && inputs.publier
+        run: |
+          sudo rm -f dist/rackloom-*-test-amd64.*
+          sudo ./iso/build.sh --out dist
+      - name: Publication de l'ISO de production
+        if: github.event_name == 'workflow_dispatch' && inputs.publier
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rackloom-iso
+          path: |
+            dist/rackloom-*-amd64.iso
+            dist/rackloom-*-amd64.iso.sha256
+            dist/rackloom-*-amd64.manifest.txt
+          compression-level: 0
+          retention-days: 30

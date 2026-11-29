@@ -5,11 +5,11 @@ After=docker.service network-online.target rackloom-firstboot.service
 Wants=network-online.target
 Requires=docker.service
 RequiresMountsFor=/opt/rackloom /etc/rackloom /var/lib/rackloom
+ConditionPathExists=/var/lib/rackloom/firstboot.done
 
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-EnvironmentFile=-/etc/rackloom/appliance.env
 WorkingDirectory=/opt/rackloom/compose
 ExecStart=/usr/bin/docker compose --env-file /etc/rackloom/appliance.env -f /opt/rackloom/compose/compose.yaml up -d --wait
 ExecStop=/usr/bin/docker compose --env-file /etc/rackloom/appliance.env -f /opt/rackloom/compose/compose.yaml down

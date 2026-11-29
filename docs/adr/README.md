@@ -14,3 +14,4 @@ Format : contexte, décision, conséquences, alternatives écartées, points à 
 | [0008](0008-resolveur-central.md) | Résolveur central, besoin et valeurs verrouillées | proposé |
 | [0009](0009-modele-template-composant.md) | Templates Rackloom, registre de composants, images vSphere | proposé |
 | [0010](0010-double-validation-publication.md) | Double validation avant publication (non implémentée) | proposé |
+| [0011](0011-iso-autoinstall-assistant-console.md) | ISO par autoinstall sans question, assistant console | proposé |
