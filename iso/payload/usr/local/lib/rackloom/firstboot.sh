@@ -138,16 +138,17 @@ date -u +%Y-%m-%dT%H:%M:%SZ >"$MARKER"
 chmod 0644 "$MARKER"
 
 IPS=$(host_ipv4 | paste -sd' ' - || true)
-cat >/etc/issue.d/rackloom.issue <<EOF
+{ cat /usr/local/lib/rackloom/banner.txt 2>/dev/null; cat <<EOF
 
   Rackloom $(cat "$CONF_DIR/VERSION" 2>/dev/null) : https://$FQDN  (adresses : ${IPS:-aucune})
   Compte de maintenance : rackloom. Nouveau jeton d'amorçage : sudo rackloom-token
 
 EOF
-BANNER=$(cat <<EOF
+} >/etc/issue.d/rackloom.issue
+BANNER=$(cat /usr/local/lib/rackloom/banner.txt 2>/dev/null; cat <<EOF
 
 ========================================================================
-  Rackloom : appliance prête
+  Appliance prête
   URL     : https://$FQDN   (adresses : ${IPS:-aucune})
   Jeton   : $TOKEN
             à saisir dans la WebUI pour créer l'administrateur de

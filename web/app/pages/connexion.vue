@@ -44,6 +44,7 @@ function ssoLogin() {
 <template>
   <div class="login">
     <form class="card" aria-labelledby="login-title" @submit.prevent="login">
+      <img src="/rackloom-logo.svg" alt="Rackloom" width="203" height="48" class="login-logo">
       <h1 id="login-title">Connexion</h1>
       <p class="small muted">
         Démonstration locale : identités en <code>@demo.invalid</code>, mots de passe générés à l'installation

@@ -62,10 +62,11 @@ ask() { # question défaut → REPLY
 interactive() {
   local iface pw1 pw2 dns_in
   clear 2>/dev/null || true
+  cat /usr/local/lib/rackloom/banner.txt 2>/dev/null || true
   cat <<'EOF'
 
   ==================================================================
-    Rackloom : configuration initiale de l'appliance
+    Configuration initiale de l'appliance
   ==================================================================
     Trois réglages, puis la pile Rackloom démarre :
       1. nom complet de l'appliance (FQDN)

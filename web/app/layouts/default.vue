@@ -28,7 +28,7 @@ async function logout() {
     <a class="skip-link" href="#contenu">Aller au contenu</a>
     <header class="topbar">
       <div class="topbar-inner">
-        <NuxtLink to="/" class="brand">Rackloom</NuxtLink>
+        <NuxtLink to="/" class="brand"><img src="/rackloom-mark.svg" alt="" width="28" height="28" class="brand-mark">Rackloom</NuxtLink>
         <nav v-if="session" aria-label="Navigation principale">
           <NuxtLink to="/">Accueil</NuxtLink>
           <NuxtLink to="/dependances">Dépendances</NuxtLink>
