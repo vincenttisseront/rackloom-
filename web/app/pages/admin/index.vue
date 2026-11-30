@@ -99,19 +99,15 @@ const links = computed(() => {
 </template>
 
 <style scoped>
-.page { max-width: 40rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
-.lead { color: var(--muted, #444); margin-bottom: 1.5rem; }
-.empty { color: var(--muted, #666); }
-.hub { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.75rem; }
+.lead { color: var(--muted); margin-bottom: 2rem; }
+.empty { color: var(--muted); }
+.hub { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 0.75rem; }
 .hub a {
-  display: block;
-  padding: 0.85rem 1rem;
-  border: 1px solid #ddd;
-  border-radius: 4px;
-  text-decoration: none;
-  color: inherit;
+  display: block; height: 100%; padding: 1rem 1.15rem; background: var(--surface);
+  border: 1px solid var(--border); border-radius: var(--radius-lg); text-decoration: none; color: inherit;
+  transition: border-color 120ms ease, background-color 120ms ease;
 }
-.hub a:hover { border-color: #888; }
-.title { display: block; font-weight: 600; }
-.blurb { display: block; margin-top: 0.25rem; color: var(--muted, #555); font-size: 0.95rem; }
+.hub a:hover { border-color: var(--border-strong); background: var(--surface-2); color: inherit; }
+.title { display: block; font-weight: 600; letter-spacing: -0.01em; }
+.blurb { display: block; margin-top: 0.3rem; color: var(--muted); font-size: 0.875rem; line-height: 1.5; }
 </style>
