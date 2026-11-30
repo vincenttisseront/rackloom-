@@ -108,8 +108,14 @@ done
 
 echo
 echo "== Hygiène des secrets =="
-if git -C "$ROOT" ls-files | grep -E '(^|/)(\.env|.*\.pem|.*\.key|id_rsa|id_ed25519)$' | grep -v '\.example$' >/dev/null; then
-  fail "secrets suivis" "fichier sensible suivi par git : $(git -C "$ROOT" ls-files | grep -E '(^|/)(\.env|.*\.pem|.*\.key|id_rsa|id_ed25519)$' | tr '\n' ' ')"
+# Exception : clés PUBLIQUES de release (ADR-0012), refusées si elles contiennent une clé privée.
+sensitive=$(git -C "$ROOT" ls-files | grep -E '(^|/)(\.env|.*\.pem|.*\.key|id_rsa|id_ed25519)$' | grep -v '\.example$' \
+  | while read -r f; do
+      if [[ "$f" == deploy/release-keys/*.pem ]] && ! grep -q 'PRIVATE KEY' "$ROOT/$f"; then continue; fi
+      printf '%s ' "$f"
+    done)
+if [ -n "$sensitive" ]; then
+  fail "secrets suivis" "fichier sensible suivi par git : $sensitive"
 else
   ok "secrets suivis" "aucun fichier .env/.pem/.key suivi"
 fi
