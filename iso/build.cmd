@@ -1,6 +1,5 @@
 @echo off
-REM Lance le build ISO Windows (Docker Desktop, Linux containers).
-REM Usage : iso\build.cmd
-REM         iso\build.cmd -SkipImages
-REM         iso\build.cmd -TestSeed
+REM Lance la construction de l'ISO sous Windows (Docker Desktop).
+REM Usage : iso\build.cmd             ISO de production
+REM         iso\build.cmd -TestUnattended
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0build.ps1" %*

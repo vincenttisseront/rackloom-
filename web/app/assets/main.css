@@ -44,7 +44,8 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monosp
 
 .topbar { background: #0f172a; color: #e2e8f0; }
 .topbar-inner { max-width: 1240px; margin: 0 auto; display: flex; align-items: center; gap: 1.5rem; padding: 0.6rem 1.25rem; }
-.brand { font-weight: 700; font-size: 1.1rem; color: #fff; text-decoration: none; letter-spacing: 0.02em; }
+.brand { display: inline-flex; align-items: center; gap: 0.5rem; font-weight: 700; font-size: 1.1rem; color: #fff; text-decoration: none; letter-spacing: 0.02em; }
+.brand-mark { display: block; flex: none; }
 .topbar nav { display: flex; gap: 0.25rem; flex-wrap: wrap; flex: 1; }
 .topbar nav a { color: #cbd5e1; text-decoration: none; padding: 0.35rem 0.7rem; border-radius: 6px; }
 .topbar nav a:hover, .topbar nav a.router-link-active { background: #1e293b; color: #fff; }
@@ -148,3 +149,4 @@ dialog::backdrop { background: rgba(15, 23, 42, 0.45); }
 .login { max-width: 26rem; margin: 3rem auto; }
 .empty { color: var(--muted); padding: 1rem 0; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); border: 0; }
+.login-logo { display: block; margin: 0 0 1rem; max-width: 100%; height: auto; }

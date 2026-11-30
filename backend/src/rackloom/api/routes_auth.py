@@ -115,6 +115,16 @@ def reauthenticate(body: ReauthBody, request: Request) -> dict[str, Any]:
         return {**_session_body(principal), **proof}
 
 
+@router.get("/auth/setup")
+def setup_status(request: Request) -> dict[str, Any]:
+    """Page de connexion : profil (démo ou production) et amorçage attendu. Pas de secret."""
+    with unit_of_work(request, anonymous=True) as u:
+        admin = u.conn.execute(
+            "SELECT 1 FROM role_bindings WHERE role = 'platform_admin' AND revoked_at IS NULL LIMIT 1"
+        ).fetchone()
+    return {"profile": get_settings().profile, "bootstrap_required": admin is None}
+
+
 @router.get("/auth/oidc")
 def oidc_public_status(request: Request) -> dict[str, Any]:
     """État SSO public (page de connexion) : pas de secret."""

@@ -140,6 +140,43 @@ def test_e1_jeton_amorcage_usage_unique(api, conn):
     assert denied >= 1
 
 
+def test_e1_etat_amorcage_public_sans_secret(api, conn):
+    anon = api()
+    r = anon.get(f"{API}/auth/setup")
+    assert r.status_code == 200
+    body = r.json()
+    assert set(body) == {"profile", "bootstrap_required"}
+    admin = conn.execute(
+        "SELECT 1 FROM role_bindings WHERE role = 'platform_admin' AND revoked_at IS NULL LIMIT 1"
+    ).fetchone()
+    assert body["bootstrap_required"] is (admin is None)
+
+
+def test_reinitialisation_console_de_l_administrateur(api, conn):
+    from rackloom.errors import ApiError
+    from rackloom.identity.service import create_bootstrap_token, reset_platform_admin
+
+    token = create_bootstrap_token(conn)
+    conn.commit()
+    anon = api()
+    body = {"token": token, "email": "faute-de-frappe", "display_name": "Admin",
+            "password": "mot-de-passe-long-de-test"}
+    assert anon.post(f"{API}/auth/bootstrap", json=body).status_code == 200
+    with pytest.raises(ApiError) as weak:
+        reset_platform_admin(conn, "admin-corrige@exemple.test", "court", current_email="faute-de-frappe")
+    assert weak.value.code == "weak_password"
+    reset_platform_admin(conn, "Admin-Corrige@exemple.test", "nouveau-mot-de-passe-long",
+                         current_email="faute-de-frappe")
+    conn.commit()
+    login = anon.post(f"{API}/auth/login", json={"email": "admin-corrige@exemple.test",
+                                                 "password": "nouveau-mot-de-passe-long"})
+    assert login.status_code == 200, login.text
+    old = anon.post(f"{API}/auth/login", json={"email": "faute-de-frappe", "password": "mot-de-passe-long-de-test"})
+    assert old.status_code == 401
+    audited = conn.execute("SELECT count(*) AS n FROM audit_log WHERE action = 'auth.admin_reset'").fetchone()["n"]
+    assert audited == 1
+
+
 def test_e1_role_revoque_invalide_les_sessions(api, conn, demo):
     admin, bruno = api("admin"), api("bruno")
     assert bruno.get(f"{API}/session").status_code == 200

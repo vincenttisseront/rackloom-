@@ -1,11 +1,9 @@
-# GRUB2 theme — Rackloom appliance installer (Lot 3).
-# Fonts: Unicode shipped on the Ubuntu live ISO (loaded by apply-grub-branding.sh).
+# Thème GRUB du support d'installation Rackloom (fond : splash.png, logo inclus).
+# Police : Unifont de l'ISO Ubuntu (loadfont unicode dans grub.cfg).
 
-title-text: "Rackloom"
-title-font: "Unifont Regular 16"
-title-color: "#e2e8f0"
+title-text: ""
 desktop-image: "splash.png"
-desktop-color: "#0f172a"
+desktop-color: "#0b1b3a"
 message-font: "Unifont Regular 16"
 message-color: "#94a3b8"
 terminal-font: "Unifont Regular 16"
@@ -16,17 +14,17 @@ terminal-height: "100%"
 terminal-border: "0"
 
 + boot_menu {
-  left = 10%
-  top = 42%
-  width = 80%
-  height = 40%
+  left = 18%
+  top = 44%
+  width = 64%
+  height = 36%
   item_font = "Unifont Regular 16"
   item_color = "#cbd5e1"
-  selected_item_color = "#ffffff"
-  item_height = 28
-  item_padding = 6
-  item_spacing = 6
-  item_icon_space = 8
+  selected_item_color = "#f59e0b"
+  item_height = 30
+  item_padding = 8
+  item_spacing = 4
+  item_icon_space = 0
 }
 
 + label {
@@ -38,5 +36,5 @@ terminal-border: "0"
   font = "Unifont Regular 16"
   color = "#94a3b8"
   align = "center"
-  text = "Demarrage automatique dans %d s"
+  text = "Installation automatique dans %d s (efface le disque)"
 }

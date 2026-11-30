@@ -1,12 +1,15 @@
+# Modèle : __RACKLOOM_FQDN__ est remplacé par rackloom-firstboot.
 {
 	admin off
-	auto_https disable_redirects
+	auto_https off
+	default_sni __RACKLOOM_FQDN__
 	servers {
 		trusted_proxies static private_ranges
 	}
 }
 
-https://__RACKLOOM_FQDN__:443 {
+# 8443 dans le conteneur, publié sur 443 de l'hôte. Toute adresse (FQDN ou IP).
+https://:8443 {
 	tls /etc/rackloom/tls/server.crt /etc/rackloom/tls/server.key
 	encode zstd gzip
 

@@ -7,8 +7,9 @@ export default defineNuxtRouteMiddleware(async (to) => {
       session.value = null
     }
   }
-  if (!session.value && to.path !== '/connexion') {
+  const anonymousPages = ['/connexion', '/amorcage']
+  if (!session.value && !anonymousPages.includes(to.path)) {
     return navigateTo({ path: '/connexion', query: to.fullPath !== '/' ? { suite: to.fullPath } : {} })
   }
-  if (session.value && to.path === '/connexion') return navigateTo('/')
+  if (session.value && anonymousPages.includes(to.path)) return navigateTo('/')
 })

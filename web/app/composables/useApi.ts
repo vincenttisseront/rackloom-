@@ -54,7 +54,7 @@ export function useApi() {
     if (res.status === 204) return null as T
     const data = await res.json().catch(() => null)
     if (!res.ok) {
-      if (res.status === 401 && path !== '/auth/login' && path !== '/session') {
+      if (res.status === 401 && !['/auth/login', '/auth/bootstrap', '/session'].includes(path)) {
         session.value = null
         await navigateTo('/connexion')
       }

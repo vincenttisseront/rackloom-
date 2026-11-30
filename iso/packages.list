@@ -1,0 +1,8 @@
+# Paquets installés hors ligne dans le système cible depuis le dépôt embarqué
+# (/rackloom/pool de l'ISO). Les dépendances sont résolues à la construction.
+docker.io
+docker-compose-v2
+jq
+openssl
+qemu-guest-agent
+open-vm-tools

@@ -52,7 +52,7 @@ Ils ne se négocient pas pour tenir un délai. Un changement qui en affaiblit un
 27. Niveaux de preuve : **simulé**, **testé localement**, **validé en laboratoire réel**, **non vérifié**. Jamais « validé en laboratoire » sur la base de mocks.
 
 **ISO appliance (lot 3)**
-28. L'installation système passe par l'**installateur TUI Rackloom** (partitionnement + mmdebstrap/debootstrap Ubuntu 24.04). Interdit comme UX : Subiquity, écrans Ubuntu Server, Curtin UI, autoinstall.yaml comme parcours. Pas de copie live FS → disque comme méthode d'install. Les prompts opérateur (disque, puis réseau/hostname/mot de passe) sont ceux de l'installateur Rackloom.
+28. L'ISO est l'ISO Ubuntu Server 24.04 officielle vérifiée, installée par **autoinstall sans aucune question** (`interactive-sections: []`, ADR-0011), entièrement hors ligne (dépôt de paquets et images embarqués). Les questions à l'opérateur (nom, réseau, mot de passe de maintenance) sont celles de l'**assistant console Rackloom** au premier démarrage, jamais des écrans de saisie Subiquity. Aucun mot de passe dans la graine de production. Toute modification de l'ISO passe `make validate` et `make test-iso` (installation QEMU, premier démarrage, health, redémarrage).
 
 
 ## 2. Limites de sécurité pendant le développement
@@ -123,7 +123,7 @@ rackloom/
 │   ├── images/lab-node/           Ubuntu 24.04, systemd, OpenSSH, dépôt apt local signé
 │   └── fixtures/                  inventory.yaml, demo-profile.yaml
 ├── deploy/systemd/rackloom.service
-├── iso/                           lot 3 : autoinstall, construction, test QEMU/OVMF
+├── iso/                           lot 3 : build.sh, graine autoinstall, charge utile, test QEMU (iso/README.md)
 ├── scripts/                       doctor.sh, demo.sh, test-e2e.sh, build-images.sh, lab-keys.sh,
 │                                  check-exposure.sh, check-openapi-drift.sh, canary-scan.sh
 └── docs/

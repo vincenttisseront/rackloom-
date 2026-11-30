@@ -51,6 +51,23 @@ def cmd_bootstrap_token(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_admin_reset(args: argparse.Namespace) -> int:
+    """Mot de passe lu sur l'entrée standard (jamais en argument)."""
+    from .errors import ApiError
+    from .identity.service import reset_platform_admin
+
+    password = sys.stdin.readline().rstrip("\n")
+    with _conn() as conn:
+        try:
+            user_id = reset_platform_admin(conn, args.email, password, current_email=args.current)
+        except ApiError as exc:
+            print(exc.message, file=sys.stderr)
+            return 1
+        conn.commit()
+    print(f"administrateur {user_id} : e-mail et mot de passe mis à jour, sessions révoquées")
+    return 0
+
+
 def cmd_demo_seed(args: argparse.Namespace) -> int:
     from . import demo
 
@@ -710,6 +727,10 @@ def build_parser() -> argparse.ArgumentParser:
     k.add_argument("--dir")
     k.set_defaults(func=cmd_keys_init)
     sub.add_parser("bootstrap-token").set_defaults(func=cmd_bootstrap_token)
+    ar = sub.add_parser("admin-reset", help="nouvel e-mail et mot de passe (stdin) d'un administrateur")
+    ar.add_argument("--email", required=True)
+    ar.add_argument("--current", help="e-mail actuel, si plusieurs administrateurs")
+    ar.set_defaults(func=cmd_admin_reset)
     demo = sub.add_parser("demo").add_subparsers(dest="demo_command", required=True)
     d = demo.add_parser("seed")
     d.add_argument("--root", default=".")
