@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Mise à jour de l'appliance (ADR-0012) : voir /usr/local/lib/rackloom/rackloom_update.py.
+#   sudo rackloom-update check | download X.Y.Z | apply X.Y.Z | rollback | status
+#   sudo rackloom-update import rackloom-X.Y.Z-update.tar   (site sans Internet)
+set -euo pipefail
+exec /usr/bin/python3 -I /usr/local/lib/rackloom/rackloom_update.py "$@"

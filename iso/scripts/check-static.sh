@@ -10,7 +10,7 @@ fail=0
 ok() { printf '  ok  %s\n' "$*"; }
 ko() { printf '  KO  %s\n' "$*" >&2; fail=1; }
 
-scripts=(iso/build.sh iso/test.sh iso/scripts/*.sh iso/payload/usr/local/sbin/* iso/payload/usr/local/lib/rackloom/*.sh)
+scripts=(iso/build.sh iso/test.sh iso/scripts/*.sh scripts/release/*.sh iso/payload/usr/local/sbin/* iso/payload/usr/local/lib/rackloom/*.sh)
 for f in "${scripts[@]}"; do
   if [ "$(head -c2 "$f")" = '#!' ] && head -1 "$f" | grep -q 'sh'; then
     sh_kind=bash
@@ -47,24 +47,32 @@ grep -q 'autoinstall ds=nocloud\\;s=/cdrom/nocloud/' iso/grub/grub.cfg && ok "gr
 grep -Ev '^[[:space:]]*(#|$)' iso/packages.list | grep -Evq '^[a-z0-9][a-z0-9.+-]+$' \
   && ko "packages.list : nom invalide" || ok "packages.list"
 
-# Compose de l'appliance : images :appliance, aucun build, seul Caddy publie.
+# Compose de l'appliance : images étiquetées par version (ADR-0012), aucun build, seul Caddy publie.
 python3 - iso/payload/opt/rackloom/compose/compose.yaml <<'EOF' && ok "compose appliance" || ko "compose appliance"
 import sys, yaml
 c = yaml.safe_load(open(sys.argv[1]))
 for name, s in c["services"].items():
     assert "build" not in s, f"{name} : build interdit"
-    assert s["image"].endswith(":appliance") or s["image"].startswith("postgres:"), f"{name} : image {s['image']}"
+    assert s["image"].endswith(":${RACKLOOM_IMAGE_TAG:?}") or s["image"].startswith("postgres:"), f"{name} : image {s['image']}"
     assert not s.get("privileged"), f"{name} : privileged"
     assert s.get("network_mode") != "host", f"{name} : network_mode host"
     if name != "caddy":
         assert not s.get("ports"), f"{name} : port publié"
     socks = [v for v in s.get("volumes", []) if "docker.sock" in str(v)]
     assert not socks or name == "launcher", f"{name} : socket Docker"
+    upd = [str(v) for v in s.get("volumes", []) if "/var/lib/rackloom/update" in str(v)]
+    if name == "api":
+        assert sorted(upd) == sorted([
+            "/var/lib/rackloom/update/requests:/var/lib/rackloom/update/requests",
+            "/var/lib/rackloom/update/incoming:/var/lib/rackloom/update/incoming",
+            "/var/lib/rackloom/update/status:/var/lib/rackloom/update/status:ro"]), f"api : montages de mise à jour {upd}"
+    else:
+        assert not upd, f"{name} : accès au canal de mise à jour réservé à l'API"
 assert c["services"]["caddy"]["ports"] == ["443:8443"]
 EOF
 if command -v docker >/dev/null && docker compose version >/dev/null 2>&1; then
   tmp=$(mktemp -d)
-  printf 'RACKLOOM_PUBLIC_ORIGIN=https://rackloom.exemple.test\n' >"$tmp/env"
+  printf 'RACKLOOM_PUBLIC_ORIGIN=https://rackloom.exemple.test\nRACKLOOM_IMAGE_TAG=0.0.0\n' >"$tmp/env"
   sed "s|/etc/rackloom/secrets/|$tmp/|" iso/payload/opt/rackloom/compose/compose.yaml >"$tmp/compose.yaml"
   touch "$tmp/pg_owner" "$tmp/pg_api" "$tmp/pg_worker"
   docker compose --env-file "$tmp/env" -f "$tmp/compose.yaml" config -q && ok "docker compose config" || ko "docker compose config"
@@ -90,6 +98,13 @@ U=iso/payload/usr/lib/systemd/system/rackloom-setup.service
 grep -qx 'StandardInput=tty' "$U" && grep -qx 'StandardOutput=tty' "$U" && grep -qx 'StandardError=tty' "$U" \
   && grep -qx 'TTYPath=/dev/tty1' "$U" && ok "assistant : questions (stderr) sur tty1" || ko "assistant : entrée/sorties pas toutes sur tty1"
 grep -qx 'Restart=on-failure' "$U" && ok "assistant relancé après échec" || ko "assistant sans Restart=on-failure"
+
+# Mise à jour de l'appliance (ADR-0012) : tests de rackloom-update (hôte simulé).
+python3 -m unittest discover -s iso/tests >/dev/null 2>&1 && ok "rackloom-update : tests" || ko "rackloom-update : tests (python3 -m unittest discover -s iso/tests)"
+grep -q 'rackloom-update.path rackloom-update-check.timer' iso/scripts/late-install.sh \
+  && ok "unités de mise à jour activées" || ko "late-install n'active pas rackloom-update.path/.timer"
+grep -q 'rackloom-update prepare' iso/payload/usr/local/lib/rackloom/firstboot.sh \
+  && ok "firstboot prépare le canal de mise à jour" || ko "firstboot sans rackloom-update prepare"
 
 # Plancher matériel.
 hw() { RACKLOOM_HW_CPUS=$1 RACKLOOM_HW_MEM_KB=$2 RACKLOOM_HW_DISK_BYTES=$3 sh iso/scripts/check-hardware.sh >/dev/null 2>&1; }

@@ -137,7 +137,10 @@ def cmd_catalog_review_pin(args: argparse.Namespace) -> int:
 def cmd_jobs_list(args: argparse.Namespace) -> int:
     with _conn() as conn:
         query = "SELECT id, kind, state, attempts, lease_expires_at, blocked_reason, created_at FROM jobs"
-        if args.stuck:
+        if args.active:
+            # ADR-0012 : rackloom-update refuse d'arrêter la pile tant qu'une ligne sort ici.
+            query += " WHERE state IN ('leased', 'running')"
+        elif args.stuck:
             query += (
                 " WHERE (state IN ('leased', 'running') AND lease_expires_at < now()) "
                 "OR (state = 'queued' AND created_at < now() - interval '15 minutes')"
@@ -753,6 +756,7 @@ def build_parser() -> argparse.ArgumentParser:
     jobs = sub.add_parser("jobs").add_subparsers(dest="jobs_command", required=True)
     j = jobs.add_parser("list")
     j.add_argument("--stuck", action="store_true")
+    j.add_argument("--active", action="store_true", help="jobs en cours d'exécution (ADR-0012)")
     j.set_defaults(func=cmd_jobs_list)
     r = sub.add_parser("reconcile")
     r.add_argument("--change")

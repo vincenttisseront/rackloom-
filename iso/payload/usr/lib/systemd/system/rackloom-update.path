@@ -1,0 +1,10 @@
+[Unit]
+Description=Rackloom : demandes de mise à jour déposées par la WebUI
+Documentation=file:///opt/rackloom/README.md
+
+[Path]
+PathExistsGlob=/var/lib/rackloom/update/requests/*.json
+Unit=rackloom-update.service
+
+[Install]
+WantedBy=multi-user.target

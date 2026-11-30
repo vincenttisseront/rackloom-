@@ -134,7 +134,7 @@ Statut : lot 0. Les frontières de confiance TB1 à TB10 sont définies dans `do
 | A3 | Secret ou mot de passe embarqué dans l'ISO | aucun ; secrets générés au premier boot | lot 3 |
 | A4 | Restauration qui relance d'anciens jobs | démarrage restauré avec envois suspendus, réconciliation avant reprise | lot 3, F26 |
 | A5 | Appliance hébergée sur le vCenter qu'elle administre | procédure de récupération depuis une nouvelle appliance, sauvegardes hors du vCenter | lot 3 |
-| A6 | Mise à jour qui modifie le parc | une mise à jour ne crée aucun job ; elle invalide les approbations en attente si les images runner changent | lot 3 |
+| A6 | Mise à jour qui modifie le parc | une mise à jour ne crée aucun job (ADR-0012) ; invalidation des approbations en attente quand les images runner changent : **non implémentée** | lot 3 |
 
 ### 3.9 Atelier de conception (AT01 et suivants, hors lot 1)
 
@@ -164,6 +164,19 @@ Mêmes principes : chaque lecture, recherche, lien, sortie de job et action pass
 | U8 | Élévation par demande d'accès : groupe privilégié saisi par le demandeur, « accès accordé » affiché sans attribution réelle, attribution en double après relance | groupe résolu par correspondance approuvée et versionnée, jamais saisi ; éligibilité et approbation vérifiées ; état « accordé » seulement après confirmation de l'IdP ; relance idempotente ; aucun mot de passe affiché | F59 |
 | U9 | Exemples ou comparateur qui révèlent des services, environnements ou capacités non autorisés, ou affichent un prix non vérifié | exemples construits depuis les templates publiés octroyés et les droits réels (aucune suggestion de production sans droit) ; comparateur limité aux options autorisées et aux données vérifiées | F51, F52 |
 | U10 | Estimation de délai présentée comme une garantie ou inventée par le modèle | fourchettes calculées sur des exécutions comparables avec historique suffisant, sinon « délai non estimable » ; aucun appel au modèle pour estimer | F56 |
+
+### 3.11 Mise à jour de l'appliance (ADR-0012)
+
+Frontière ajoutée : l'API dépose des demandes à schéma fermé pour `rackloom-update` (root, hôte) et lit l'état qu'il publie. Aucun conteneur supplémentaire n'accède au moteur de conteneurs.
+
+| ID | Menace | Mesures | Vérification |
+|---|---|---|---|
+| MU1 | Release falsifiée (GitHub compromis, réseau, archive hors ligne) | manifeste signé Ed25519 par une clé d'éditeur dédiée, clés publiques posées par l'ISO et les payloads ; SHA-256 et taille de chaque fichier contre le manifeste avant tout `docker load` ; vérifié à chaque étape par l'hôte, jamais par l'API | `iso/tests/test_rackloom_update.py` (autre clé, octet altéré, archive non signée) |
+| MU2 | API compromise qui pilote l'hôte | demande JSON bornée, champs fermés (`action`, `version` X.Y.Z), aucun chemin, URL, option ni commande ; fichier régulier sans lien lu en `O_NOFOLLOW` ; l'hôte n'applique qu'une version signée déjà présente et plus récente | tests `read_request`, `test_appliance_update.py` (champs hors schéma, CSRF, rôle) |
+| MU3 | Archive hors ligne piégée (chemins, liens, fichiers inattendus) | copie dans un dossier root avant lecture ; entrées régulières à nom plat et motif attendu ; vérification complète avant de rejoindre `/opt/rackloom/releases` | tests d'import |
+| MU4 | Payload qui écrit hors de son périmètre | extraction limitée à `opt/rackloom/`, `usr/lib/systemd/`, `usr/local/sbin/`, `usr/local/lib/rackloom/`, `usr/share/rackloom/` ; refus sinon, avec retour arrière | test « payload hors périmètre » |
+| MU5 | Mise à jour ratée qui laisse l'appliance hors service ou une base migrée illisible | instantané de `pgdata` pile arrêtée, retour arrière automatique (fichiers, étiquette d'images, base) sur échec de migration ou de santé ; état « retour arrière en échec » explicite, jamais de faux succès ; refus si des jobs tournent | tests d'application et de retour arrière (hôte simulé) ; test QEMU N-1 → N : **non vérifié** |
+| MU6 | Clé de release volée | clé privée dans l'environnement GitHub `release` avec approbation de Vincent ; rotation par release signée ; chaque publication visible dans l'historique des releases | procédure `deploy/release-keys/README.md` |
 
 ## 4. Risques résiduels acceptés au lot 1
 

@@ -19,6 +19,7 @@ from ..db import get_pool
 from ..errors import ApiError
 from . import (
     routes_admin,
+    routes_appliance_update,
     routes_auth,
     routes_changes,
     routes_chat,
@@ -135,6 +136,7 @@ def create_app() -> FastAPI:
         routes_runners,
         routes_itsm,
         routes_telemetry,
+        routes_appliance_update,
     ):
         app.include_router(module.router, prefix=PREFIX)
     app.include_router(routes_identity_audit.scim_router, prefix=PREFIX)

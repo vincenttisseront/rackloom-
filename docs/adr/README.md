@@ -15,3 +15,4 @@ Format : contexte, décision, conséquences, alternatives écartées, points à 
 | [0009](0009-modele-template-composant.md) | Templates Rackloom, registre de composants, images vSphere | proposé |
 | [0010](0010-double-validation-publication.md) | Double validation avant publication (non implémentée) | proposé |
 | [0011](0011-iso-autoinstall-assistant-console.md) | ISO par autoinstall sans question, assistant console | proposé |
+| [0012](0012-mise-a-jour-appliance.md) | Mise à jour de l'appliance depuis la WebUI, releases signées | accepté |

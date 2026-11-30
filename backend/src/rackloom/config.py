@@ -40,6 +40,8 @@ class Settings(BaseSettings):
     keys_dir: Path = Path("/run/rackloom-keys")
     catalog_dir: Path = Path("/opt/rackloom/catalog")
     fixtures_dir: Path = Path("/opt/rackloom/lab/fixtures")
+    # ADR-0012 : canal vers rackloom-update sur l'hôte (requests/, incoming/, status/). None = non disponible.
+    update_dir: Path | None = None
 
     session_idle_minutes: int = 60
     session_absolute_minutes: int = 600

@@ -1,0 +1,12 @@
+[Unit]
+Description=Rackloom : mise à jour de l'appliance (ADR-0012)
+Documentation=file:///opt/rackloom/README.md
+After=docker.service network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/rackloom-update process-requests
+TimeoutStartSec=7200
+# Une mise à jour en cours ne doit pas être coupée par un redémarrage de cette unité.
+KillMode=process

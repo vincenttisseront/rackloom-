@@ -103,8 +103,11 @@ chmod 0644 "$CONF_DIR/Caddyfile"
 RACKLOOM_PUBLIC_ORIGIN=https://$FQDN
 RACKLOOM_CHAT_ADAPTER=${RACKLOOM_CHAT_ADAPTER:-disabled}
 RACKLOOM_WORKER_SLOTS=${RACKLOOM_WORKER_SLOTS:-2}
+RACKLOOM_IMAGE_TAG=$(tr -d '[:space:]' <"$CONF_DIR/VERSION")
 EOF
 )
+# Dossiers d'échange avec l'API pour la mise à jour (ADR-0012), avant tout montage.
+/usr/local/sbin/rackloom-update prepare >/dev/null || die "préparation de rackloom-update échouée"
 chmod 0755 "$CONF_DIR"
 COMPOSE=(docker compose --env-file "$ENV_FILE" -f "$COMPOSE_DIR/compose.yaml")
 

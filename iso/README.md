@@ -9,7 +9,7 @@ pendant l'installation ni au premier démarrage.
 ## Parcours de l'opérateur
 
 1. Démarrer la VM (ou le serveur) sur l'ISO. Menu GRUB Rackloom, entrée par
-   défaut au bout de 30 s : **Installer Rackloom 0.3.0 (efface le disque)**.
+   défaut au bout de 30 s : **Installer Rackloom 0.4.0 (efface le disque)**.
 2. Installation automatique (10 à 20 min) : contrôle du plancher matériel
    (2 vCPU, 4 Go, 40 Go), disque le plus grand en LVM, paquets Docker depuis
    l'ISO, charge utile Rackloom. **La machine s'éteint à la fin.**
@@ -31,6 +31,8 @@ Commandes sur l'appliance (compte `rackloom`, `sudo`) :
 | `sudo rackloom-admin-reset` | nouvel e-mail et mot de passe de l'administrateur de plateforme (sessions révoquées, audit) |
 | `sudo rackloom-setup` puis `sudo rackloom-firstboot --reconfigure` | changer nom ou réseau ; certificat et origine régénérés, données conservées |
 | `/etc/rackloom/tls/admin.{crt,key}` puis `sudo rackloom-firstboot --reconfigure` | installer votre propre certificat |
+| `sudo rackloom-update check`, `download X.Y.Z`, `apply X.Y.Z`, `rollback`, `status` | mise à jour (ADR-0012), comme le bouton de la WebUI |
+| `sudo rackloom-update import rackloom-X.Y.Z-update.tar` | mise à jour d'un site sans Internet |
 | `systemctl status rackloom-setup rackloom-firstboot rackloom` | état ; journaux : `journalctl -u rackloom-firstboot`, `/var/log/rackloom-install.log` |
 
 ## Construire
@@ -39,8 +41,8 @@ Linux avec Docker, xorriso, gpgv, dpkg-dev et ubuntu-keyring (sans ces outils,
 la reconstruction bascule seule dans un conteneur `ubuntu:24.04`) :
 
 ```bash
-make iso          # ./iso/build.sh            → dist/rackloom-0.3.0-amd64.iso
-make iso-test     # ./iso/build.sh --test-unattended → dist/rackloom-0.3.0-test-amd64.iso
+make iso          # ./iso/build.sh            → dist/rackloom-0.4.0-amd64.iso
+make iso-test     # ./iso/build.sh --test-unattended → dist/rackloom-0.4.0-test-amd64.iso
 ```
 
 Windows (Docker Desktop) : `iso\build.cmd` ou `iso\build.cmd -TestUnattended`.
@@ -58,7 +60,7 @@ sauvées (`*.tar.gz` + `images.sha256`) au lieu de `docker build`.
    invités vSphere et QEMU) et toutes ses dépendances, téléchargés par apt avec
    vérification de signature, indexés par `dpkg-scanpackages`.
 3. Images : `backend`, `launcher`, `web`, `runner-ansible`, `runner-terraform`
-   (étiquette `:appliance`) et `postgres`, sauvées en `*.tar.gz` + `images.sha256`.
+   (étiquette = version de l'appliance, ADR-0012) et `postgres`, sauvées en `*.tar.gz` + `images.sha256`.
 4. Charge utile `iso/payload/` (unités systemd, Compose, assistant, scripts),
    `SHA256SUMS` de tout le répertoire `/rackloom` du support.
 5. `xorriso -boot_image any replay` : démarrage BIOS et UEFI de l'ISO amont
@@ -131,3 +133,20 @@ Caddyfile, secrets, tls), unités `rackloom-setup`, `rackloom-firstboot`,
 - D3 (redistribution de Terraform, BSL 1.1) reste ouverte : le runner Terraform
   est embarqué comme avant.
 - Secure Boot : non testé (le shim et GRUB signés d'Ubuntu sont conservés).
+
+## Mise à jour (ADR-0012)
+
+Une release GitHub (`vX.Y.Z`, workflow `release.yml`) publie un manifeste signé
+Ed25519, une archive par image, le payload hôte et `rackloom-X.Y.Z-update.tar`
+pour les sites sans Internet. Sur l'appliance, `rackloom-update` (root) vérifie
+la signature avec les clés de `/usr/share/rackloom/release-keys/`, charge les
+images `rackloom/*:X.Y.Z` à côté des actuelles, copie `pgdata` pile arrêtée,
+installe le payload, migre et redémarre ; en cas d'échec il rétablit la version
+précédente et sa base. La WebUI (Administration › Mise à jour de l'appliance)
+dépose seulement des demandes dans `/var/lib/rackloom/update/requests/`
+(`rackloom-update.path`) et lit `status/state.json`. Vérification quotidienne :
+`rackloom-update-check.timer` (désactivable : `CHECK=0` dans
+`/etc/rackloom/update.conf`). Deux versions sont conservées.
+
+Tests : `python3 -m unittest discover -s iso/tests` (hôte simulé, inclus dans
+`make validate`).
