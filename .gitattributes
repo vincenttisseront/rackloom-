@@ -5,3 +5,6 @@ iso/*.cmd text eol=crlf
 iso/**/*.cmd text eol=crlf
 # PNG binaires (splash / logo GRUB).
 iso/branding/*.png binary
+# Catalogue : LF obligatoire. Les empreintes des versions publiées portent sur les octets ;
+# une copie Windows en CRLF produirait d'autres empreintes (échec de mise à jour 0.3.0 → 0.4.0).
+catalog/** text eol=lf

@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help doctor validate venv images demo down demo-reset logs test typecheck test-e2e smoke check-exposure \
+.PHONY: help doctor validate venv images demo down demo-reset logs test typecheck test-e2e test-upgrade smoke check-exposure \
         lab-keys openapi lint fmt iso iso-test build-iso test-iso
 
 SHELL := /bin/bash
@@ -35,6 +35,8 @@ typecheck:      ## mypy sur backend/src (non bloquant au lot 1 : dette chiffrée
 	cd backend && uv run mypy
 test-e2e:       ## Bout en bout sur pile jetable : runners réels, labo, Playwright D1 à D6, T25, canari T24, T28
 	./scripts/test-e2e.sh
+test-upgrade:   ## Mise à jour de la base depuis la 0.3.0 (catalogue LF et CRLF) : migrate + catalog load
+	./scripts/test-upgrade.sh
 smoke:          ## Parcours D1 par l'API contre la pile de démonstration en cours
 	uv run --project backend python scripts/smoke-d1.py
 check-exposure: ## T28 : seul 127.0.0.1:8443 est publié
