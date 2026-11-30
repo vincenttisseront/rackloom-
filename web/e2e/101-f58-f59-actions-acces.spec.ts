@@ -32,7 +32,7 @@ test('F58/F59 — actions fiche service et demande d\'accès', async ({ page }) 
   if (await actions.count()) {
     await expect(page.getByTestId('service-action-impact').first()).toBeVisible()
     await expect(
-      page.getByTestId('service-action-increase_capacity').or(page.getByTestId('service-action-request_restart')),
+      page.getByTestId('service-action-increase_capacity').or(page.getByTestId('service-action-request_restart')).first(),
     ).toBeVisible()
   }
   await expectAccessible(page, 'F58/F59 fiche')

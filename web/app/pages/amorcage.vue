@@ -43,7 +43,7 @@ async function submit() {
 <template>
   <div class="login">
     <form class="card" aria-labelledby="bootstrap-title" @submit.prevent="submit">
-      <img src="/rackloom-logo.svg" alt="Rackloom" width="203" height="48" class="login-logo">
+      <img src="/rackloom-logo-dark.svg" alt="Rackloom" width="203" height="48" class="login-logo">
       <h1 id="bootstrap-title">Premier administrateur</h1>
       <p class="small muted">
         Saisissez le jeton d'amorçage affiché sur la console de l'appliance à la fin du premier

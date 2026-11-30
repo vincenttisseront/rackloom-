@@ -218,6 +218,6 @@ const statusLabel: Record<string, string> = {
 
 <style scoped>
 .lead { color: var(--muted, #444); margin-bottom: 1rem; max-width: 40rem; }
-.selected td { background: #f3f3f3; }
+.selected td { background: var(--surface-2); }
 .actions { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.75rem; }
 </style>

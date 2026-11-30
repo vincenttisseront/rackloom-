@@ -50,7 +50,7 @@ function ssoLogin() {
 <template>
   <div class="login">
     <form class="card" aria-labelledby="login-title" @submit.prevent="login">
-      <img src="/rackloom-logo.svg" alt="Rackloom" width="203" height="48" class="login-logo">
+      <img src="/rackloom-logo-dark.svg" alt="Rackloom" width="203" height="48" class="login-logo">
       <h1 id="login-title">Connexion</h1>
       <div v-if="setup?.bootstrap_required" class="banner warn" role="status" data-testid="bootstrap-banner">
         Aucun administrateur n'existe encore.

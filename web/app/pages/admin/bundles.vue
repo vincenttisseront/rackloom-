@@ -196,19 +196,19 @@ async function doImport() {
 <style scoped>
 .page { max-width: 52rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
 .lead { color: var(--muted, #444); margin-bottom: 1rem; }
-.panel { margin: 1.25rem 0; padding: 0.85rem 0; border-top: 1px solid #ddd; }
+.panel { margin: 1.25rem 0; padding: 0.85rem 0; border-top: 1px solid var(--border); }
 .list { list-style: none; padding: 0; margin: 0; }
 .linkish {
   background: none; border: none; color: inherit; text-decoration: underline;
   cursor: pointer; padding: 0.25rem 0; font: inherit; text-align: left;
 }
-.error { color: #8b0000; }
-.notice { color: #1a4d1a; }
+.error { color: var(--bad); }
+.notice { color: var(--ok); }
 .muted, .hint { color: var(--muted, #666); font-size: 0.95rem; }
 .meta { display: grid; grid-template-columns: 8rem 1fr; gap: 0.35rem 0.75rem; }
 .meta dt { font-weight: 600; }
 table { width: 100%; border-collapse: collapse; margin: 0.75rem 0 1rem; font-size: 0.95rem; }
-th, td { text-align: left; padding: 0.35rem 0.4rem; border-bottom: 1px solid #eee; }
+th, td { text-align: left; padding: 0.35rem 0.4rem; border-bottom: 1px solid var(--border); }
 code { font-size: 0.85em; word-break: break-all; }
 button[type="button"]:not(.linkish) {
   padding: 0.45rem 0.85rem; cursor: pointer;

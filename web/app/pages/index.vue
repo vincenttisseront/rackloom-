@@ -11,6 +11,37 @@ const error = ref<string | null>(null)
 const isAdmin = computed(() => hasRole(session.value, 'platform_admin'))
 const isAuthor = computed(() => hasRole(session.value, 'template_author'))
 const ROLE_LABELS: Record<string, string> = { operator: 'Opérateur', approver: 'Approbateur', auditor: 'Auditeur' }
+const PROFILE_LABELS: Record<string, string> = { production: 'Production', demo: 'Démonstration', test: 'Test', dev: 'Développement' }
+const ASSISTANT_LABELS: Record<string, string> = { disabled: 'Désactivé', ollama: 'Ollama', fake: 'Fictif' }
+const RESTORE_LABELS: Record<string, string> = { passed: 'Réussi', failed: 'Échoué', running: 'En cours', pending: 'En attente' }
+const RESTORE_TONE: Record<string, string> = { passed: 'ok', failed: 'bad' }
+
+const jobTotal = computed(() => Object.values(status.value?.jobs || {}).reduce((a: number, b: any) => a + Number(b), 0))
+const jobSummary = computed(() =>
+  Object.entries(status.value?.jobs || {}).map(([k, v]) => `${JOB_STATES[k] || k} ${v}`).join(', '),
+)
+const healthIssues = computed(() => {
+  const s = status.value
+  if (!s) return 0
+  return [
+    !s.workers_alive,
+    s.inventory?.stale,
+    !s.audit?.ok,
+    s.dispatch?.paused,
+    s.stuck_jobs?.length,
+    s.restore_exercise?.status === 'failed',
+  ].filter(Boolean).length
+})
+
+function relativeAge(seconds?: number | null): string {
+  if (seconds == null) return '—'
+  if (seconds < 90) return 'À l’instant'
+  const m = Math.round(seconds / 60)
+  if (m < 90) return `Il y a ${m} min`
+  const h = Math.round(seconds / 3600)
+  if (h < 48) return `Il y a ${h} h`
+  return `Il y a ${Math.round(h / 24)} jours`
+}
 
 onMounted(async () => {
   try {
@@ -65,68 +96,146 @@ onMounted(async () => {
       :notice="examples?.notice"
     />
 
-    <section v-if="status" class="card" aria-labelledby="health-title" data-testid="platform-health">
-      <h2 id="health-title">Santé de la plateforme</h2>
-      <dl class="kv">
-        <dt>Profil</dt><dd>{{ status.profile }}</dd>
-        <dt>Workers actifs</dt><dd>{{ status.workers_alive }}</dd>
-        <dt v-if="status.execution_zones?.length">Zones d'exécution</dt>
-        <dd v-if="status.execution_zones?.length">
-          {{ status.execution_zones.map((z: any) => `${z.slug} (${z.runners} runner${z.runners === 1 ? '' : 's'})`).join(' · ') }}
-        </dd>
-        <dt>Jobs</dt><dd>{{ Object.entries(status.jobs).map(([k, v]) => `${JOB_STATES[k] || k} : ${v}`).join(' · ') || 'aucun' }}</dd>
-        <dt>Inventaire</dt>
-        <dd>observé le {{ dateTime(status.inventory?.observed_at) }}
-          <span v-if="status.inventory?.stale" class="badge warn">Données anciennes</span>
-          <SimBadge v-if="status.inventory?.connector_mode === 'simulated'" /></dd>
-        <dt>Assistant</dt><dd>{{ status.assistant.adapter }} <SimBadge v-if="status.assistant.adapter === 'fake'" label="Assistant fictif" /></dd>
-        <dt>Audit</dt><dd><span class="badge" :class="status.audit.ok ? 'ok' : 'bad'">{{ status.audit.ok ? 'chaîne intègre' : 'chaîne rompue' }}</span> ({{ status.audit.checked }} entrées)</dd>
-        <dt>Envois vers le parc</dt>
-        <dd data-testid="dispatch-status">
-          <span class="badge" :class="status.dispatch?.paused ? 'warn' : 'ok'">
-            {{ status.dispatch?.paused ? 'suspendus' : 'actifs' }}
+    <section v-if="status" class="health" aria-labelledby="health-title" data-testid="platform-health">
+      <div class="section-head">
+        <h2 id="health-title">Santé de la plateforme</h2>
+        <span class="badge" :class="healthIssues ? 'warn' : 'ok'">
+          {{ healthIssues ? `${healthIssues} point${healthIssues > 1 ? 's' : ''} à vérifier` : 'Tout est nominal' }}
+        </span>
+      </div>
+      <ul class="tiles">
+        <li class="tile">
+          <span class="tile-label">Profil</span>
+          <span class="tile-value">{{ PROFILE_LABELS[status.profile] || status.profile }}</span>
+          <span v-if="status.version" class="tile-meta">Version <span class="mono">{{ status.version }}</span></span>
+        </li>
+        <li class="tile" :class="status.workers_alive ? 'ok' : 'bad'">
+          <span class="tile-label">Workers actifs</span>
+          <span class="tile-value">{{ status.workers_alive }}</span>
+          <span class="tile-meta">{{ status.workers_alive ? 'Battement reçu il y a moins d’une minute' : 'Aucun worker ne répond' }}</span>
+        </li>
+        <li class="tile">
+          <span class="tile-label">Jobs</span>
+          <span class="tile-value">{{ jobTotal || 'Aucun' }}</span>
+          <span class="tile-meta">
+            <template v-if="jobTotal">{{ jobSummary }}</template>
+            <template v-else>Aucun job enregistré</template>
           </span>
-          <span v-if="status.dispatch?.paused && status.dispatch?.reason" class="small muted"> — {{ status.dispatch.reason }}</span>
-          <span v-if="status.dispatch?.waiting_dispatch_paused" class="small muted">
-            · {{ status.dispatch.waiting_dispatch_paused }} écriture(s) en file non relancée(s)
+        </li>
+        <li class="tile" :class="status.inventory?.stale ? 'warn' : 'ok'">
+          <span class="tile-label">Inventaire</span>
+          <span class="tile-value">{{ status.inventory?.observed_at ? relativeAge(status.inventory.age_seconds ?? (Date.now() - Date.parse(status.inventory.observed_at)) / 1000) : 'Jamais collecté' }}</span>
+          <span class="tile-meta">
+            <template v-if="status.inventory?.observed_at">Observé le {{ dateTime(status.inventory.observed_at) }}</template>
+            <template v-else>Configurez un connecteur vCenter pour collecter l’inventaire</template>
+            <span v-if="status.inventory?.stale && status.inventory?.observed_at" class="badge warn">Données anciennes</span>
+            <SimBadge v-if="status.inventory?.connector_mode === 'simulated'" />
           </span>
-        </dd>
-        <dt v-if="status.restore_exercise">Dernier exercice de restauration</dt>
-        <dd v-if="status.restore_exercise" data-testid="restore-exercise">
-          <span class="badge" :class="status.restore_exercise.status === 'passed' ? 'ok' : status.restore_exercise.status === 'failed' ? 'bad' : 'warn'">
-            {{ status.restore_exercise.status }}
+        </li>
+        <li class="tile" :class="status.assistant.adapter === 'disabled' ? '' : 'ok'">
+          <span class="tile-label">Assistant</span>
+          <span class="tile-value">{{ ASSISTANT_LABELS[status.assistant.adapter] || status.assistant.adapter }}</span>
+          <span class="tile-meta">
+            <template v-if="status.assistant.adapter === 'disabled'">Activable dans Connecteurs</template>
+            <template v-else-if="status.assistant.adapter === 'ollama'">Modèle local, aucun repli cloud</template>
+            <SimBadge v-if="status.assistant.adapter === 'fake'" label="Assistant fictif" />
           </span>
-          <span v-if="status.restore_exercise.duration_ms != null" class="small muted">
-            · {{ status.restore_exercise.duration_ms }} ms
+        </li>
+        <li class="tile" :class="status.audit.ok ? 'ok' : 'bad'">
+          <span class="tile-label">Journal d’audit</span>
+          <span class="tile-value">{{ status.audit.ok ? 'Chaîne intègre' : 'Chaîne rompue' }}</span>
+          <span class="tile-meta">{{ status.audit.checked }} entrée{{ status.audit.checked === 1 ? '' : 's' }} vérifiée{{ status.audit.checked === 1 ? '' : 's' }}</span>
+        </li>
+        <li class="tile" :class="status.dispatch?.paused ? 'warn' : 'ok'" data-testid="dispatch-status">
+          <span class="tile-label">Envois vers le parc</span>
+          <span class="tile-value">{{ status.dispatch?.paused ? 'Envois suspendus' : 'Envois actifs' }}</span>
+          <span class="tile-meta">
+            <template v-if="status.dispatch?.paused && status.dispatch?.reason">{{ status.dispatch.reason }}</template>
+            <template v-if="status.dispatch?.waiting_dispatch_paused"> {{ status.dispatch.waiting_dispatch_paused }} écriture(s) en file non relancée(s)</template>
+            <template v-if="!status.dispatch?.paused">Les écritures partent normalement</template>
           </span>
-        </dd>
-      </dl>
+        </li>
+        <li v-if="status.execution_zones?.length" class="tile" >
+          <span class="tile-label">Zones d’exécution</span>
+          <span class="tile-value">{{ status.execution_zones.length }} zone{{ status.execution_zones.length > 1 ? 's' : '' }}</span>
+          <span class="tile-meta chips">
+            <span v-for="z in status.execution_zones" :key="z.slug" class="chip"><span class="mono">{{ z.slug }}</span> {{ z.runners }} runner{{ z.runners === 1 ? '' : 's' }}</span>
+          </span>
+        </li>
+        <li v-if="status.restore_exercise" class="tile" :class="RESTORE_TONE[status.restore_exercise.status] || 'warn'" data-testid="restore-exercise">
+          <span class="tile-label">Dernier exercice de restauration</span>
+          <span class="tile-value">{{ RESTORE_LABELS[status.restore_exercise.status] || status.restore_exercise.status }}</span>
+          <span v-if="status.restore_exercise.duration_ms != null" class="tile-meta">Durée : {{ (status.restore_exercise.duration_ms / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) }} s</span>
+        </li>
+      </ul>
       <p v-if="status.stuck_jobs?.length" class="banner warn">Jobs au bail expiré : {{ status.stuck_jobs.length }}</p>
       <p v-if="status.dispatch?.paused" class="banner warn" data-testid="dispatch-paused-banner">
         Envois vers le parc suspendus : aucune écriture relancée tant que l'interrupteur reste actif (F26).
       </p>
     </section>
 
-    <p v-if="!projects.length && !error" class="empty">
-      Aucun projet ne vous est attribué. Les rôles d'administration, de publication et de conception ne donnent accès à aucune donnée de projet.
-      <template v-if="isAuthor"> L'atelier de templates est dans la navigation.</template>
-    </p>
-    <div class="grid-2">
-      <section v-for="p in projects" :key="p.slug" class="card" :aria-labelledby="`p-${p.slug}`">
-        <div class="field-head">
-          <h2 :id="`p-${p.slug}`"><NuxtLink :to="`/projets/${p.slug}`">{{ p.name }}</NuxtLink></h2>
-          <span class="small muted">{{ p.roles.map((r: string) => ROLE_LABELS[r] || r).join(', ') }}</span>
-        </div>
-        <p class="small muted">Référent : {{ p.referent }}</p>
-        <ul v-if="recent[p.slug]?.length" class="small">
-          <li v-for="c in recent[p.slug]" :key="c.id">
-            <NuxtLink :to="`/demandes/${c.id}`">{{ c.ref }} · {{ c.title }}</NuxtLink>
-            <StatePill :state="c.state" :label="c.state_label" />
-          </li>
-        </ul>
-        <p v-else class="empty small">Aucune demande.</p>
-        <NuxtLink v-if="p.roles.includes('operator')" class="button primary" :to="`/projets/${p.slug}/nouvelle`">Nouvelle demande</NuxtLink>
-      </section>
-    </div>
+    <section class="projects" aria-labelledby="projects-title">
+      <div class="section-head">
+        <h2 id="projects-title">Vos projets</h2>
+        <span v-if="projects.length" class="small muted">{{ projects.length }} projet{{ projects.length > 1 ? 's' : '' }}</span>
+      </div>
+      <div v-if="!projects.length && !error" class="empty-state">
+        <p class="empty-title">Aucun projet ne vous est attribué</p>
+        <p class="small muted">
+          Les rôles d'administration, de publication et de conception ne donnent accès à aucune donnée de projet.
+          <template v-if="isAuthor"> L'atelier de templates est dans la navigation.</template>
+        </p>
+      </div>
+      <div class="grid-2">
+        <section v-for="p in projects" :key="p.slug" class="card project" :aria-labelledby="`p-${p.slug}`">
+          <div class="field-head">
+            <h2 :id="`p-${p.slug}`"><NuxtLink :to="`/projets/${p.slug}`">{{ p.name }}</NuxtLink></h2>
+            <span class="roles">
+              <span v-for="r in p.roles" :key="r" class="badge neutral">{{ ROLE_LABELS[r] || r }}</span>
+            </span>
+          </div>
+          <p class="small muted">Référent : {{ p.referent }}</p>
+          <ul v-if="recent[p.slug]?.length" class="change-list">
+            <li v-for="c in recent[p.slug]" :key="c.id">
+              <NuxtLink :to="`/demandes/${c.id}`"><span class="mono ref">{{ c.ref }}</span> {{ c.title }}</NuxtLink>
+              <StatePill :state="c.state" :label="c.state_label" />
+            </li>
+          </ul>
+          <p v-else class="empty small">Aucune demande.</p>
+          <NuxtLink v-if="p.roles.includes('operator')" class="button primary" :to="`/projets/${p.slug}/nouvelle`">Nouvelle demande</NuxtLink>
+        </section>
+      </div>
+    </section>
   </div>
 </template>
+
+<style scoped>
+.section-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin: 2.5rem 0 1rem; }
+.section-head h2 { margin: 0; }
+.tiles { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0.75rem; }
+.tile {
+  position: relative; display: flex; flex-direction: column; gap: 0.2rem; padding: 1rem 1.1rem 1rem 1.25rem;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
+}
+.tile::before { content: ""; position: absolute; left: 0; top: 1rem; bottom: 1rem; width: 2px; border-radius: 2px; background: var(--border-strong); }
+.tile.ok::before { background: var(--ok); }
+.tile.warn::before { background: var(--warn); }
+.tile.bad::before { background: var(--bad); }
+.tile-label { font-size: 0.82rem; color: var(--muted); }
+.tile-value { font-size: 1.2rem; font-weight: 600; letter-spacing: -0.02em; }
+.tile-meta { font-size: 0.82rem; color: var(--faint); display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; }
+.chips { gap: 0.35rem; }
+.chip { border: 1px solid var(--border-strong); border-radius: 999px; padding: 0.05rem 0.5rem; color: var(--muted); }
+.empty-state { border: 1px dashed var(--border-strong); border-radius: var(--radius-lg); padding: 1.25rem 1.35rem; }
+.empty-title { margin: 0 0 0.25rem; font-weight: 500; }
+.empty-state p:last-child { margin: 0; }
+.project h2 { margin: 0; font-size: 1.05rem; }
+.project h2 a { color: var(--text); text-decoration: none; }
+.project h2 a:hover { color: var(--primary-text); }
+.roles { display: flex; gap: 0.3rem; flex-wrap: wrap; }
+.change-list { list-style: none; padding: 0; margin: 0.5rem 0 1rem; }
+.change-list li { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; padding: 0.5rem 0; border-top: 1px solid var(--border); font-size: 0.9rem; }
+.change-list a { color: var(--text); text-decoration: none; min-width: 0; }
+.change-list a:hover { color: var(--primary-text); }
+.ref { color: var(--faint); margin-right: 0.35rem; }
+</style>

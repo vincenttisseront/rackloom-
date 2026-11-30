@@ -12,7 +12,7 @@ export default defineNuxtConfig({
       meta: [
         { name: 'viewport', content: 'width=device-width, initial-scale=1' },
         { name: 'referrer', content: 'no-referrer' },
-        { name: 'theme-color', content: '#0b1b3a' },
+        { name: 'theme-color', content: '#07090f' },
       ],
       link: [
         { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
