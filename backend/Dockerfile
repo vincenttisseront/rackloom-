@@ -18,7 +18,9 @@ RUN /opt/venv/bin/pip install --no-cache-dir --no-deps .
 
 FROM python:3.12-slim-bookworm
 RUN groupadd -g 10001 rackloom \
- && useradd -u 10001 -g 10001 -M -d /nonexistent -s /usr/sbin/nologin rackloom
+ && useradd -u 10001 -g 10001 -M -d /nonexistent -s /usr/sbin/nologin rackloom \
+ && install -d -o 10001 -g 10001 -m 0755 /var/lib/rackloom/egress
+# ADR-0013 : un volume neuf monté sur /var/lib/rackloom/egress hérite de ce propriétaire (API en écriture).
 COPY --from=build /opt/venv /opt/venv
 COPY backend/alembic /opt/rackloom/alembic
 COPY catalog /opt/rackloom/catalog

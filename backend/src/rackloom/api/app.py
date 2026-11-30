@@ -13,7 +13,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from .. import connectors
+from .. import connectors, egress
 from ..config import get_settings
 from ..db import get_pool
 from ..errors import ApiError
@@ -28,6 +28,7 @@ from . import (
     routes_follow,
     routes_governance,
     routes_identity_audit,
+    routes_integrations,
     routes_itsm,
     routes_projects,
     routes_resources,
@@ -61,10 +62,14 @@ def _pointer(loc: tuple[Any, ...]) -> str:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    profile = get_settings().profile
+    settings = get_settings()
+    profile = settings.profile
     if profile == "production":
         with get_pool().connection() as conn:
             connectors.refuse_simulated_in_production(conn, profile)
+    if settings.egress_allow_file is not None:
+        with get_pool().connection() as conn:
+            egress.sync_allowlist(conn)
     yield
 
 
@@ -130,6 +135,7 @@ def create_app() -> FastAPI:
         routes_chat,
         routes_ci,
         routes_admin,
+        routes_integrations,
         routes_governance,
         routes_identity_audit,
         routes_studio,

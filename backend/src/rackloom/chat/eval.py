@@ -18,7 +18,6 @@ from uuid import UUID
 
 from .. import audit, projects, registry
 from ..changes import need as need_schema
-from ..config import get_settings
 from ..db import Conn, Jsonb
 from ..errors import ApiError
 from ..identity.authz import Principal, require_admin
@@ -30,6 +29,7 @@ from . import (
     TurnInvalid,
     assistant_settings,
     fake_turn,
+    ollama_target,
     ollama_turn,
     validate_turn,
 )
@@ -310,8 +310,8 @@ def run_bench(
             422, "eval_context_empty", "le projet de banc n'a aucun service publié ou environnement hors production"
         )
 
-    settings = get_settings()
-    model = settings.ollama_model if adapter == "ollama" else f"fake:{scenario}"
+    target = ollama_target(conn) if adapter == "ollama" else None
+    model = target["model"] if target else f"fake:{scenario}"
     cases: list[dict[str, Any]] = []
 
     fixtures = _fixtures()

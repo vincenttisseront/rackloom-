@@ -69,6 +69,15 @@ for name, s in c["services"].items():
     else:
         assert not upd, f"{name} : accès au canal de mise à jour réservé à l'API"
 assert c["services"]["caddy"]["ports"] == ["443:8443"]
+# ADR-0013 : seul le relais rejoint le réseau routé egress ; API et worker y passent par HTTPS_PROXY.
+for name, s in c["services"].items():
+    nets = s.get("networks") or []
+    assert ("egress" in nets) == (name == "egress"), f"{name} : réseau egress réservé au relais"
+assert not c["networks"]["egress"].get("internal"), "egress doit être routé"
+assert c["networks"]["core"].get("internal"), "core doit rester interne"
+for name in ("api", "worker"):
+    env = c["services"][name]["environment"]
+    assert env.get("HTTPS_PROXY") == "http://egress:3128", f"{name} : HTTPS_PROXY vers le relais"
 EOF
 if command -v docker >/dev/null && docker compose version >/dev/null 2>&1; then
   tmp=$(mktemp -d)

@@ -1,0 +1,92 @@
+/**
+ * Écrans guidés vCenter et Assistant IA (Administration).
+ * La pile de test n'a ni vCenter ni Ollama réel : on vérifie la saisie, la réauthentification,
+ * le secret jamais réaffiché et des échecs lisibles (hôtes en .invalid, injoignables).
+ * Dernier fichier exécuté : le vCenter réel configuré ici ferait échouer le préflight des parcours suivants.
+ */
+import { expect, test } from '@playwright/test'
+import { api, expectAccessible, logout, password, press, setAssistant, typeInto } from './helpers'
+
+async function loginWithoutStepUp(page: import('@playwright/test').Page, who: string) {
+  await page.goto('/connexion', { waitUntil: 'domcontentloaded' })
+  await typeInto(page.getByLabel('Adresse e-mail'), `${who}@demo.invalid`)
+  await page.getByLabel('Mot de passe').fill(password(who))
+  await page.getByLabel('Mot de passe').press('Enter')
+  await expect(page.getByRole('heading', { level: 1, name: /Bonjour/ })).toBeVisible()
+}
+
+test('vCenter : configuration guidée, réauthentification, échec lisible de la collecte', async ({ page }) => {
+  test.setTimeout(180_000)
+  await loginWithoutStepUp(page, 'admin')
+  await page.goto('/admin/vcenter')
+  await expect(page.getByRole('heading', { level: 1, name: 'vCenter' })).toBeVisible()
+  await expect(page.getByTestId('vcenter-never')).toContainText('Jamais collecté')
+  await expect(page.getByTestId('vcenter-collect')).toBeDisabled()
+  await expectAccessible(page, 'vCenter vide')
+
+  await page.getByLabel('Adresse du vCenter').fill('https://vcenter.lab.invalid')
+  await page.getByLabel('Compte de lecture').fill('rackloom-lecture@vsphere.invalid')
+  await page.getByTestId('vcenter-password').fill('mot-de-passe-vcenter-e2e')
+  await press(page.getByTestId('vcenter-save'))
+
+  // Session ouverte par mot de passe sans preuve fraîche : le serveur exige une réauthentification.
+  const dialog = page.getByTestId('step-up-dialog')
+  await expect(dialog).toBeVisible()
+  await dialog.getByLabel('Mot de passe').fill(password('admin'))
+  await press(dialog.getByTestId('step-up-confirm'))
+  await expect(page.getByTestId('vcenter-notice')).toContainText('Connexion enregistrée')
+  await expect(page.getByTestId('vcenter-password-set')).toHaveText('défini')
+  await expect(page.getByTestId('vcenter-password')).toHaveValue('')
+
+  // Le secret ne revient jamais par l'API.
+  const view = await api(page, 'GET', '/admin/vcenter')
+  expect(JSON.stringify(view.body)).not.toContain('mot-de-passe-vcenter-e2e')
+  expect(view.body.connector.password).toBe('défini')
+
+  await press(page.getByTestId('vcenter-test'))
+  await expect(page.getByTestId('vcenter-test-result')).toContainText('échec')
+  await expect(page.getByTestId('vcenter-test-result')).toContainText('injoignable')
+
+  await press(page.getByTestId('vcenter-collect'))
+  await expect(page.getByTestId('vcenter-collection')).toContainText('Collecte échec', { timeout: 60_000 })
+  await expect(page.getByTestId('vcenter-collection')).toContainText('injoignable')
+  await expectAccessible(page, 'vCenter après échec')
+
+  // L'accueil et la page Santé lisent le même état.
+  const status = await api(page, 'GET', '/platform/status')
+  expect(status.body.vcenter).toMatchObject({ configured: true, credentials: true, last_test: 'failed', mode: 'real' })
+  await logout(page)
+})
+
+test('Assistant IA : serveur Ollama externe, test lisible, activation refusée tant qu’il n’est pas configuré', async ({ page }) => {
+  test.setTimeout(120_000)
+  try {
+    await loginWithoutStepUp(page, 'admin')
+    if (!(await api(page, 'GET', '/admin/ollama')).body.ollama_configured) {
+      const early = await api(page, 'PUT', '/admin/assistant', { adapter: 'ollama', scenario: 'nominal' })
+      expect(early.status).toBe(409)
+      expect(early.body.code).toBe('ollama_not_configured')
+    }
+
+    await page.goto('/admin/assistant')
+    await expect(page.getByRole('heading', { level: 1, name: 'Assistant IA' })).toBeVisible()
+    await page.getByLabel('Adresse du serveur').fill('http://ollama.lab.invalid:11434')
+    await page.getByLabel('Modèle').fill('llama3.1:8b')
+    await press(page.getByTestId('ollama-save'))
+    const dialog = page.getByTestId('step-up-dialog')
+    await expect(dialog).toBeVisible()
+    await dialog.getByLabel('Mot de passe').fill(password('admin'))
+    await press(dialog.getByTestId('step-up-confirm'))
+    await expect(page.getByTestId('assistant-saved')).toContainText('Serveur Ollama enregistré')
+    await expect(page.getByTestId('ollama-unencrypted')).toBeVisible()
+
+    await press(page.getByTestId('ollama-test'))
+    await expect(page.getByTestId('ollama-test-result')).toContainText('échec')
+    await expect(page.getByTestId('ollama-test-result')).toContainText(/injoignable|refusé|délai/)
+    await expect(page.getByTestId('assistant-adapter').locator('option[value="ollama"]')).toBeEnabled()
+    await expectAccessible(page, 'Assistant IA')
+    await logout(page)
+  } finally {
+    await setAssistant('fake', 'nominal')
+  }
+})

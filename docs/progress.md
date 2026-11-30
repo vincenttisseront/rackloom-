@@ -57,7 +57,10 @@
 | Assistant, adaptateur fictif déterministe | livré | simulé (badge « Assistant fictif ») ; refus testés localement | T06, T16 à T18, T36 |
 | Assistant, adaptateur Ollama | code livré | non vérifié contre un vrai modèle (réponse HTTP simulée dans le test) | `test_chat.py` |
 | Connecteur vSphere : configuration stricte et test de connexion TLS | livré | testé localement (serveur TLS jetable sur 127.0.0.1, CA générée) | T19 |
-| Connecteur vSphere : inventaire, personnalisation invitée, attribution d'adresse, suivi | simulé (`vsphere-fake`) | simulé | badge « Simulé » sur chaque étape |
+| Connecteur vSphere réel : écran Administration › vCenter (URL, compte, mot de passe scellé, CA), test TLS, collecte d'inventaire en lecture seule par le worker | livré | testé localement (faux vCenter HTTPS) ; non vérifié sur un vCenter réel | `test_vcenter_ollama_setup.py`, `999-vcenter-assistant.spec.ts` |
+| Assistant, Ollama externe : écran Administration › Assistant IA (URL, modèle, test `/api/tags`, activation) | livré | testé localement (faux Ollama HTTP) ; non vérifié contre un vrai modèle | `test_vcenter_ollama_setup.py` |
+| Relais de sortie `egress` (ADR-0013, accepté) | livré | testé localement | `test_egress_proxy.py` |
+| Connecteur vSphere : personnalisation invitée, attribution d'adresse, suivi | simulé (`vsphere-fake`) | simulé | badge « Simulé » sur chaque étape |
 | Profil `production` : refus des connecteurs simulés, des identités de démo et de l'adaptateur fictif | livré | testé localement | `test_production_profile.py` |
 | Exposition (seul `127.0.0.1:8443` publié) | livré | testé localement | T28 |
 | Parcours Lot 2-D2 (VM lab-vm, catalogue, service, paquets, logs ; 2ᵉ exécution ; échec Ansible) | livré | testé localement | `docs/lot-2-plan.md` ; T22, T27, AT01 second pass, D1 ; badges « Simulé » |

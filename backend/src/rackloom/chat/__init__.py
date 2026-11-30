@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import re
+import ssl
 from datetime import date, timedelta
 from typing import Any
 from uuid import UUID
@@ -433,6 +434,20 @@ def ollama_turn(
     return model_call(conn, SYSTEM_PROMPT, payload, TURN_SCHEMA, route=route)
 
 
+def ollama_target(conn: Conn) -> dict[str, Any] | None:
+    """Ollama configuré dans l'administration (connecteur `ollama`), sinon par l'environnement de la pile."""
+    settings = get_settings()
+    row = conn.execute(
+        "SELECT id, config FROM connectors WHERE slug = 'ollama' AND kind = 'model'"
+    ).fetchone()
+    cfg = (row or {}).get("config") or {}
+    if cfg.get("url"):
+        return {"url": str(cfg["url"]), "model": str(cfg.get("model") or settings.ollama_model)}
+    if settings.ollama_url:
+        return {"url": settings.ollama_url, "model": settings.ollama_model}
+    return None
+
+
 def model_call(
     conn: Conn,
     system: str,
@@ -441,24 +456,30 @@ def model_call(
     *,
     route: dict[str, Any] | None = None,
 ) -> str:
-    """Appel Ollama local : point d'accès approuvé seulement, sortie contrainte par le schéma, aucun repli."""
+    """Appel Ollama sur site : point d'accès approuvé seulement, sortie contrainte par le schéma, aucun repli."""
     settings = get_settings()
-    if not settings.ollama_url:
+    target = ollama_target(conn)
+    if target is None:
         raise AdapterUnavailable("assistant non configuré")
-    url = httpx.URL(settings.ollama_url)
+    url = httpx.URL(target["url"])
+    port = url.port or (443 if url.scheme == "https" else 80)
     approved = conn.execute(
-        "SELECT 1 FROM approved_endpoints e JOIN connectors c ON c.id = e.connector_id "
+        "SELECT e.ca_bundle_pem FROM approved_endpoints e JOIN connectors c ON c.id = e.connector_id "
         "WHERE c.kind = 'model' AND e.scheme = %s AND e.host = %s AND e.port = %s",
-        (url.scheme, url.host, url.port or (443 if url.scheme == "https" else 80)),
+        (url.scheme, url.host, port),
     ).fetchone()
     if approved is None:
         raise AdapterUnavailable("point d'accès du modèle non approuvé")
-    model_name = (route or {}).get("model") or settings.ollama_model
+    verify: ssl.SSLContext | bool = True
+    if url.scheme == "https" and approved["ca_bundle_pem"]:
+        verify = ssl.create_default_context(cadata=approved["ca_bundle_pem"])
+    model_name = (route or {}).get("model") or target["model"]
     timeout = float((route or {}).get("timeout_seconds") or settings.ollama_timeout_seconds)
     try:
         resp = httpx.post(
             str(url.join("/api/chat")),
             timeout=timeout,
+            verify=verify,
             json={
                 "model": model_name,
                 "stream": False,
@@ -506,6 +527,13 @@ def set_assistant(conn: Conn, principal: Principal, adapter: str, scenario: str)
         raise ApiError(422, "invalid_scenario", f"scénario attendu : {', '.join(SCENARIOS)}", field="/scenario")
     if adapter == "fake" and get_settings().profile == "production":
         raise ApiError(403, "fake_refused", "adaptateur fictif refusé en profil production")
+    if adapter == "ollama" and ollama_target(conn) is None:
+        raise ApiError(
+            409,
+            "ollama_not_configured",
+            "renseignez d'abord l'URL et le modèle d'Ollama (Administration › Assistant IA)",
+            field="/adapter",
+        )
     conn.execute(
         "INSERT INTO platform_settings (key, value) VALUES ('assistant', %s) ON CONFLICT (key) DO UPDATE "
         "SET value = EXCLUDED.value, updated_at = now()",

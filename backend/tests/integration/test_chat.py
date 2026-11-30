@@ -218,7 +218,7 @@ def test_adaptateur_ollama_contrat(api, conn, demo, monkeypatch):
     conn.commit()
     sent = {}
 
-    def fake_post(url, timeout, json):  # noqa: A002
+    def fake_post(url, timeout, json, **_kw):  # noqa: A002
         import httpx
 
         sent.update(url=url, timeout=timeout, body=json)
