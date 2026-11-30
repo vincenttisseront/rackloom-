@@ -89,6 +89,12 @@ Page **Administration › Mise à jour de l'appliance** (administrateur de plate
 
 Les appliances installées avant cet ADR (0.3.0 et antérieures) n'ont ni `rackloom-update` ni images versionnées. Elles passent une fois par l'archive `-update.tar` et le script d'amorçage publié avec la release (`sudo bash rackloom-install-updater.sh rackloom-X.Y.Z-update.tar`, qui vérifie la signature avant toute écriture et affiche l'empreinte des clés à comparer avec le dépôt), ou par réinstallation de l'ISO. Ensuite, tout passe par la WebUI.
 
+### 8. Catalogue construit sous Windows (complément du 2026-11-30)
+
+Premier essai réel 0.3.0 → 0.4.0 : la 0.3.0 avait été construite depuis une copie Windows (`core.autocrlf`), son catalogue enregistré avec des fichiers en CRLF. La 0.4.0, construite en LF, apportait les mêmes versions octet pour octet différentes, et `catalog load` refusait `lab-vm@1.0.0` « modifié après chargement » (retour arrière automatique réussi).
+
+Les contrôles d'empreinte d'un arbre de fichiers (`catalog load`, préflight, worker avant de copier un module, un playbook ou un rôle) reconnaissent désormais le contenu enregistré **aux fins de ligne près** : octets exacts, fichiers texte en LF ou fichiers texte en CRLF (heuristique de Git : pas d'octet nul dans les 8000 premiers octets). Les fichiers binaires et tout autre octet restent comparés exactement. Aucune version enregistrée n'est réécrite : sa ligne en base, son empreinte et les révisions qui la citent restent telles quelles (invariant 5). `.gitattributes` impose `eol=lf` sur `catalog/` et `check-static.sh` refuse un catalogue en CRLF, pour que la différence ne se reproduise pas. `make test-upgrade` (CI) migre et charge une base 0.3.0 en LF puis en CRLF avec l'image courante.
+
 ## Conséquences
 
 - Nouvelle frontière de confiance API → hôte, ajoutée au modèle de menaces (§3.11, MU1 à MU6 : release falsifiée, demande forgée, rejeu, mise à jour ratée, clé de release volée, archive piégée).

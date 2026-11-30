@@ -9,7 +9,7 @@ pendant l'installation ni au premier démarrage.
 ## Parcours de l'opérateur
 
 1. Démarrer la VM (ou le serveur) sur l'ISO. Menu GRUB Rackloom, entrée par
-   défaut au bout de 30 s : **Installer Rackloom 0.4.0 (efface le disque)**.
+   défaut au bout de 30 s : **Installer Rackloom 0.4.1 (efface le disque)**.
 2. Installation automatique (10 à 20 min) : contrôle du plancher matériel
    (2 vCPU, 4 Go, 40 Go), disque le plus grand en LVM, paquets Docker depuis
    l'ISO, charge utile Rackloom. **La machine s'éteint à la fin.**
@@ -41,8 +41,8 @@ Linux avec Docker, xorriso, gpgv, dpkg-dev et ubuntu-keyring (sans ces outils,
 la reconstruction bascule seule dans un conteneur `ubuntu:24.04`) :
 
 ```bash
-make iso          # ./iso/build.sh            → dist/rackloom-0.4.0-amd64.iso
-make iso-test     # ./iso/build.sh --test-unattended → dist/rackloom-0.4.0-test-amd64.iso
+make iso          # ./iso/build.sh            → dist/rackloom-0.4.1-amd64.iso
+make iso-test     # ./iso/build.sh --test-unattended → dist/rackloom-0.4.1-test-amd64.iso
 ```
 
 Windows (Docker Desktop) : `iso\build.cmd` ou `iso\build.cmd -TestUnattended`.

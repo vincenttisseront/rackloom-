@@ -13,7 +13,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from .. import registry
-from ..canonical import file_tree_digest
+from ..canonical import file_tree_matches
 from ..config import Settings
 from ..connectors import vsphere
 from ..db import Conn
@@ -188,7 +188,7 @@ def check_template(conn: Conn, resolution: dict[str, Any], settings: Settings) -
     if not module or not version:
         return [Check(name="template", ok=False, code="template_prereq_missing", message=missing)]
     src = settings.catalog_dir / "terraform" / module / version
-    digest_ok = src.is_dir() and file_tree_digest(src, ("*.tf", ".terraform.lock.hcl")) == tf.get("digest")
+    digest_ok = src.is_dir() and file_tree_matches(src, ("*.tf", ".terraform.lock.hcl"), tf.get("digest"))
     if not digest_ok:
         checks.append(Check(name="template", ok=False, code="template_prereq_missing", message=missing))
     else:

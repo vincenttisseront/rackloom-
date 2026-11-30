@@ -35,7 +35,7 @@ from uuid import UUID
 import yaml
 
 from .. import audit
-from ..canonical import digest, file_tree_digest
+from ..canonical import digest, file_tree_digest, file_tree_digests
 from ..db import Conn, Jsonb
 from ..errors import ApiError, forbidden
 from ..identity.authz import Principal, require_publisher
@@ -387,6 +387,7 @@ def scan(catalog_dir: Path) -> dict[str, list[dict[str, Any]]]:
             artifacts.append({
                 "kind": "tf_module", "slug": path.parent.name, "version": path.name,
                 "digest": file_tree_digest(path, ("*.tf", ".terraform.lock.hcl")),
+                "equivalent_digests": file_tree_digests(path, ("*.tf", ".terraform.lock.hcl")),
                 "lockfile_sha256": file_tree_digest(path, (".terraform.lock.hcl",)),
                 "manifest": _check_lockfile(path),
                 "source_ref": f"catalog/terraform/{path.parent.name}/{path.name}",
@@ -397,13 +398,15 @@ def scan(catalog_dir: Path) -> dict[str, list[dict[str, Any]]]:
             raise CatalogError(f"{path} : contrat de rôle meta/rackloom.yml absent")
         artifacts.append({
             "kind": "ansible_role", "slug": path.parent.name, "version": path.name, "lockfile_sha256": None,
-            "digest": file_tree_digest(path), "manifest": _read_yaml(meta),
+            "digest": file_tree_digest(path), "equivalent_digests": file_tree_digests(path),
+            "manifest": _read_yaml(meta),
             "source_ref": f"catalog/ansible/roles/{path.parent.name}/{path.name}",
         })
     for path in sorted((catalog_dir / "ansible" / "playbooks").glob("*/*")):
         artifacts.append({
             "kind": "playbook", "slug": path.parent.name, "version": path.name, "lockfile_sha256": None,
-            "digest": file_tree_digest(path), "manifest": {"file": f"{path.parent.name}.yml"},
+            "digest": file_tree_digest(path), "equivalent_digests": file_tree_digests(path),
+            "manifest": {"file": f"{path.parent.name}.yml"},
             "source_ref": f"catalog/ansible/playbooks/{path.parent.name}/{path.name}",
         })
     components = []
@@ -485,7 +488,9 @@ def load(conn: Conn, catalog_dir: Path, *, source_pin_id: UUID | None = None) ->
     for a in found["artifacts"]:
         row = artifact(conn, a["kind"], a["slug"], a["version"])
         if row:
-            if row["digest"] != a["digest"]:
+            # Même contenu aux fins de ligne près (version chargée depuis une copie Windows) :
+            # la version enregistrée reste telle quelle, empreinte comprise.
+            if row["digest"] not in a["equivalent_digests"]:
                 raise CatalogError(f"{a['kind']} {a['slug']}@{a['version']} modifié après chargement : "
                                    "publiez une nouvelle version")
             continue

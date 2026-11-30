@@ -108,6 +108,9 @@ grep -q 'rackloom-update prepare' iso/payload/usr/local/lib/rackloom/firstboot.s
 
 if grep -lq 'PRIVATE KEY' deploy/release-keys/* 2>/dev/null; then ko "clé PRIVÉE dans deploy/release-keys"; else ok "deploy/release-keys : clés publiques seulement"; fi
 
+# Catalogue livré en LF : une copie Windows (core.autocrlf) changerait les empreintes des versions.
+if grep -rlIq $'\r' catalog/ 2>/dev/null; then ko "catalog/ contient des fins de ligne CRLF (voir .gitattributes)"; else ok "catalog/ en LF"; fi
+
 # Plancher matériel.
 hw() { RACKLOOM_HW_CPUS=$1 RACKLOOM_HW_MEM_KB=$2 RACKLOOM_HW_DISK_BYTES=$3 sh iso/scripts/check-hardware.sh >/dev/null 2>&1; }
 hw 2 4000000 48000000000 && ok "plancher : machine suffisante acceptée" || ko "plancher : machine suffisante refusée"

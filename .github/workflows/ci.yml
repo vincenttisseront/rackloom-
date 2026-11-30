@@ -59,6 +59,19 @@ jobs:
       - name: mypy (non bloquant au lot 1, dette chiffrée dans docs/progress.md)
         run: make typecheck || echo "::warning title=mypy::erreurs de typage restantes (dette du lot 1, non bloquante)"
 
+  upgrade:
+    # ADR-0012 : une base installée en 0.3.0 (catalogue LF ou CRLF) passe migrate + catalog load
+    # de la version courante sans qu'aucune version enregistrée soit refusée ni réécrite.
+    name: make test-upgrade
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: make test-upgrade
+
   e2e:
     name: make test-e2e
     runs-on: ubuntu-24.04

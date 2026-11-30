@@ -16,7 +16,7 @@ from typing import Any
 from uuid import UUID
 
 from .. import admission, artifacts, compliance, drift, hosts, ipam, registry, sshca
-from ..canonical import digest, file_tree_digest
+from ..canonical import digest, file_tree_matches
 from ..changes.transitions import transition
 from ..db import Conn, Jsonb
 from ..executions import bundle as bundles
@@ -226,7 +226,7 @@ def _prepare_tf(r: JobContext, run_id: str, resolution: dict[str, Any], job_json
     work = r.workspace(run_id)
     tf = resolution["terraform"]
     src = r.settings.catalog_dir / "terraform" / tf["module"] / tf["version"]
-    if file_tree_digest(src, ("*.tf", ".terraform.lock.hcl")) != tf["digest"]:
+    if not file_tree_matches(src, ("*.tf", ".terraform.lock.hcl"), tf["digest"]):
         raise RuntimeError("module Terraform modifié sur disque depuis son chargement")
     tfdir = work / "tf"
     tfdir.mkdir(exist_ok=True)
@@ -744,7 +744,7 @@ def _prepare_ansible(
     (private_dir / "inventory" / "hosts.json").write_text(json.dumps(inventory))
     pb = resolution["ansible"]["playbooks"][purpose]
     pb_dir = r.settings.catalog_dir / "ansible" / "playbooks" / purpose / pb["version"]
-    if file_tree_digest(pb_dir) != pb["digest"]:
+    if not file_tree_matches(pb_dir, ("**/*",), pb["digest"]):
         raise RuntimeError("playbook modifié sur disque depuis son chargement")
     shutil.copy2(pb_dir / f"{purpose}.yml", private_dir / "project" / f"{purpose}.yml")
     from .. import composition as composition_mod
@@ -760,7 +760,7 @@ def _prepare_ansible(
                 continue
             seen_roles.add(key)
             src = r.settings.catalog_dir / "ansible" / "roles" / role["name"] / role["version"]
-            if file_tree_digest(src) != role["digest"]:
+            if not file_tree_matches(src, ("**/*",), role["digest"]):
                 raise RuntimeError(f"rôle {role['name']} modifié sur disque depuis son chargement")
             shutil.copytree(src, private_dir / "project" / "roles" / role["name"], dirs_exist_ok=True)
         (private_dir / "env" / "extravars").write_text(
