@@ -73,6 +73,8 @@ onMounted(async () => {
     </div>
     <div v-if="error" class="banner bad" role="alert">{{ error }}</div>
 
+    <SetupChecklist v-if="isAdmin" compact />
+
     <InboxBox :inbox="inbox" />
 
     <section
@@ -112,7 +114,7 @@ onMounted(async () => {
         <li class="tile" :class="status.workers_alive ? 'ok' : 'bad'">
           <span class="tile-label">Workers actifs</span>
           <span class="tile-value">{{ status.workers_alive }}</span>
-          <span class="tile-meta">{{ status.workers_alive ? 'Battement reçu il y a moins d’une minute' : 'Aucun worker ne répond' }}</span>
+          <span class="tile-meta">{{ status.workers_alive ? 'Battement reçu il y a moins d’une minute' : 'Aucun worker ne répond : aucun job ne démarre. Vérifiez le service rackloom sur l’appliance.' }}</span>
         </li>
         <li class="tile">
           <span class="tile-label">Jobs</span>
@@ -127,24 +129,32 @@ onMounted(async () => {
           <span class="tile-value">{{ status.inventory?.observed_at ? relativeAge(status.inventory.age_seconds ?? (Date.now() - Date.parse(status.inventory.observed_at)) / 1000) : 'Jamais collecté' }}</span>
           <span class="tile-meta">
             <template v-if="status.inventory?.observed_at">Observé le {{ dateTime(status.inventory.observed_at) }}</template>
-            <template v-else>Configurez un connecteur vCenter pour collecter l’inventaire</template>
+            <template v-else>Aucun vCenter connecté : les demandes ne peuvent pas être résolues.</template>
             <span v-if="status.inventory?.stale && status.inventory?.observed_at" class="badge warn">Données anciennes</span>
             <SimBadge v-if="status.inventory?.connector_mode === 'simulated'" />
           </span>
+          <NuxtLink
+            v-if="!status.inventory?.observed_at || status.inventory?.stale || status.inventory?.connector_mode === 'simulated'"
+            class="tile-fix"
+            :to="status.inventory?.observed_at ? '/admin/vcenter#inventaire' : '/admin/vcenter'"
+            data-testid="fix-inventory"
+          >{{ status.inventory?.observed_at ? (status.inventory?.connector_mode === 'simulated' ? 'Connecter un vCenter réel' : 'Relancer la collecte') : 'Configurer vCenter' }}<span aria-hidden="true"> →</span></NuxtLink>
         </li>
-        <li class="tile" :class="status.assistant.adapter === 'disabled' ? '' : 'ok'">
+        <li class="tile" :class="status.assistant.adapter === 'ollama' ? 'ok' : 'warn'">
           <span class="tile-label">Assistant</span>
           <span class="tile-value">{{ ASSISTANT_LABELS[status.assistant.adapter] || status.assistant.adapter }}</span>
           <span class="tile-meta">
-            <template v-if="status.assistant.adapter === 'disabled'">Activable dans Connecteurs</template>
-            <template v-else-if="status.assistant.adapter === 'ollama'">Modèle local, aucun repli cloud</template>
+            <template v-if="status.assistant.adapter === 'disabled'">Aucun modèle branché</template>
+            <template v-else-if="status.assistant.adapter === 'ollama'">{{ status.assistant.model ? `Modèle ${status.assistant.model}, ` : '' }}aucun repli cloud</template>
             <SimBadge v-if="status.assistant.adapter === 'fake'" label="Assistant fictif" />
           </span>
+          <NuxtLink class="tile-fix" to="/admin/assistant" data-testid="fix-assistant">{{ status.assistant.adapter === 'ollama' ? 'Réglages de l’assistant' : 'Connecter Ollama' }}<span aria-hidden="true"> →</span></NuxtLink>
         </li>
         <li class="tile" :class="status.audit.ok ? 'ok' : 'bad'">
           <span class="tile-label">Journal d’audit</span>
           <span class="tile-value">{{ status.audit.ok ? 'Chaîne intègre' : 'Chaîne rompue' }}</span>
           <span class="tile-meta">{{ status.audit.checked }} entrée{{ status.audit.checked === 1 ? '' : 's' }} vérifiée{{ status.audit.checked === 1 ? '' : 's' }}</span>
+          <NuxtLink v-if="!status.audit.ok" class="tile-fix" to="/audit" data-testid="fix-audit">Voir l’entrée en cause<span aria-hidden="true"> →</span></NuxtLink>
         </li>
         <li class="tile" :class="status.dispatch?.paused ? 'warn' : 'ok'" data-testid="dispatch-status">
           <span class="tile-label">Envois vers le parc</span>
@@ -183,7 +193,8 @@ onMounted(async () => {
         <p class="empty-title">Aucun projet ne vous est attribué</p>
         <p class="small muted">
           Les rôles d'administration, de publication et de conception ne donnent accès à aucune donnée de projet.
-          <template v-if="isAuthor"> L'atelier de templates est dans la navigation.</template>
+          <template v-if="isAuthor"> L'atelier de templates est dans le menu, rubrique Catalogue.</template>
+          <template v-if="isAdmin"> Pour donner accès à un projet, attribuez un rôle dans <NuxtLink to="/admin/utilisateurs">Utilisateurs et rôles</NuxtLink>.</template>
         </p>
       </div>
       <div class="grid-2">
@@ -223,6 +234,8 @@ onMounted(async () => {
 .tile.bad::before { background: var(--bad); }
 .tile-label { font-size: 0.82rem; color: var(--muted); }
 .tile-value { font-size: 1.2rem; font-weight: 600; letter-spacing: -0.02em; }
+.tile-fix { margin-top: auto; padding-top: 0.5rem; font-size: 0.85rem; font-weight: 500; text-decoration: none; color: var(--primary-text); align-self: flex-start; }
+.tile-fix:hover { color: var(--text); text-decoration: underline; }
 .tile-meta { font-size: 0.82rem; color: var(--faint); display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; }
 .chips { gap: 0.35rem; }
 .chip { border: 1px solid var(--border-strong); border-radius: 999px; padding: 0.05rem 0.5rem; color: var(--muted); }

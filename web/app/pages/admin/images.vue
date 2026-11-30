@@ -109,7 +109,7 @@ async function act(action: string) {
   <div>
     <div class="page-head">
       <div>
-        <h1>Administration › Fabrique d’images</h1>
+        <h1>Fabrique d’images</h1>
         <p class="muted small">
           Pipeline local (F07) : provenance → construction → tests → promotion.
           Une image qui échoue à ses tests ne peut pas être promue en production.

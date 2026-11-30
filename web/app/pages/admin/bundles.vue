@@ -84,7 +84,7 @@ async function doImport() {
 <template>
   <div class="page">
     <header>
-      <h1>Administration › Bundles hors ligne</h1>
+      <h1>Bundles hors ligne</h1>
       <p class="lead">
         Lots signés pour sites déconnectés (images, dépendances, providers, collections, modèles).
         Intégrité et compatibilité vérifiées avant import. Un lot altéré est refusé.
