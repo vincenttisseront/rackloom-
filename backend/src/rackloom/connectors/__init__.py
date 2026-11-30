@@ -75,8 +75,14 @@ def refuse_simulated_in_production(conn: Any, profile: str) -> None:
                                     + ", ".join(r["slug"] for r in rows))
 
 
-# Capacités que seul le connecteur fictif simule au lot 1 ; le connecteur réel les reçoit au lot 2.
-SIMULATED_ONLY = {"vsphere": ("inventory", "track")}
+# Capacités que seul le connecteur fictif simule ; le connecteur réel les reçoit plus tard.
+SIMULATED_ONLY = {"vsphere": ("track",)}
+# Capacités du connecteur réel qui diffèrent de la matrice (mode simulé du connecteur fictif).
+REAL_OVERRIDES = {
+    "vsphere": {
+        "inventory": cap("real", "lecture seule, API REST vCenter 7.0 U2+ ; non vérifié sur un vCenter réel"),
+    },
+}
 
 
 def capabilities_for(kind: str, mode: str) -> dict[str, dict[str, Any]]:
@@ -84,4 +90,8 @@ def capabilities_for(kind: str, mode: str) -> dict[str, dict[str, Any]]:
     if mode == "simulated":
         return {k: (dict(v, mode="simulated") if v["available"] and v["mode"] == "real" and k != "configure"
                     else v) for k, v in matrix.items()}
-    return {k: (cap(None, "lot 2") if k in SIMULATED_ONLY.get(kind, ()) else v) for k, v in matrix.items()}
+    overrides = REAL_OVERRIDES.get(kind, {})
+    return {
+        k: (cap(None, "lot 2") if k in SIMULATED_ONLY.get(kind, ()) else overrides.get(k, v))
+        for k, v in matrix.items()
+    }

@@ -2896,6 +2896,95 @@
         ]
       }
     },
+    "/api/v1/admin/ollama": {
+      "get": {
+        "operationId": "get_ollama_api_v1_admin_ollama_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Ollama Api V1 Admin Ollama Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Ollama",
+        "tags": [
+          "administration"
+        ]
+      },
+      "put": {
+        "operationId": "put_ollama_api_v1_admin_ollama_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Put Ollama Api V1 Admin Ollama Put",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Ollama",
+        "tags": [
+          "administration"
+        ]
+      }
+    },
+    "/api/v1/admin/ollama/test": {
+      "post": {
+        "operationId": "test_ollama_api_v1_admin_ollama_test_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Test Ollama Api V1 Admin Ollama Test Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Test Ollama",
+        "tags": [
+          "administration"
+        ]
+      }
+    },
     "/api/v1/admin/policies/active": {
       "get": {
         "operationId": "active_policy_api_v1_admin_policies_active_get",
@@ -4106,6 +4195,119 @@
         "summary": "List Tls Alerts",
         "tags": [
           "identites-audit"
+        ]
+      }
+    },
+    "/api/v1/admin/vcenter": {
+      "get": {
+        "operationId": "get_vcenter_api_v1_admin_vcenter_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Vcenter Api V1 Admin Vcenter Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Vcenter",
+        "tags": [
+          "administration"
+        ]
+      },
+      "put": {
+        "description": "Enregistre l'URL, le compte, la CA (facultative) et le mot de passe (facultatif, écriture seule).",
+        "operationId": "put_vcenter_api_v1_admin_vcenter_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Put Vcenter Api V1 Admin Vcenter Put",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Vcenter",
+        "tags": [
+          "administration"
+        ]
+      }
+    },
+    "/api/v1/admin/vcenter/collect": {
+      "post": {
+        "operationId": "collect_vcenter_api_v1_admin_vcenter_collect_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Collect Vcenter Api V1 Admin Vcenter Collect Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Collect Vcenter",
+        "tags": [
+          "administration"
+        ]
+      }
+    },
+    "/api/v1/admin/vcenter/test": {
+      "post": {
+        "operationId": "test_vcenter_api_v1_admin_vcenter_test_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Test Vcenter Api V1 Admin Vcenter Test Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Test Vcenter",
+        "tags": [
+          "administration"
         ]
       }
     },

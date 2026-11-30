@@ -36,9 +36,9 @@ async function sameRefusals(page: Page, succeeded: string): Promise<void> {
 test('D6 — assistant désactivé puis indisponible : le formulaire suffit (T36)', async ({ page }) => {
   test.setTimeout(900_000)
   try {
-    // L'administrateur désactive l'assistant depuis Administration › Connecteurs.
+    // L'administrateur désactive l'assistant depuis Administration › Assistant IA.
     await login(page, 'admin')
-    await page.goto('/admin/connecteurs')
+    await page.goto('/admin/assistant')
     const card = page.getByTestId('assistant-admin')
     await card.getByLabel('Adaptateur').selectOption('disabled')
     await press(card.getByTestId('assistant-save'))

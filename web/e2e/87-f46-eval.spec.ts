@@ -1,5 +1,5 @@
 /**
- * F46 : banc d'évaluation depuis Administration › Connecteurs.
+ * F46 : banc d'évaluation depuis Administration › Assistant IA.
  * Niveau : testé localement (adaptateur fictif). Aucun job créé.
  */
 import { expect, test } from '@playwright/test'
@@ -9,7 +9,7 @@ test('F46 — qualification nominale puis régression defaults_prod', async ({ p
   test.setTimeout(120_000)
   try {
     await login(page, 'admin')
-    await page.goto('/admin/connecteurs')
+    await page.goto('/admin/assistant')
     const card = page.getByTestId('assistant-admin')
     await expect(card).toBeVisible()
 

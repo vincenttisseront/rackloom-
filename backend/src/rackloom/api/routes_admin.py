@@ -16,7 +16,7 @@ from uuid import UUID
 from fastapi import APIRouter, Body, Depends, Request
 from pydantic import ValidationError
 
-from .. import audit, factory, inventory, offline_bundles, projects, recovery, registry, secrets, studio
+from .. import audit, egress, factory, inventory, offline_bundles, projects, recovery, registry, secrets, studio
 from ..config import get_settings
 from ..connectors import MATRIX, circuit, rudder, vsphere
 from ..connectors import packages as adapter_packages
@@ -553,6 +553,7 @@ def update_connector(connector_id: UUID, request: Request, body: dict[str, Any] 
             versions={"config_version": row["config_version"]},
             request_id=u.request_id,
         )
+        egress.sync_allowlist(u.conn)
         return _connector_view(row)
 
 
@@ -691,12 +692,13 @@ def refresh_inventory(connector_id: UUID, request: Request) -> dict[str, Any]:
     with unit_of_work(request, write=True) as u:
         require_admin(u.p)
         row = _connector(u.conn, connector_id)
-        if row["kind"] != "vsphere" or row["mode"] != "simulated":
-            raise ApiError(
-                409,
-                "inventory_unavailable",
-                "inventaire disponible uniquement pour le connecteur vSphere fictif au lot 1",
-            )
+        if row["kind"] != "vsphere":
+            raise ApiError(409, "inventory_unavailable", "inventaire disponible uniquement pour un connecteur vSphere")
+        if row["mode"] == "real":
+            from .routes_integrations import enqueue_inventory_refresh
+
+            job = enqueue_inventory_refresh(u.conn, u.p, row, u.request_id)
+            return {"job_id": str(job["id"]), "queued": True, "simulated": False}
         fixture = inventory.load_fixture(get_settings().fixtures_dir / "inventory.yaml")
         snapshot = inventory.record_snapshot(u.conn, row["id"], fixture["items"])
         emit(
@@ -1160,6 +1162,7 @@ def platform_status(request: Request) -> dict[str, Any]:
         assistant = u.conn.execute("SELECT value FROM platform_settings WHERE key = 'assistant'").fetchone()
         from .. import probes
         from .. import runners as site_runners
+        from .routes_integrations import ollama_summary, vcenter_summary
 
         site_runners.ensure_zones(u.conn)
         zones = u.conn.execute(
@@ -1183,7 +1186,12 @@ def platform_status(request: Request) -> dict[str, Any]:
             "workers_alive": len(alive),
             "jobs": {r["state"]: r["n"] for r in queue},
             "inventory": inventory.freshness(u.conn, settings.inventory_max_age_hours),
-            "assistant": {"adapter": settings.chat_adapter, **((assistant or {}).get("value") or {})},
+            "assistant": {
+                "adapter": settings.chat_adapter,
+                **((assistant or {}).get("value") or {}),
+                **ollama_summary(u.conn),
+            },
+            "vcenter": vcenter_summary(u.conn),
             "audit": audit.verify(u.conn),
             "execution_zones": [{**z, "environment_kinds": list(z["environment_kinds"])} for z in zones],
             "site_runners": [
