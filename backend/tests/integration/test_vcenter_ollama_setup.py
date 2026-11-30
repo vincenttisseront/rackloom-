@@ -20,7 +20,8 @@ def test_vcenter_configure_collecte_et_secret_jamais_renvoye(api, conn, demo, tm
     admin = api("admin")
     assert admin.get(f"{API}/admin/vcenter").json()["configured"] is False
     status = admin.get(f"{API}/platform/status").json()
-    assert status["vcenter"] == {"configured": False, "credentials": False, "last_test": None, "mode": None}
+    assert status["vcenter"] == {"configured": False, "credentials": False, "last_test": None, "mode": None,
+                                "verify_certificate": True}
 
     with vcenter_https_server(tmp_path) as srv:
         saved = admin.put(

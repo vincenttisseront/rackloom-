@@ -92,7 +92,7 @@ Statut : lot 0. Les frontières de confiance TB1 à TB10 sont définies dans `do
 
 | ID | Menace | Mesures | Vérification |
 |---|---|---|---|
-| K1 | Usurpation de vCenter (MITM) | validation TLS avec CA importée et nom d'hôte, aucune option pour l'ignorer | T19 |
+| K1 | Usurpation de vCenter (MITM) | validation TLS avec CA importée et nom d'hôte ; désactivable seulement par l'écran vCenter (ADR-0014 : admin réauthentifié, audit dédié, avertissement permanent), auquel cas K1 repose sur le réseau d'administration | T19, test_tls_verification_toggle |
 | K2 | Connecteur utilisé comme relais vers une URL ou un hôte arbitraire (SSRF) | endpoints définis par l'admin uniquement, références par identifiant d'inventaire résolues par le serveur, aucune URL fournie par l'utilisateur ou le modèle ; relais de sortie `egress` qui n'ouvre que les endpoints approuvés (ADR-0013) | E2, `test_egress_proxy.py` |
 | K3 | Compte vCenter trop privilégié | matrice de privilèges minimaux documentée au lot 2, identités d'inventaire et de mutation séparées | lot 2 |
 | K4 | Écriture concurrente vCenter et Terraform | aucune action native vCenter sur une propriété gérée par Terraform ; dérive détectée en lecture (F09) | lot 2, F09 |

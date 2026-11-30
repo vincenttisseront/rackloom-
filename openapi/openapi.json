@@ -2962,6 +2962,30 @@
         ]
       }
     },
+    "/api/v1/admin/ollama/models": {
+      "post": {
+        "description": "Modèles installés sur le serveur Ollama enregistré (GET /api/tags par le relais de sortie).\n\nLecture seule : n'enregistre rien et ne change pas le dernier test. Transaction refermée avant l'appel.",
+        "operationId": "list_ollama_models_api_v1_admin_ollama_models_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Ollama Models Api V1 Admin Ollama Models Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Ollama Models",
+        "tags": [
+          "administration"
+        ]
+      }
+    },
     "/api/v1/admin/ollama/test": {
       "post": {
         "operationId": "test_ollama_api_v1_admin_ollama_test_post",
@@ -4221,7 +4245,7 @@
         ]
       },
       "put": {
-        "description": "Enregistre l'URL, le compte, la CA (facultative) et le mot de passe (facultatif, écriture seule).",
+        "description": "Enregistre l'URL, le compte, la CA (facultative), le mot de passe (facultatif, écriture seule) et\nla vérification du certificat (facultative, conservée si absente).",
         "operationId": "put_vcenter_api_v1_admin_vcenter_put",
         "requestBody": {
           "content": {

@@ -15,10 +15,13 @@ interface View {
     url: string | null
     username: string | null
     ca_imported: boolean
+    verify_certificate: boolean
     password: string | null
     circuit: { state: string; opened_reason?: string | null }
     last_test_at: string | null
-    last_test_result: { status: string; message?: string; code?: string } | null
+    last_test_result: {
+      status: string; message?: string; code?: string; tls_verified?: boolean; certificate_sha256?: string | null
+    } | null
   }
   inventory: null | {
     observed_at: string | null
@@ -37,7 +40,7 @@ const error = ref<string | null>(null)
 const notice = ref<string | null>(null)
 const busy = ref(false)
 const testing = ref(false)
-const form = reactive({ url: '', username: '', password: '', caPem: '' })
+const form = reactive({ url: '', username: '', password: '', caPem: '', verify: true })
 const fieldErrors = reactive<Record<string, string>>({})
 let timer: ReturnType<typeof setTimeout> | null = null
 
@@ -56,12 +59,15 @@ const JOB_STATE: Record<string, { label: string; tone: string }> = {
   uncertain: { label: 'incertaine', tone: 'warn' },
 }
 
+const unverified = computed(() => view.value?.connector?.verify_certificate === false)
+const testOk = computed(() => view.value?.connector?.last_test_result?.status === 'ok')
+const testUnverified = computed(() => testOk.value && view.value?.connector?.last_test_result?.tls_verified === false)
 const collecting = computed(() => ['queued', 'leased', 'running'].includes(view.value?.collection?.state || ''))
 const canCollect = computed(() => Boolean(view.value?.configured && view.value?.credentials) && !collecting.value)
 const steps = computed(() => [
   { label: 'Adresse et certificat', done: Boolean(view.value?.configured) },
   { label: 'Compte de lecture', done: Boolean(view.value?.credentials) },
-  { label: 'Connexion vérifiée', done: view.value?.last_test === 'ok' },
+  { label: unverified.value ? 'Connexion établie (non vérifiée)' : 'Connexion vérifiée', done: view.value?.last_test === 'ok' },
   { label: 'Inventaire collecté', done: Boolean(view.value?.inventory?.observed_at) },
 ])
 
@@ -69,7 +75,9 @@ function fill(v: View) {
   view.value = v
   form.url = v.connector?.url || form.url
   form.username = v.connector?.username || form.username
+  form.verify = v.connector ? v.connector.verify_certificate !== false : form.verify
 }
+
 
 async function load() {
   fill(await api.get('/admin/vcenter'))
@@ -94,7 +102,9 @@ async function save() {
   clearMessages()
   busy.value = true
   try {
-    const body: Record<string, string> = { url: form.url.trim(), username: form.username.trim() }
+    const body: Record<string, string | boolean> = {
+      url: form.url.trim(), username: form.username.trim(), verify_certificate: form.verify,
+    }
     if (form.password) body.password = form.password
     if (form.caPem.trim()) body.ca_pem = form.caPem.trim()
     const v = await guarded('enregistrer la connexion au vCenter', () => api.put<View>('/admin/vcenter', body))
@@ -148,6 +158,10 @@ async function collect() {
 
     <p v-if="error" class="banner bad" role="alert" data-testid="vcenter-error">{{ error }}</p>
     <p v-if="notice" class="banner ok" role="status" data-testid="vcenter-notice">{{ notice }}</p>
+    <p v-if="unverified" class="banner warn" role="status" data-testid="vcenter-tls-disabled">
+      <strong>Vérification du certificat désactivée.</strong> L’identité du vCenter n’est pas garantie.
+      Importez son autorité (VMCA) puis réactivez la vérification.
+    </p>
     <p v-if="view?.simulated_connectors.length" class="banner info" data-testid="vcenter-demo">
       Profil de démonstration : le connecteur fictif <code>{{ view.simulated_connectors.join(', ') }}</code>
       fournit aussi un inventaire simulé. Le vCenter configuré ici est réel.
@@ -198,6 +212,7 @@ async function collect() {
             <p id="vc-password-hint" class="hint">Scellé côté serveur, jamais réaffiché.</p>
           </div>
         </div>
+        <TlsVerifyToggle id="vcenter" v-model="form.verify" server="du vCenter" :saved="view?.connector?.verify_certificate" />
         <details class="field" :open="!view?.connector?.ca_imported && view?.connector?.last_test_result?.code === 'unknown_ca'">
           <summary>
             Certificat de l’autorité (CA)
@@ -207,7 +222,7 @@ async function collect() {
           <p class="hint">
             Par défaut, le vCenter signe son certificat avec sa propre autorité (VMCA). Collez ici son certificat
             racine au format PEM : il se télécharge depuis la page d’accueil du vCenter, lien « Télécharger les
-            certificats racine de confiance ». Rackloom ne propose aucune option pour ignorer le certificat.
+            certificats racine de confiance ». C’est la voie recommandée pour un certificat auto-signé.
           </p>
           <label for="vc-ca" class="sr-only">Certificat de l’autorité, au format PEM</label>
           <textarea
@@ -225,12 +240,16 @@ async function collect() {
         </div>
       </form>
       <div v-if="view?.connector?.last_test_result" class="result-line" data-testid="vcenter-test-result" role="status">
-        <span class="badge" :class="view.connector.last_test_result.status === 'ok' ? 'ok' : 'bad'">
-          {{ view.connector.last_test_result.status === 'ok' ? 'connexion vérifiée' : 'échec' }}
+        <span class="badge" :class="testUnverified ? 'warn' : testOk ? 'ok' : 'bad'">
+          {{ testUnverified ? 'connexion non vérifiée' : testOk ? 'connexion vérifiée' : 'échec' }}
         </span>
         <span>{{ view.connector.last_test_result.message }}</span>
         <span class="muted small">{{ dateTime(view.connector.last_test_at) }}</span>
       </div>
+      <p v-if="testOk && view?.connector?.last_test_result?.certificate_sha256" class="fingerprint small" data-testid="vcenter-fingerprint">
+        <span class="muted">Empreinte SHA-256 du certificat présenté</span>
+        <code>{{ view.connector.last_test_result.certificate_sha256 }}</code>
+      </p>
       <p v-if="view?.connector?.circuit?.state === 'open'" class="banner warn" data-testid="vcenter-circuit">
         Disjoncteur ouvert après des échecs répétés : les collectes sont suspendues. Un test de connexion réussi le referme.
       </p>
@@ -288,6 +307,8 @@ details summary { cursor: pointer; font-weight: 500; font-size: 0.9rem; display:
 details[open] summary { margin-bottom: 0.4rem; }
 .mono { font-family: var(--font-mono); font-size: 0.8rem; }
 .result-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0.9rem 0 0; overflow-wrap: anywhere; }
+.fingerprint { display: grid; gap: 0.2rem; margin: 0.6rem 0 0; }
+.fingerprint code { font-family: var(--font-mono); font-size: 0.75rem; overflow-wrap: anywhere; }
 .counts { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0.5rem; margin: 0.75rem 0 1rem; }
 .counts div { border: 1px solid var(--border); border-radius: var(--radius); padding: 0.55rem 0.75rem; }
 .counts dt { color: var(--muted); font-size: 0.8rem; }

@@ -1020,6 +1020,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/ollama/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * List Ollama Models
+         * @description Modèles installés sur le serveur Ollama enregistré (GET /api/tags par le relais de sortie).
+         *
+         *     Lecture seule : n'enregistre rien et ne change pas le dernier test. Transaction refermée avant l'appel.
+         */
+        post: operations["list_ollama_models_api_v1_admin_ollama_models_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/ollama/test": {
         parameters: {
             query?: never;
@@ -1518,7 +1540,8 @@ export interface paths {
         get: operations["get_vcenter_api_v1_admin_vcenter_get"];
         /**
          * Put Vcenter
-         * @description Enregistre l'URL, le compte, la CA (facultative) et le mot de passe (facultatif, écriture seule).
+         * @description Enregistre l'URL, le compte, la CA (facultative), le mot de passe (facultatif, écriture seule) et
+         *     la vérification du certificat (facultative, conservée si absente).
          */
         put: operations["put_vcenter_api_v1_admin_vcenter_put"];
         post?: never;
@@ -6315,6 +6338,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_ollama_models_api_v1_admin_ollama_models_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
         };
