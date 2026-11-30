@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Crée une paire Ed25519 de release (ADR-0012 §1), à lancer sur le poste de
-# l'éditeur, jamais dans la CI ni sur une appliance.
+# l'éditeur, jamais dans la CI ni sur une appliance (Windows : new-release-key.ps1).
 #
 #   ./scripts/release/new-release-key.sh NOM     (ex. rackloom-release-2026)
 #
