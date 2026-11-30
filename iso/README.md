@@ -28,6 +28,7 @@ Commandes sur l'appliance (compte `rackloom`, `sudo`) :
 | Commande | Rôle |
 |---|---|
 | `sudo rackloom-token` | nouveau jeton d'amorçage, tant qu'aucun administrateur n'existe |
+| `sudo rackloom-admin-reset` | nouvel e-mail et mot de passe de l'administrateur de plateforme (sessions révoquées, audit) |
 | `sudo rackloom-setup` puis `sudo rackloom-firstboot --reconfigure` | changer nom ou réseau ; certificat et origine régénérés, données conservées |
 | `/etc/rackloom/tls/admin.{crt,key}` puis `sudo rackloom-firstboot --reconfigure` | installer votre propre certificat |
 | `systemctl status rackloom-setup rackloom-firstboot rackloom` | état ; journaux : `journalctl -u rackloom-firstboot`, `/var/log/rackloom-install.log` |

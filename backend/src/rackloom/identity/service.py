@@ -236,3 +236,38 @@ def consume_bootstrap(conn: Conn, token: str, email: str, display_name: str,
     audit.record(conn, actor_type="user", actor_id=str(user_id), action="auth.bootstrap", outcome="ok",
                  targets={"email": email})
     return user_id
+
+
+def reset_platform_admin(conn: Conn, new_email: str, password: str, current_email: str | None = None) -> UUID:
+    """Console de l'appliance (root) : nouvel e-mail et mot de passe d'un administrateur de plateforme.
+
+    Sans `current_email`, il doit n'en exister qu'un. Toutes ses sessions sont révoquées.
+    """
+    settings = get_settings()
+    new_email = new_email.strip().lower()
+    if "@" not in new_email or len(new_email) > 200:
+        raise ApiError(422, "invalid_email", "adresse e-mail invalide", field="/email")
+    if new_email.endswith(".invalid") and settings.profile == "production":
+        raise ApiError(403, "demo_identity_refused", "domaine .invalid refusé en production")
+    if len(password) < 12:
+        raise ApiError(422, "weak_password", "mot de passe trop court (12 caractères minimum)",
+                       field="/password")
+    rows = conn.execute(
+        "SELECT DISTINCT u.id, u.email FROM users u JOIN role_bindings b ON b.user_id = u.id "
+        "WHERE b.role = 'platform_admin' AND b.revoked_at IS NULL"
+        + (" AND u.email = %s" if current_email else ""),
+        ((current_email.strip().lower(),) if current_email else ()),
+    ).fetchall()
+    if len(rows) != 1:
+        raise ApiError(409, "admin_ambiguous",
+                       f"{len(rows)} administrateur(s) trouvé(s) : préciser --current EMAIL")
+    user_id: UUID = rows[0]["id"]
+    clash = conn.execute("SELECT 1 FROM users WHERE email = %s AND id <> %s", (new_email, user_id)).fetchone()
+    if clash:
+        raise ApiError(409, "email_taken", "adresse déjà utilisée par un autre compte")
+    conn.execute("UPDATE users SET email = %s, password_hash = %s WHERE id = %s",
+                 (new_email, hash_password(password), user_id))
+    bump_privilege_epoch(conn, user_id, "admin_reset")
+    audit.record(conn, actor_type="system", actor_id="console", action="auth.admin_reset", outcome="ok",
+                 targets={"user_id": str(user_id), "email": new_email})
+    return user_id
