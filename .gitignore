@@ -5,6 +5,9 @@
 .secrets/
 *.key
 *.pem
+# ADR-0012 : clés PUBLIQUES de release versionnées ; aucune clé privée.
+!deploy/release-keys/*.pem
+deploy/release-keys/*private*
 *.p12
 *.tfstate
 *.tfstate.*
