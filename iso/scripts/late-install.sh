@@ -68,6 +68,11 @@ log "charge utile Rackloom"
 tar -C "$T" --no-same-owner --keep-directory-symlink -xzf "$SRC/payload.tar.gz"
 install -d -m 0750 "$T/etc/rackloom" "$T/var/lib/rackloom"
 install -m 0644 "$SRC/VERSION" "$T/etc/rackloom/VERSION"
+# Payload de la version installée conservé : retour arrière après une mise à
+# jour (ADR-0012 §5).
+V=$(cat "$SRC/VERSION")
+install -d -m 0755 "$T/opt/rackloom/releases/$V"
+install -m 0644 "$SRC/payload.tar.gz" "$T/opt/rackloom/releases/$V/rackloom-$V-payload.tar.gz"
 # Banc de test uniquement : réponses de l'assistant (aucune question).
 if [[ -f "$SRC/setup.env" ]]; then
   log "réponses de test de l'assistant présentes (ISO de test)"
@@ -88,7 +93,8 @@ cat >"$T/etc/docker/daemon.json" <<'EOF'
   "live-restore": true
 }
 EOF
-in_target systemctl enable docker.service rackloom-setup.service rackloom-firstboot.service rackloom.service
+in_target systemctl enable docker.service rackloom-setup.service rackloom-firstboot.service rackloom.service \
+  rackloom-update.path rackloom-update-check.timer
 # Le lien d'activation de qemu-guest-agent / open-vm-tools dépend du matériel
 # détecté au démarrage : rien à faire ici.
 

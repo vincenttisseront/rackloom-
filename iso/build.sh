@@ -53,6 +53,9 @@ CACHE_DIR=$(cd "$CACHE_DIR" && pwd)
 
 GIT_SHA=${RACKLOOM_ISO_GIT_SHA:-$(git -C "$ROOT" rev-parse --short=12 HEAD 2>/dev/null || echo unknown)}
 VERSION=$RACKLOOM_VERSION
+# Images étiquetées par version (ADR-0012) : une mise à jour charge les siennes
+# à côté, ce qui permet le retour arrière.
+RACKLOOM_IMAGE_TAG=$VERSION
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "RACKLOOM_VERSION invalide : $VERSION"
 NAME="rackloom-$VERSION-amd64"
 [ "$TEST_UNATTENDED" -eq 1 ] && NAME="rackloom-$VERSION-test-amd64"
@@ -214,6 +217,13 @@ build_payload() {
   local root="$WORK/payload"
   mkdir -p "$root"
   cp -a "$ISO_DIR/payload/." "$root/"
+  # Clés publiques de release (ADR-0012), versionnées une seule fois dans deploy/.
+  install -d -m 0755 "$root/usr/share/rackloom/release-keys"
+  if compgen -G "$ROOT/deploy/release-keys/*.pem" >/dev/null; then
+    install -m 0644 "$ROOT"/deploy/release-keys/*.pem "$root/usr/share/rackloom/release-keys/"
+  else
+    say "AVERTISSEMENT : aucune clé de release dans deploy/release-keys : cette ISO refusera toute mise à jour"
+  fi
   rm -f "$root/etc/rackloom/VERSION"
   find "$root" -type f \( -name '*.sh' -o -path '*/sbin/*' \) -exec chmod 0755 {} +
   tar --owner=0 --group=0 --numeric-owner --sort=name --mtime='@0' -C "$root" -czf "$MEDIA/payload.tar.gz" .

@@ -1,6 +1,6 @@
 # ADR-0012 : mise à jour de l'appliance depuis la WebUI
 
-- Statut : proposé (lot 3, 2026-11-30). Précise le point 8 d'ADR-0004 ; ajoute une frontière de confiance (API → hôte).
+- Statut : accepté par Vincent (lot 3, 2026-11-30). Précise le point 8 d'ADR-0004 ; ajoute une frontière de confiance (API → hôte).
 - Décideur : Vincent
 
 ## Contexte

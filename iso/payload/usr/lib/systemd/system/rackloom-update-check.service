@@ -1,0 +1,12 @@
+[Unit]
+Description=Rackloom : recherche quotidienne d'une nouvelle version
+Documentation=file:///opt/rackloom/README.md
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/var/lib/rackloom/firstboot.done
+
+[Service]
+Type=oneshot
+# Échec toléré (site sans Internet) : l'état publié porte le motif.
+ExecStart=-/usr/local/sbin/rackloom-update check
+TimeoutStartSec=600
