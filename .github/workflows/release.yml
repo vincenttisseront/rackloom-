@@ -111,10 +111,31 @@ jobs:
         run: |
           cp scripts/release/install-updater.sh dist/release/rackloom-install-updater.sh
           cd dist/release
-          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "Rackloom $VERSION" --generate-notes \
+          # Limite GitHub : 2 Gio par fichier de release. L'ISO est découpée ;
+          # le .sha256 porte sur l'ISO entière, reconstituée par concaténation.
+          split -b 1900M -d -a 2 rackloom-"$VERSION"-amd64.iso rackloom-"$VERSION"-amd64.iso.part
+          rm rackloom-"$VERSION"-amd64.iso
+          for f in rackloom-*; do
+            [ "$(stat -c %s "$f")" -lt 2147483648 ] || { echo "$f dépasse 2 Gio" >&2; exit 1; }
+          done
+          cat > notes.md <<EOF
+          ## Installation neuve
+          L'ISO est publiée en plusieurs parties (limite de 2 Gio par fichier) :
+          - Windows : \`cmd /c copy /b rackloom-$VERSION-amd64.iso.part* rackloom-$VERSION-amd64.iso\`
+          - Linux : \`cat rackloom-$VERSION-amd64.iso.part* > rackloom-$VERSION-amd64.iso\`
+          puis comparer avec \`rackloom-$VERSION-amd64.iso.sha256\`.
+
+          ## Mise à jour
+          Depuis la WebUI (Administration › Mise à jour de l'appliance), ou hors ligne avec \`rackloom-$VERSION-update.tar\`.
+          Appliance 0.3.0 sans service de mise à jour : \`sudo bash rackloom-install-updater.sh rackloom-$VERSION-update.tar\`.
+          EOF
+          sed -i 's/^          //' notes.md
+          # Brouillon d'abord : les appliances ne voient la release qu'une fois complète.
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
+            --title "Rackloom $VERSION" --notes-file notes.md --generate-notes \
             rackloom-"$VERSION".manifest.json rackloom-"$VERSION".manifest.sig \
             rackloom-"$VERSION"-images-*.tar.gz rackloom-"$VERSION"-payload.tar.gz \
             rackloom-"$VERSION"-update.tar rackloom-"$VERSION"-update.tar.sha256 \
-            rackloom-"$VERSION"-amd64.iso rackloom-"$VERSION"-amd64.iso.sha256 \
+            rackloom-"$VERSION"-amd64.iso.part* rackloom-"$VERSION"-amd64.iso.sha256 \
             rackloom-"$VERSION"-amd64.manifest.txt rackloom-install-updater.sh
+          gh release edit "v$VERSION" --repo "$GITHUB_REPOSITORY" --draft=false
