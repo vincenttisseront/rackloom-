@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Réinitialise l'e-mail et le mot de passe de l'administrateur de plateforme depuis la
+# console (root). Toutes ses sessions sont révoquées ; l'opération est inscrite à l'audit.
+# Le mot de passe passe par l'entrée standard, jamais en argument.
+#   sudo rackloom-admin-reset [--current EMAIL_ACTUEL]   (si plusieurs administrateurs)
+set -euo pipefail
+[ "$(id -u)" -eq 0 ] || { echo "rackloom-admin-reset : exécuter avec sudo" >&2; exit 1; }
+CURRENT=()
+if [ "${1:-}" = "--current" ]; then
+  [ -n "${2:-}" ] || { echo "--current attend un e-mail" >&2; exit 1; }
+  CURRENT=(--current "$2")
+fi
+read -r -p "Nouvel e-mail de l'administrateur : " EMAIL
+while :; do
+  read -r -s -p "Nouveau mot de passe (12 caractères minimum) : " PW1; echo
+  read -r -s -p "Confirmation : " PW2; echo
+  [ "$PW1" = "$PW2" ] || { echo "les deux saisies diffèrent"; continue; }
+  [ ${#PW1} -ge 12 ] || { echo "trop court"; continue; }
+  break
+done
+printf '%s\n' "$PW1" | docker compose --env-file /etc/rackloom/appliance.env \
+  -f /opt/rackloom/compose/compose.yaml run --rm -T cli admin-reset --email "$EMAIL" "${CURRENT[@]}"
