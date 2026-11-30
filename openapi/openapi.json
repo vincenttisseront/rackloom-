@@ -290,6 +290,38 @@
         "title": "RevokeBody",
         "type": "object"
       },
+      "UpdateRequestBody": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "check",
+              "download",
+              "apply",
+              "rollback"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "pattern": "^(0|[1-9]\\d{0,3})\\.(0|[1-9]\\d{0,4})\\.(0|[1-9]\\d{0,5})$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "title": "UpdateRequestBody",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -1143,6 +1175,96 @@
         "summary": "Reject Adapter",
         "tags": [
           "administration"
+        ]
+      }
+    },
+    "/api/v1/admin/appliance-update": {
+      "get": {
+        "operationId": "get_appliance_update_api_v1_admin_appliance_update_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Appliance Update Api V1 Admin Appliance Update Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Appliance Update",
+        "tags": [
+          "mise à jour de l'appliance"
+        ]
+      }
+    },
+    "/api/v1/admin/appliance-update/requests": {
+      "post": {
+        "operationId": "post_appliance_update_request_api_v1_admin_appliance_update_requests_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateRequestBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Post Appliance Update Request Api V1 Admin Appliance Update Requests Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Appliance Update Request",
+        "tags": [
+          "mise à jour de l'appliance"
+        ]
+      }
+    },
+    "/api/v1/admin/appliance-update/upload": {
+      "put": {
+        "description": "Archive hors ligne `rackloom-X.Y.Z-update.tar` (corps brut, application/x-tar).\n\nAucune connexion base n'est tenue pendant le transfert ; l'hôte vérifie la signature.",
+        "operationId": "put_appliance_update_upload_api_v1_admin_appliance_update_upload_put",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Put Appliance Update Upload Api V1 Admin Appliance Update Upload Put",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Put Appliance Update Upload",
+        "tags": [
+          "mise à jour de l'appliance"
         ]
       }
     },

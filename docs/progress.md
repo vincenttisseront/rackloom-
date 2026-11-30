@@ -625,8 +625,19 @@ Les décisions marquées « décidé » sont tranchées ; les autres restent ouv
 - E2e navigateur↔Dex (`web/e2e/105-lot4-oidc.spec.ts`) : **skip CI** — après login Dex, `GET /auth/oidc/callback` reste sans redirect (~60 s) sur les SHA `7945081` / `b5a3650` / `9fa5773` malgré IdP hors txn, timeouts courts, `trust_env=False`, `NO_PROXY`, Dex dans T25. Aucun log `api`/`dex` dans le job. Niveau parcours navigateur Dex : **non vérifié** (suivi ouvert).
 - **IdP d'entreprise : non vérifié** (D2).
 
+### Lot 3 : mise à jour de l'appliance, ADR-0012 (2026-11-30, heure de Paris)
+
+- Demande de Vincent : releases GitHub et bouton « Mise à jour de l'appliance » dans la WebUI. ADR-0012 **accepté** par Vincent le 2026-11-30 (clé de release dans l'environnement GitHub `release`, vérification quotidienne, deux versions conservées).
+- Hôte : `rackloom-update` (`iso/payload/usr/local/lib/rackloom/rackloom_update.py`, bibliothèque standard + OpenSSL), unités `rackloom-update.path`, `.service`, `rackloom-update-check.timer`. Images étiquetées par version, payload de la version installée conservé dans `/opt/rackloom/releases/`, instantané `pgdata`, retour arrière automatique et manuel.
+- API : `GET /admin/appliance-update`, `POST /admin/appliance-update/requests`, `PUT /admin/appliance-update/upload` (administrateur de plateforme, session et CSRF, audit `appliance.update.*`) ; `rackloom jobs list --active`. WebUI : `/admin/mise-a-jour`.
+- Release : `.github/workflows/release.yml`, `scripts/release/` (construction sans secret, signature derrière approbation, archive hors ligne).
+- Commandes exécutées : `python3 -m unittest discover -s iso/tests` (20 tests OK) ; `./iso/scripts/check-static.sh` (OK, avec shellcheck) ; `uv run pytest tests/integration/test_appliance_update.py` (12 OK, PostgreSQL 16 local) ; `ruff`, `mypy` sur les nouveaux modules ; `check-openapi-drift.sh` (OK) ; `nuxt typecheck` et `nuxt generate` (OK) ; signature et vérification d'un manifeste factice avec une clé jetable.
+- Niveaux de preuve : canal API, schéma des demandes, vérification de signature, import, application et retour arrière : **testé localement** (hôte simulé). Mise à jour réelle N-1 → N dans QEMU, workflow `release.yml` sur GitHub : **non vérifié**.
+- Limites : aucune clé de release n'est encore committée (Vincent la crée avec `scripts/release/new-release-key.sh`) ; tant qu'elle manque, l'ISO refuse toute mise à jour et `release.yml` échoue. Les appliances 0.3.0 déjà installées n'ont pas `rackloom-update` : réinstallation ou amorçage manuel (script d'amorçage à écrire). Invalidation des approbations quand les images runner changent (A6) : non implémentée. Un retour arrière laisse en place les fichiers que seule la version plus récente avait ajoutés.
+
 ## Prochain jalon
 
+0. Mise à jour de l'appliance : clé de release de Vincent, environnement `release`, test QEMU N-1 → N et échec de migration provoqué.
 1. Faire tourner `iso.yml` (KVM) sur `main` avec les vraies images runners, puis sauvegarde/restauration sur VM jetable.
 2. Trancher D3 (Terraform / OpenTofu) et D5 (Podman sans root) avant publication hors labo.
 3. Atelier AT02–AT04.

@@ -91,7 +91,7 @@ Les appliances installées avant cet ADR (0.3.0 et antérieures) n'ont ni `rackl
 
 ## Conséquences
 
-- Nouvelle frontière de confiance API → hôte, ajoutée au modèle de menaces (U1 à U5 : release falsifiée, demande forgée, rejeu, mise à jour ratée, clé de release volée).
+- Nouvelle frontière de confiance API → hôte, ajoutée au modèle de menaces (§3.11, MU1 à MU6 : release falsifiée, demande forgée, rejeu, mise à jour ratée, clé de release volée, archive piégée).
 - L'invariant 20 n'est **pas** affaibli : aucun conteneur supplémentaire n'accède au moteur ; l'API gagne un dépôt de fichiers à schéma fermé, pas un accès au moteur ni à l'hôte. Cet ADR le consigne parce qu'il élargit ce que l'API peut provoquer sur l'hôte.
 - L'ISO change : images étiquetées par version, arborescence `/opt/rackloom/releases/`, clé publique de release, unités `rackloom-update.*`. `make validate` et `make test-iso` s'appliquent (invariant 28), complétés par un test de mise à jour : installer N-1, mettre à jour vers N, vérifier la santé, provoquer un échec de migration, vérifier le retour arrière.
 - `compose.yaml` référence `${RACKLOOM_IMAGE_TAG}` au lieu de `:appliance`.

@@ -39,6 +39,7 @@ const adminLinks = computed(() => {
       { to: '/admin/bundles', label: 'Bundles hors ligne' },
       { to: '/admin/telemetry', label: 'Télémétrie' },
       { to: '/admin/adaptateurs', label: 'Adaptateurs' },
+      { to: '/admin/mise-a-jour', label: "Mise à jour de l'appliance" },
     )
   }
   return items

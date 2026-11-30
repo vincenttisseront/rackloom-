@@ -30,6 +30,8 @@ Commandes sur l'appliance (compte `rackloom`, `sudo`) :
 | `sudo rackloom-token` | nouveau jeton d'amorçage, tant qu'aucun administrateur n'existe |
 | `sudo rackloom-setup` puis `sudo rackloom-firstboot --reconfigure` | changer nom ou réseau ; certificat et origine régénérés, données conservées |
 | `/etc/rackloom/tls/admin.{crt,key}` puis `sudo rackloom-firstboot --reconfigure` | installer votre propre certificat |
+| `sudo rackloom-update check`, `download X.Y.Z`, `apply X.Y.Z`, `rollback`, `status` | mise à jour (ADR-0012), comme le bouton de la WebUI |
+| `sudo rackloom-update import rackloom-X.Y.Z-update.tar` | mise à jour d'un site sans Internet |
 | `systemctl status rackloom-setup rackloom-firstboot rackloom` | état ; journaux : `journalctl -u rackloom-firstboot`, `/var/log/rackloom-install.log` |
 
 ## Construire
@@ -57,7 +59,7 @@ sauvées (`*.tar.gz` + `images.sha256`) au lieu de `docker build`.
    invités vSphere et QEMU) et toutes ses dépendances, téléchargés par apt avec
    vérification de signature, indexés par `dpkg-scanpackages`.
 3. Images : `backend`, `launcher`, `web`, `runner-ansible`, `runner-terraform`
-   (étiquette `:appliance`) et `postgres`, sauvées en `*.tar.gz` + `images.sha256`.
+   (étiquette = version de l'appliance, ADR-0012) et `postgres`, sauvées en `*.tar.gz` + `images.sha256`.
 4. Charge utile `iso/payload/` (unités systemd, Compose, assistant, scripts),
    `SHA256SUMS` de tout le répertoire `/rackloom` du support.
 5. `xorriso -boot_image any replay` : démarrage BIOS et UEFI de l'ISO amont
@@ -130,3 +132,20 @@ Caddyfile, secrets, tls), unités `rackloom-setup`, `rackloom-firstboot`,
 - D3 (redistribution de Terraform, BSL 1.1) reste ouverte : le runner Terraform
   est embarqué comme avant.
 - Secure Boot : non testé (le shim et GRUB signés d'Ubuntu sont conservés).
+
+## Mise à jour (ADR-0012)
+
+Une release GitHub (`vX.Y.Z`, workflow `release.yml`) publie un manifeste signé
+Ed25519, une archive par image, le payload hôte et `rackloom-X.Y.Z-update.tar`
+pour les sites sans Internet. Sur l'appliance, `rackloom-update` (root) vérifie
+la signature avec les clés de `/usr/share/rackloom/release-keys/`, charge les
+images `rackloom/*:X.Y.Z` à côté des actuelles, copie `pgdata` pile arrêtée,
+installe le payload, migre et redémarre ; en cas d'échec il rétablit la version
+précédente et sa base. La WebUI (Administration › Mise à jour de l'appliance)
+dépose seulement des demandes dans `/var/lib/rackloom/update/requests/`
+(`rackloom-update.path`) et lit `status/state.json`. Vérification quotidienne :
+`rackloom-update-check.timer` (désactivable : `CHECK=0` dans
+`/etc/rackloom/update.conf`). Deux versions sont conservées.
+
+Tests : `python3 -m unittest discover -s iso/tests` (hôte simulé, inclus dans
+`make validate`).

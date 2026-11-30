@@ -71,6 +71,11 @@ const links = computed(() => {
         title: 'Adaptateurs',
         blurb: 'SDK F30 : soumission, approbation et installation avec contrôle de provenance.',
       },
+      {
+        to: '/admin/mise-a-jour',
+        title: 'Mise à jour de l’appliance',
+        blurb: 'Version installée, release signée disponible, mise à jour et retour arrière.',
+      },
     )
   }
   return items
