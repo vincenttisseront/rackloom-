@@ -1,6 +1,6 @@
 # ADR-0013 : relais de sortie vers les endpoints approuvés (vCenter, Ollama, Rudder)
 
-- Statut : proposé (2026-11-30), à accepter par Vincent. Précise K2 (threat model) et les flux N4 et N9 (architecture).
+- Statut : accepté (2026-11-30, Vincent). Précise K2 (threat model) et les flux N4 et N9 (architecture).
 - Décideur : Vincent
 
 ## Contexte
