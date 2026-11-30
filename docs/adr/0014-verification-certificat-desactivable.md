@@ -1,6 +1,6 @@
 # ADR-0014 : vérification du certificat désactivable pour le vCenter et l'Ollama externe
 
-- Statut : proposé (2026-11-30). **Assouplit l'invariant 25** : n'entre en vigueur qu'une fois accepté par Vincent.
+- Statut : accepté (2026-11-30, Vincent). **Assouplit l'invariant 25.**
 - Décideur : Vincent
 - Liens : ADR-0013 (relais de sortie), threat model K1 (usurpation du vCenter), T19.
 
