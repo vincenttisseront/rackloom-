@@ -110,6 +110,10 @@ def test_t13_worker_tue_apres_envoi(conn, demo, worker, worker_env):
     proc = subprocess.Popen([sys.executable, "-c", code], env=env)
     try:
         _wait(lambda: flows.job(conn, job_id)["dispatched_at"] is not None, 60)
+        # dispatched_at est validé juste avant le démarrage du runner : attendre que le launcher
+        # l'ait réellement lancé, sinon le worker meurt avant l'envoi et la réconciliation
+        # conclut, à juste titre, « non appliqué ».
+        _wait(lambda: (worker_env / "workspaces" / str(job_id) / ".runner.pid").exists(), 60)
         os.kill(proc.pid, signal.SIGKILL)
         proc.wait(10)
     finally:
