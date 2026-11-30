@@ -19,7 +19,8 @@ pendant l'installation ni au premier démarrage.
 4. Le premier démarrage génère secrets PostgreSQL, clés, certificat TLS
    autosigné, charge les images, migre la base, charge le catalogue et démarre
    la pile. La console affiche l'URL `https://<fqdn>` et un **jeton d'amorçage**
-   à usage unique (30 min) pour créer l'administrateur de plateforme dans la WebUI.
+   à usage unique (30 min) : page de connexion, lien « Créer l'administrateur »
+   (`/amorcage`), qui crée l'administrateur de plateforme.
 5. Redémarrages suivants : `rackloom.service` relance la pile, données conservées.
 
 Commandes sur l'appliance (compte `rackloom`, `sudo`) :

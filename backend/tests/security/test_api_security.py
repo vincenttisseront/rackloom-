@@ -140,6 +140,18 @@ def test_e1_jeton_amorcage_usage_unique(api, conn):
     assert denied >= 1
 
 
+def test_e1_etat_amorcage_public_sans_secret(api, conn):
+    anon = api()
+    r = anon.get(f"{API}/auth/setup")
+    assert r.status_code == 200
+    body = r.json()
+    assert set(body) == {"profile", "bootstrap_required"}
+    admin = conn.execute(
+        "SELECT 1 FROM role_bindings WHERE role = 'platform_admin' AND revoked_at IS NULL LIMIT 1"
+    ).fetchone()
+    assert body["bootstrap_required"] is (admin is None)
+
+
 def test_e1_role_revoque_invalide_les_sessions(api, conn, demo):
     admin, bruno = api("admin"), api("bruno")
     assert bruno.get(f"{API}/session").status_code == 200

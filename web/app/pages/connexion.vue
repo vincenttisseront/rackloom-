@@ -7,8 +7,14 @@ const password = ref('')
 const error = ref<string | null>(null)
 const busy = ref(false)
 const oidc = ref<{ enabled: boolean; sso_available: boolean; login_path: string } | null>(null)
+const setup = ref<{ profile: string; bootstrap_required: boolean } | null>(null)
 
 onMounted(async () => {
+  try {
+    setup.value = await api.get('/auth/setup')
+  } catch {
+    setup.value = null
+  }
   try {
     oidc.value = await api.get('/auth/oidc')
   } catch {
@@ -46,7 +52,12 @@ function ssoLogin() {
     <form class="card" aria-labelledby="login-title" @submit.prevent="login">
       <img src="/rackloom-logo.svg" alt="Rackloom" width="203" height="48" class="login-logo">
       <h1 id="login-title">Connexion</h1>
-      <p class="small muted">
+      <div v-if="setup?.bootstrap_required" class="banner warn" role="status" data-testid="bootstrap-banner">
+        Aucun administrateur n'existe encore.
+        <NuxtLink to="/amorcage">Créer l'administrateur avec le jeton d'amorçage</NuxtLink>
+        affiché sur la console de l'appliance.
+      </div>
+      <p v-if="setup?.profile === 'demo'" class="small muted" data-testid="demo-note">
         Démonstration locale : identités en <code>@demo.invalid</code>, mots de passe générés à l'installation
         (<code>.lab/demo-credentials.txt</code>). SSO OIDC : IdP Dex local (mot de passe IdP
         <code>rackloom-oidc-lab</code>).
