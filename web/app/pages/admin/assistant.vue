@@ -3,12 +3,15 @@
 // L'assistant propose des brouillons ; il ne soumet, n'approuve ni ne déploie rien. Aucun repli cloud.
 import { StepUpCancelled } from '~/composables/useStepUp'
 
-interface TestResult { status: string; code?: string; message: string; models?: string[]; model_present?: boolean }
+interface TestResult {
+  status: string; code?: string; message: string; models?: string[]; model_present?: boolean | null; tls_verified?: boolean | null
+}
 interface OllamaView {
   ollama_configured: boolean
   model: string | null
   url: string | null
   ca_imported: boolean
+  verify_certificate: boolean
   unencrypted: boolean
   from_environment: boolean
   last_test_at: string | null
@@ -21,7 +24,10 @@ const api = useApi()
 const { guarded } = useStepUp()
 const ollama = ref<OllamaView | null>(null)
 const assistant = ref<any | null>(null)
-const form = reactive({ url: '', model: 'llama3.1:8b', caPem: '' })
+const form = reactive({ url: '', model: '', caPem: '', verify: true })
+const models = ref<TestResult | null>(null)
+const loadingModels = ref(false)
+const manualModel = ref(false)
 const adapter = ref('disabled')
 const scenario = ref('nominal')
 const analysisDisabled = ref(false)
@@ -43,12 +49,39 @@ const adapters = computed(() =>
 )
 const isHttps = computed(() => form.url.trim().toLowerCase().startsWith('https://'))
 const lastTest = computed(() => ollama.value?.last_test_result || null)
+const testUnverified = computed(() => lastTest.value?.status === 'ok' && lastTest.value?.tls_verified === false)
+const savedUrl = computed(() => ollama.value?.url || null)
+const savedVerify = computed(() => (savedUrl.value?.startsWith('https://') ? ollama.value?.verify_certificate : null))
+const urlDirty = computed(() => Boolean(savedUrl.value) && form.url.trim().replace(/\/$/, '') !== savedUrl.value)
+const modelList = computed(() => models.value?.models || [])
+// Liste déroulante dès que le serveur enregistré a répondu avec au moins un modèle ; saisie libre sinon.
+const useSelect = computed(() => !manualModel.value && Boolean(savedUrl.value) && !urlDirty.value && modelList.value.length > 0)
+const modelOptions = computed(() => {
+  const list = [...modelList.value]
+  if (form.model && !list.includes(form.model)) list.unshift(form.model)
+  return list
+})
+const modelAbsent = computed(() => Boolean(form.model) && modelList.value.length > 0 && !modelList.value.includes(form.model) && !modelList.value.includes(`${form.model}:latest`))
 
 async function loadOllama() {
   const v = await api.get<OllamaView>('/admin/ollama')
   ollama.value = v
   if (v.url) form.url = v.url
   if (v.model) form.model = v.model
+  form.verify = v.verify_certificate !== false
+}
+
+async function refreshModels() {
+  if (!ollama.value?.url) return
+  loadingModels.value = true
+  try {
+    models.value = await api.post<TestResult>('/admin/ollama/models')
+    if (!form.model && models.value.models?.length) form.model = models.value.models[0]!
+  } catch (e) {
+    models.value = { status: 'failed', message: errorText(e) }
+  } finally {
+    loadingModels.value = false
+  }
 }
 
 async function loadAssistant() {
@@ -61,6 +94,7 @@ async function loadAssistant() {
 onMounted(async () => {
   try {
     await Promise.all([loadOllama(), loadAssistant()])
+    refreshModels()
     lastEval.value = (await api.get('/admin/assistant/eval')).items?.[0] || null
   } catch (e) {
     error.value = errorText(e)
@@ -77,11 +111,20 @@ async function save() {
   clearMessages()
   busy.value = true
   try {
-    const body: Record<string, string> = { url: form.url.trim(), model: form.model.trim() }
+    const body: Record<string, string | boolean> = { url: form.url.trim() }
+    if (form.model.trim()) body.model = form.model.trim()
+    if (isHttps.value) body.verify_certificate = form.verify
     if (isHttps.value && form.caPem.trim()) body.ca_pem = form.caPem.trim()
+    const hadModels = modelList.value.length > 0 && !urlDirty.value
     ollama.value = await guarded('enregistrer le serveur Ollama', () => api.put<OllamaView>('/admin/ollama', body))
     form.caPem = ''
-    notice.value = 'Serveur Ollama enregistré. Testez-le, puis activez l’assistant.'
+    form.verify = ollama.value.verify_certificate !== false
+    if (!hadModels) await refreshModels()
+    notice.value = ollama.value.model
+      ? 'Serveur Ollama enregistré. Testez-le, puis activez l’assistant.'
+      : modelList.value.length
+        ? 'Adresse enregistrée. Choisissez le modèle dans la liste, puis enregistrez de nouveau.'
+        : 'Adresse enregistrée. Aucun modèle n’a pu être lu sur le serveur : saisissez son nom.'
   } catch (e) {
     if (e instanceof StepUpCancelled) return
     if (e instanceof ApiError && e.field) fieldErrors[e.field.replace(/^\//, '')] = e.message
@@ -95,17 +138,14 @@ async function test() {
   clearMessages()
   testing.value = true
   try {
-    await api.post('/admin/ollama/test')
+    const res = await api.post<TestResult>('/admin/ollama/test')
+    if (res.models) models.value = { ...res, status: res.models.length ? 'ok' : 'failed' }
     await loadOllama()
   } catch (e) {
     error.value = errorText(e)
   } finally {
     testing.value = false
   }
-}
-
-function pick(model: string) {
-  form.model = model
 }
 
 async function saveAssistant() {
@@ -157,6 +197,13 @@ async function runEval() {
     </header>
 
     <p v-if="error" class="banner bad" role="alert">{{ error }}</p>
+    <p
+      v-if="ollama?.url?.startsWith('https://') && ollama?.verify_certificate === false"
+      class="banner warn" role="status" data-testid="ollama-tls-disabled"
+    >
+      <strong>Vérification du certificat désactivée.</strong> L’identité du serveur Ollama n’est pas garantie.
+      Importez son autorité puis réactivez la vérification.
+    </p>
     <p v-if="notice" class="banner ok" role="status" data-testid="assistant-saved">{{ notice }}</p>
 
     <section class="card" aria-labelledby="ollama-titre" data-testid="ollama-admin">
@@ -182,15 +229,50 @@ async function runEval() {
           </div>
           <div class="field">
             <label for="ol-model">Modèle</label>
-            <input
-              id="ol-model" v-model="form.model" type="text" autocomplete="off" spellcheck="false"
-              placeholder="llama3.1:8b" required data-testid="ollama-model"
-              :aria-invalid="Boolean(fieldErrors.model)" aria-describedby="ol-model-hint ol-model-err"
-            >
-            <p id="ol-model-hint" class="hint">Nom exact tel qu’affiché par <code>ollama list</code>.</p>
+            <div class="model-row">
+              <select
+                v-if="useSelect" id="ol-model" v-model="form.model" data-testid="ollama-model-select"
+                :aria-invalid="Boolean(fieldErrors.model)" aria-describedby="ol-model-hint ol-model-err"
+              >
+                <option v-for="m in modelOptions" :key="m" :value="m">
+                  {{ m }}{{ modelList.includes(m) ? '' : ' (absent du serveur)' }}
+                </option>
+              </select>
+              <input
+                v-else id="ol-model" v-model="form.model" type="text" autocomplete="off" spellcheck="false"
+                placeholder="llama3.1:8b" data-testid="ollama-model"
+                :aria-invalid="Boolean(fieldErrors.model)" aria-describedby="ol-model-hint ol-model-err"
+              >
+              <button
+                type="button" class="icon-btn" :disabled="loadingModels || !savedUrl || urlDirty"
+                data-testid="ollama-models-refresh" :aria-label="loadingModels ? 'Lecture en cours' : 'Rafraîchir la liste'"
+                :title="'Rafraîchir la liste des modèles'" @click="refreshModels"
+              >
+                <span aria-hidden="true" :class="{ spin: loadingModels }">↻</span>
+              </button>
+            </div>
+            <p id="ol-model-hint" class="hint" data-testid="ollama-models-hint">
+              <template v-if="!savedUrl">Enregistrez d’abord l’adresse : la liste des modèles installés sera lue sur le serveur.</template>
+              <template v-else-if="urlDirty">Adresse modifiée : enregistrez-la pour lire ses modèles.</template>
+              <template v-else-if="loadingModels">Lecture des modèles installés…</template>
+              <template v-else-if="useSelect">
+                {{ modelList.length }} modèle{{ modelList.length > 1 ? 's' : '' }} installé{{ modelList.length > 1 ? 's' : '' }} sur le serveur.
+                <button type="button" class="linklike" data-testid="ollama-model-manual" @click="manualModel = true">Saisir un autre nom</button>
+              </template>
+              <template v-else-if="models && models.status !== 'ok'">
+                <span class="field-error" data-testid="ollama-models-error">Liste indisponible : {{ models.message }}</span>
+                Saisissez le nom exact affiché par <code>ollama list</code>.
+              </template>
+              <template v-else>
+                Nom exact tel qu’affiché par <code>ollama list</code>.
+                <button v-if="modelList.length" type="button" class="linklike" @click="manualModel = false">Choisir dans la liste</button>
+              </template>
+            </p>
+            <p v-if="modelAbsent && useSelect" class="field-error">Ce modèle n’est pas installé sur le serveur (ollama pull {{ form.model }}).</p>
             <p v-if="fieldErrors.model" id="ol-model-err" class="field-error">{{ fieldErrors.model }}</p>
           </div>
         </div>
+        <TlsVerifyToggle v-if="isHttps" id="ollama" v-model="form.verify" server="du serveur Ollama" :saved="savedVerify" />
         <div v-if="isHttps" class="field">
           <label for="ol-ca">
             Certificat de l’autorité (PEM, facultatif)
@@ -212,18 +294,11 @@ async function runEval() {
         </div>
       </form>
       <div v-if="lastTest" class="result-line" role="status" data-testid="ollama-test-result">
-        <span class="badge" :class="lastTest.status === 'ok' ? 'ok' : 'bad'">
-          {{ lastTest.status === 'ok' ? 'connexion vérifiée' : 'échec' }}
+        <span class="badge" :class="testUnverified ? 'warn' : lastTest.status === 'ok' ? 'ok' : 'bad'">
+          {{ testUnverified ? 'connexion non vérifiée' : lastTest.status === 'ok' ? 'connexion vérifiée' : 'échec' }}
         </span>
         <span>{{ lastTest.message }}</span>
         <span class="muted small">{{ dateTime(ollama?.last_test_at) }}</span>
-      </div>
-      <div v-if="lastTest?.models?.length" class="models">
-        <span class="small muted">Modèles installés :</span>
-        <button
-          v-for="m in lastTest.models" :key="m" type="button" class="chip"
-          :aria-pressed="m === form.model" @click="pick(m)"
-        >{{ m }}</button>
       </div>
     </section>
 
@@ -297,9 +372,13 @@ async function runEval() {
 .card h2 { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
 .mono { font-family: var(--font-mono); font-size: 0.8rem; }
 .result-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0.9rem 0 0; overflow-wrap: anywhere; }
-.models { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-top: 0.75rem; }
-.chip { font-family: var(--font-mono); font-size: 0.8rem; min-height: 28px; padding: 0.15rem 0.6rem; border-radius: 999px; }
-.chip[aria-pressed="true"] { border-color: var(--primary-hover); color: var(--text); background: var(--info-soft); }
+.model-row { display: flex; gap: 0.5rem; align-items: stretch; }
+.model-row > select, .model-row > input { flex: 1; min-width: 0; }
+.icon-btn { flex: none; min-width: 2.5rem; padding: 0 0.6rem; font-size: 1.05rem; }
+.spin { display: inline-block; animation: spin 0.9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+.linklike { background: none; border: 0; padding: 0; min-height: 0; color: var(--primary-text); text-decoration: underline; cursor: pointer; font: inherit; }
 label.check { display: flex; gap: 0.5rem; align-items: flex-start; font-weight: 450; }
 label.check input { margin-top: 0.2rem; }
 h3 { margin: 1.5rem 0 0.25rem; font-size: 1rem; }

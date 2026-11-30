@@ -5,6 +5,10 @@ réauthentification fraîche pour toute écriture, secret en écriture seule (ja
 URL enregistrée comme endpoint approuvé, audit. Aucun appel externe pendant une transaction
 (invariant 15) : les tests lisent la configuration, la ferment, appellent, puis enregistrent.
 La collecte d'inventaire est un job du worker, seul à pouvoir révéler le mot de passe.
+
+Vérification du certificat (ADR-0014) : active par défaut ; sa désactivation est un choix explicite
+de l'administrateur (`verify_certificate: false`), réauthentifié, audité à part
+(`connector.tls_verification_disabled`) et signalé en permanence sur l'écran et sur l'accueil.
 """
 
 from __future__ import annotations
@@ -86,6 +90,35 @@ def _approve(conn: Conn, connector_id: UUID, scheme: str, host: str, port: int, 
     return bool(ep and ep["ca_bundle_pem"])
 
 
+def _verify_flag(body: dict[str, Any], current: dict[str, Any] | None) -> bool:
+    """Absent : la valeur enregistrée est conservée (vraie par défaut). Présent : booléen strict."""
+    value = body.get("verify_certificate")
+    if value is None:
+        return verifies((current or {}).get("config"))
+    if not isinstance(value, bool):
+        raise ApiError(422, "invalid_config", "verify_certificate attendu : true ou false", field="/verify_certificate")
+    return value
+
+
+def verifies(config: dict[str, Any] | None) -> bool:
+    """Seule la valeur `false` explicitement enregistrée désactive la vérification."""
+    return (config or {}).get("verify_certificate") is not False
+
+
+def _audit_verify_change(u: Any, slug: str, url: str, before: bool, after: bool) -> None:
+    if before == after:
+        return
+    audit.record(
+        u.conn,
+        actor_type="user",
+        actor_id=str(u.p.user_id),
+        action="connector.tls_verification_enabled" if after else "connector.tls_verification_disabled",
+        outcome="ok",
+        targets={"connector": slug, "url": url, "verify_certificate": after},
+        request_id=u.request_id,
+    )
+
+
 def _job_view(job: dict[str, Any] | None) -> dict[str, Any] | None:
     if job is None:
         return None
@@ -113,13 +146,14 @@ def vcenter_summary(conn: Conn) -> dict[str, Any]:
     """Résumé sans secret, aussi exposé par /platform/status (tuile d'accueil, premiers pas)."""
     row = _vcenter_row(conn)
     if row is None:
-        return {"configured": False, "credentials": False, "last_test": None, "mode": None}
+        return {"configured": False, "credentials": False, "last_test": None, "mode": None, "verify_certificate": True}
     cfg = row["config"] or {}
     return {
         "configured": bool(cfg.get("url")),
         "credentials": bool(cfg.get("username")) and PASSWORD in (row["secret_refs"] or {}),
         "last_test": (row["last_test_result"] or {}).get("status"),
         "mode": row["mode"],
+        "verify_certificate": verifies(cfg),
     }
 
 
@@ -149,6 +183,7 @@ def _vcenter_view(conn: Conn) -> dict[str, Any]:
         "url": cfg.get("url"),
         "username": cfg.get("username"),
         "ca_imported": bool(ca and ca["ca_bundle_pem"]),
+        "verify_certificate": verifies(cfg),
         "password": "défini" if PASSWORD in (row["secret_refs"] or {}) else None,
         "capabilities": row["capabilities"],
         "circuit": {**circuit.summary(row), "opened_at": iso(row.get("circuit_opened_at"))},
@@ -200,8 +235,9 @@ def get_vcenter(request: Request) -> dict[str, Any]:
 
 @router.put("/admin/vcenter")
 def put_vcenter(request: Request, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
-    """Enregistre l'URL, le compte, la CA (facultative) et le mot de passe (facultatif, écriture seule)."""
-    _only(body, {"url", "username", "ca_pem", "password"})
+    """Enregistre l'URL, le compte, la CA (facultative), le mot de passe (facultatif, écriture seule) et
+    la vérification du certificat (facultative, conservée si absente)."""
+    _only(body, {"url", "username", "ca_pem", "password", "verify_certificate"})
     password = body.get("password")
     if password is not None and (not isinstance(password, str) or not password or len(password) > 4096):
         raise ApiError(422, "invalid_secret", "mot de passe attendu", field="/password")
@@ -223,6 +259,9 @@ def put_vcenter(request: Request, body: dict[str, Any] = Body(...)) -> dict[str,
     with unit_of_work(request, write=True) as u:
         require_admin(u.p)
         reauth.require_fresh(u.p, action="configurer le vCenter")
+        before_row = _vcenter_row(u.conn)
+        before = verifies((before_row or {}).get("config"))
+        verify = _verify_flag(body, before_row)
         row = _ensure_connector(u.conn, VCENTER_SLUG, "vsphere")
         host, port = vsphere.endpoint(cfg.url)
         ca_imported = _approve(u.conn, row["id"], "https", host, port, cfg.ca_pem)
@@ -231,7 +270,7 @@ def put_vcenter(request: Request, body: dict[str, Any] = Body(...)) -> dict[str,
             ref = f"secret://connectors/{row['slug']}/{PASSWORD}"
             secrets.put(u.conn, ref, password.encode(), u.p.user_id)
             refs[PASSWORD] = ref
-        config = {"url": cfg.url, "username": cfg.username, "ca_imported": ca_imported}
+        config = {"url": cfg.url, "username": cfg.username, "ca_imported": ca_imported, "verify_certificate": verify}
         row = u.conn.execute(  # type: ignore[assignment]
             "UPDATE connectors SET config = %s, secret_refs = %s, config_version = config_version + 1, "
             "capabilities = %s WHERE id = %s RETURNING *",
@@ -243,10 +282,16 @@ def put_vcenter(request: Request, body: dict[str, Any] = Body(...)) -> dict[str,
             actor_id=str(u.p.user_id),
             action="connector.update",
             outcome="ok",
-            targets={"connector": row["slug"], "url": cfg.url, "secret_changed": password is not None},
+            targets={
+                "connector": row["slug"],
+                "url": cfg.url,
+                "secret_changed": password is not None,
+                "verify_certificate": verify,
+            },
             versions={"config_version": row["config_version"]},
             request_id=u.request_id,
         )
+        _audit_verify_change(u, row["slug"], cfg.url, before, verify)
         egress.sync_allowlist(u.conn)
         return _vcenter_view(u.conn)
 
@@ -279,7 +324,7 @@ def _record_test(request: Request, slug: str, result: dict[str, Any]) -> None:
             actor_id=str(u.p.user_id),
             action="connector.test",
             outcome=str(result["status"]),
-            targets={"connector": slug},
+            targets={"connector": slug, "tls_verified": result.get("tls_verified")},
             request_id=u.request_id,
         )
 
@@ -300,7 +345,7 @@ def test_vcenter(request: Request) -> dict[str, Any]:
     elif ca is None:
         result = vsphere.failure("endpoint_not_approved")
     else:
-        result = vsphere.test_connection(host, port, ca["ca_bundle_pem"])
+        result = vsphere.test_connection(host, port, ca["ca_bundle_pem"], verify=verifies(row["config"]))
     result["at"] = datetime.now(UTC).isoformat()
     if row is not None:
         _record_test(request, VCENTER_SLUG, result)
@@ -390,6 +435,8 @@ def ollama_summary(conn: Conn) -> dict[str, Any]:
     return {
         "ollama_configured": bool(cfg.get("url") or settings.ollama_url),
         "model": cfg.get("model") or (settings.ollama_model if settings.ollama_url else None),
+        # Ne concerne que https : en http il n'y a pas de certificat (signalé par `unencrypted`).
+        "ollama_verify_certificate": not (str(cfg.get("url") or "").startswith("https://") and not verifies(cfg)),
     }
 
 
@@ -405,6 +452,7 @@ def _ollama_view(conn: Conn) -> dict[str, Any]:
         **ollama_summary(conn),
         "url": cfg.get("url"),
         "ca_imported": bool(cfg.get("ca_imported")),
+        "verify_certificate": verifies(cfg),
         "unencrypted": scheme == "http",
         "from_environment": bool(settings.ollama_url) and not cfg.get("url"),
         "last_test_at": iso(row["last_test_at"]) if row else None,
@@ -423,11 +471,15 @@ def get_ollama(request: Request) -> dict[str, Any]:
 
 @router.put("/admin/ollama")
 def put_ollama(request: Request, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
-    _only(body, {"url", "model", "ca_pem"})
+    _only(body, {"url", "model", "ca_pem", "verify_certificate"})
     url, scheme, host, port = _ollama_url(body.get("url"))
+    # Le modèle peut être choisi après coup, dans la liste lue sur le serveur (POST /admin/ollama/models).
     model = body.get("model")
-    if not isinstance(model, str) or not MODEL_RE.match(model.strip()) or "://" in model:
+    if isinstance(model, str) and not model.strip():
+        model = None
+    if model is not None and (not isinstance(model, str) or not MODEL_RE.match(model.strip()) or "://" in model):
         raise ApiError(422, "invalid_model", "nom de modèle attendu, par exemple llama3.1:8b", field="/model")
+    model = model.strip() if model else None
     ca_pem = body.get("ca_pem")
     if isinstance(ca_pem, str) and not ca_pem.strip():
         ca_pem = None
@@ -442,11 +494,25 @@ def put_ollama(request: Request, body: dict[str, Any] = Body(...)) -> dict[str, 
     with unit_of_work(request, write=True) as u:
         require_admin(u.p)
         reauth.require_fresh(u.p, action="configurer l'assistant")
+        before_row = _ollama_row(u.conn)
+        before_cfg = (before_row or {}).get("config") or {}
+        before = verifies(before_cfg)
+        verify = _verify_flag(body, before_row)
+        if scheme != "https":
+            if body.get("verify_certificate") is False:
+                raise ApiError(
+                    422,
+                    "invalid_config",
+                    "la vérification du certificat ne concerne qu'une URL https",
+                    field="/verify_certificate",
+                )
+            verify = True
         row = _ensure_connector(u.conn, OLLAMA_SLUG, "model")
         ca_imported = _approve(u.conn, row["id"], scheme, host, port, ca_pem)
+        config = {"url": url, "model": model, "ca_imported": ca_imported, "verify_certificate": verify}
         row = u.conn.execute(  # type: ignore[assignment]
             "UPDATE connectors SET config = %s, config_version = config_version + 1 WHERE id = %s RETURNING *",
-            (Jsonb({"url": url, "model": model.strip(), "ca_imported": ca_imported}), row["id"]),
+            (Jsonb(config), row["id"]),
         ).fetchone()
         audit.record(
             u.conn,
@@ -454,10 +520,11 @@ def put_ollama(request: Request, body: dict[str, Any] = Body(...)) -> dict[str, 
             actor_id=str(u.p.user_id),
             action="connector.update",
             outcome="ok",
-            targets={"connector": row["slug"], "url": url, "model": model.strip()},
+            targets={"connector": row["slug"], "url": url, "model": model, "verify_certificate": verify},
             versions={"config_version": row["config_version"]},
             request_id=u.request_id,
         )
+        _audit_verify_change(u, row["slug"], url, before, verify)
         egress.sync_allowlist(u.conn)
         return _ollama_view(u.conn)
 
@@ -466,9 +533,18 @@ def ollama_failure(code: str, message: str) -> dict[str, Any]:
     return {"status": "failed", "simulated": False, "code": code, "message": message}
 
 
-def probe_ollama(url: str, model: str, ca_pem: str | None, timeout: float = 10.0) -> dict[str, Any]:
+def probe_ollama(
+    url: str, model: str, ca_pem: str | None, timeout: float = 10.0, *, verify_certificate: bool = True
+) -> dict[str, Any]:
     """GET /api/tags : le serveur répond-il, et le modèle choisi est-il installé ?"""
-    verify: ssl.SSLContext | bool = vsphere.ssl_context(ca_pem) if url.startswith("https://") else True
+    https = url.startswith("https://")
+    verify: ssl.SSLContext | bool = vsphere.ssl_context(ca_pem, verify=verify_certificate) if https else True
+    tls_verified = None if not https else verify_certificate
+    unverified_note = (
+        " ; certificat NON vérifié : l'identité du serveur n'est pas garantie"
+        if https and not verify_certificate
+        else ""
+    )
     try:
         resp = httpx.get(f"{url}/api/tags", timeout=timeout, verify=verify)
     except httpx.ProxyError:
@@ -492,22 +568,40 @@ def probe_ollama(url: str, model: str, ca_pem: str | None, timeout: float = 10.0
         names = sorted({str(m.get("name") or m.get("model")) for m in payload.get("models", [])})[:100]
     except (ValueError, AttributeError, TypeError):
         return ollama_failure("invalid_response", "réponse inattendue : ce serveur ne semble pas être Ollama")
+    if not model:
+        return {
+            "status": "ok" if names else "failed",
+            "simulated": False,
+            **({} if names else {"code": "no_models"}),
+            "message": (
+                f"{len(names)} modèle(s) installé(s) sur le serveur"
+                if names
+                else "Ollama répond, mais aucun modèle n'est installé (ollama pull <modèle>)"
+            )
+            + unverified_note,
+            "models": names,
+            "model_present": None,
+            "tls_verified": tls_verified,
+        }
     present = model in names or f"{model}:latest" in names
     if not present:
         return {
             "status": "failed",
             "simulated": False,
             "code": "model_missing",
-            "message": f"Ollama répond, mais le modèle « {model} » n'est pas installé (ollama pull {model})",
+            "message": f"Ollama répond, mais le modèle « {model} » n'est pas installé (ollama pull {model})"
+            + unverified_note,
             "models": names,
             "model_present": False,
+            "tls_verified": tls_verified,
         }
     return {
         "status": "ok",
         "simulated": False,
-        "message": f"Ollama répond et le modèle « {model} » est installé",
+        "message": f"Ollama répond et le modèle « {model} » est installé" + unverified_note,
         "models": names,
         "model_present": True,
+        "tls_verified": tls_verified,
     }
 
 
@@ -526,8 +620,36 @@ def test_ollama(request: Request) -> dict[str, Any]:
     elif ca is None:
         result = ollama_failure("endpoint_not_approved", "endpoint non approuvé : enregistrez de nouveau l'URL")
     else:
-        result = probe_ollama(cfg["url"], cfg.get("model") or "", ca["ca_bundle_pem"])
+        result = probe_ollama(cfg["url"], cfg.get("model") or "", ca["ca_bundle_pem"], verify_certificate=verifies(cfg))
     result["at"] = datetime.now(UTC).isoformat()
     if row is not None:
         _record_test(request, OLLAMA_SLUG, result)
+    return result
+
+
+def _ollama_target_for_probe(request: Request) -> tuple[dict[str, Any] | None, dict[str, Any], dict[str, Any] | None]:
+    with unit_of_work(request) as u:
+        require_admin(u.p)
+        row = _ollama_row(u.conn)
+        cfg = (row or {}).get("config") or {}
+        ca = None
+        if row is not None and cfg.get("url"):
+            parts = urlsplit(cfg["url"])
+            ca = _endpoint_ca(u.conn, row["id"], parts.scheme, parts.hostname or "", parts.port or 0)
+    return row, cfg, ca
+
+
+@router.post("/admin/ollama/models")
+def list_ollama_models(request: Request) -> dict[str, Any]:
+    """Modèles installés sur le serveur Ollama enregistré (GET /api/tags par le relais de sortie).
+
+    Lecture seule : n'enregistre rien et ne change pas le dernier test. Transaction refermée avant l'appel.
+    """
+    row, cfg, ca = _ollama_target_for_probe(request)
+    if row is None or not cfg.get("url"):
+        return ollama_failure("not_configured", "enregistrez d'abord l'adresse du serveur Ollama")
+    if ca is None:
+        return ollama_failure("endpoint_not_approved", "endpoint non approuvé : enregistrez de nouveau l'URL")
+    result = probe_ollama(cfg["url"], "", ca["ca_bundle_pem"], verify_certificate=verifies(cfg))
+    result["at"] = datetime.now(UTC).isoformat()
     return result

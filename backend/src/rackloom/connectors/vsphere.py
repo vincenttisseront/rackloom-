@@ -1,7 +1,9 @@
 """Connecteur vSphere : configuration stricte et test de connexion TLS (T19).
 
-Aucun champ ne désactive la vérification TLS : la CA du vCenter s'importe, le nom d'hôte est toujours
-vérifié, et la sortie réseau n'a lieu que vers un endpoint approuvé (`approved_endpoints`).
+La CA du vCenter s'importe et le nom d'hôte est vérifié. Seule exception (ADR-0014) : l'écran
+Administration › vCenter peut désactiver la vérification du certificat de ce connecteur
+(`verify=False`), par un administrateur réauthentifié, tracé dans l'audit et signalé en permanence.
+La sortie réseau n'a lieu que vers un endpoint approuvé (`approved_endpoints`).
 
 La collecte d'inventaire réelle (`collect_inventory`) est en lecture seule : session REST
 `/api/session` (vCenter 7.0 U2 ou plus récent), puis listes datacenter, cluster, hôte, datastore,
@@ -13,6 +15,7 @@ HTTPS ; non vérifié contre un vCenter réel. Le suivi réel reste hors périm�
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import socket
 import ssl
@@ -111,12 +114,21 @@ def failure(code: str) -> dict[str, Any]:
     return {"status": "failed", "simulated": False, "code": code, "message": REASONS[code]}
 
 
-def test_connection(host: str, port: int, ca_pem: str | None, timeout: float = 5.0) -> dict[str, Any]:
-    """Négociation TLS avec vérification complète (chaîne, validité, nom d'hôte). Aucun repli."""
-    ctx = ssl_context(ca_pem)
+def fingerprint(der: bytes | None) -> str | None:
+    if not der:
+        return None
+    digest = hashlib.sha256(der).hexdigest().upper()
+    return ":".join(digest[i : i + 2] for i in range(0, len(digest), 2))
+
+
+def test_connection(host: str, port: int, ca_pem: str | None, timeout: float = 5.0, *,
+                    verify: bool = True) -> dict[str, Any]:
+    """Négociation TLS avec vérification complète (chaîne, validité, nom d'hôte), sauf `verify=False`."""
+    ctx = ssl_context(ca_pem, verify=verify)
     try:
         with open_tcp(host, port, timeout) as sock, ctx.wrap_socket(sock, server_hostname=host) as tls:
             version = tls.version()
+            presented = fingerprint(tls.getpeercert(binary_form=True))
     except ssl.SSLCertVerificationError as exc:
         return failure(VERIFY_CODES.get(exc.verify_code, "certificate_invalid"))
     except ssl.SSLError:
@@ -125,9 +137,22 @@ def test_connection(host: str, port: int, ca_pem: str | None, timeout: float = 5
         return failure("proxy_refused")
     except OSError:
         return failure("unreachable")
+    if not verify:
+        return {
+            "status": "ok",
+            "simulated": False,
+            "tls_verified": False,
+            "certificate_sha256": presented,
+            "message": (
+                f"Connexion TLS établie ({version}) SANS vérification du certificat : l'identité du vCenter "
+                "n'est pas garantie. Comparez l'empreinte SHA-256 avec celle affichée par le vCenter."
+            ),
+        }
     return {
         "status": "ok",
         "simulated": False,
+        "tls_verified": True,
+        "certificate_sha256": presented,
         "message": (
             f"TLS vérifié ({version}) : chaîne, validité et nom d'hôte. "
             "Le compte et le mot de passe sont vérifiés à la collecte de l'inventaire."
@@ -135,7 +160,14 @@ def test_connection(host: str, port: int, ca_pem: str | None, timeout: float = 5
     }
 
 
-def ssl_context(ca_pem: str | None) -> ssl.SSLContext:
+def ssl_context(ca_pem: str | None, *, verify: bool = True) -> ssl.SSLContext:
+    if not verify:
+        # ADR-0014 : désactivation explicite par l'administrateur. Le chiffrement reste exigé.
+        unverified = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        unverified.minimum_version = ssl.TLSVersion.TLSv1_2
+        unverified.check_hostname = False
+        unverified.verify_mode = ssl.CERT_NONE
+        return unverified
     ctx = ssl.create_default_context(cadata=ca_pem) if ca_pem else ssl.create_default_context()
     ctx.minimum_version = ssl.TLSVersion.TLSv1_2
     ctx.check_hostname = True
@@ -194,12 +226,12 @@ class VsphereError(Exception):
 class _Session:
     """Client REST minimal : chemins fixés par Rackloom, jamais fournis par un utilisateur."""
 
-    def __init__(self, base_url: str, ca_pem: str | None, timeout: float) -> None:
+    def __init__(self, base_url: str, ca_pem: str | None, timeout: float, verify: bool = True) -> None:
         parts = urlsplit(base_url)
         if parts.scheme != "https" or not parts.hostname:
             raise VsphereError("not_configured")
         self.base = f"https://{parts.netloc}"
-        self.ctx = ssl_context(ca_pem)
+        self.ctx = ssl_context(ca_pem, verify=verify)
         self.timeout = timeout
         self.token: str | None = None
 
@@ -274,9 +306,9 @@ def _gb(value: Any) -> int | None:
 
 
 def collect_inventory(base_url: str, username: str, password: str, ca_pem: str | None,
-                      timeout: float = 30.0) -> list[dict[str, Any]]:
+                      timeout: float = 30.0, *, verify: bool = True) -> list[dict[str, Any]]:
     """Lecture seule. Renvoie des éléments au format des instantanés (`inventory.record_snapshot`)."""
-    session = _Session(base_url, ca_pem, timeout)
+    session = _Session(base_url, ca_pem, timeout, verify)
     session.login(username, password)
     items: list[dict[str, Any]] = []
     try:

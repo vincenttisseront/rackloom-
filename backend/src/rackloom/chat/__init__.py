@@ -442,7 +442,8 @@ def ollama_target(conn: Conn) -> dict[str, Any] | None:
     ).fetchone()
     cfg = (row or {}).get("config") or {}
     if cfg.get("url"):
-        return {"url": str(cfg["url"]), "model": str(cfg.get("model") or settings.ollama_model)}
+        return {"url": str(cfg["url"]), "model": str(cfg.get("model") or settings.ollama_model),
+                "verify_certificate": cfg.get("verify_certificate") is not False}
     if settings.ollama_url:
         return {"url": settings.ollama_url, "model": settings.ollama_model}
     return None
@@ -471,7 +472,9 @@ def model_call(
     if approved is None:
         raise AdapterUnavailable("point d'accès du modèle non approuvé")
     verify: ssl.SSLContext | bool = True
-    if url.scheme == "https" and approved["ca_bundle_pem"]:
+    if url.scheme == "https" and target.get("verify_certificate") is False:
+        verify = False  # ADR-0014 : désactivation explicite par l'administrateur, auditée et signalée.
+    elif url.scheme == "https" and approved["ca_bundle_pem"]:
         verify = ssl.create_default_context(cadata=approved["ca_bundle_pem"])
     model_name = (route or {}).get("model") or target["model"]
     timeout = float((route or {}).get("timeout_seconds") or settings.ollama_timeout_seconds)

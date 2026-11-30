@@ -17,3 +17,4 @@ Format : contexte, décision, conséquences, alternatives écartées, points à 
 | [0011](0011-iso-autoinstall-assistant-console.md) | ISO par autoinstall sans question, assistant console | proposé |
 | [0012](0012-mise-a-jour-appliance.md) | Mise à jour de l'appliance depuis la WebUI, releases signées | accepté |
 | [0013](0013-relais-de-sortie-endpoints-approuves.md) | Relais de sortie vers les endpoints approuvés (vCenter, Ollama, Rudder) | accepté |
+| [0014](0014-verification-certificat-desactivable.md) | Vérification du certificat désactivable (vCenter, Ollama externe) | proposé |

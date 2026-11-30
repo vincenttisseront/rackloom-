@@ -30,7 +30,17 @@ const healthIssues = computed(() => {
     s.dispatch?.paused,
     s.stuck_jobs?.length,
     s.restore_exercise?.status === 'failed',
+    unverifiedTls.value.length,
   ].filter(Boolean).length
+})
+// ADR-0014 : une vérification de certificat désactivée reste visible tant qu'elle dure.
+const unverifiedTls = computed(() => {
+  const s = status.value
+  if (!s) return [] as { label: string; to: string }[]
+  return [
+    s.vcenter?.verify_certificate === false && { label: 'vCenter', to: '/admin/vcenter' },
+    s.assistant?.ollama_verify_certificate === false && { label: 'Ollama (assistant)', to: '/admin/assistant' },
+  ].filter(Boolean) as { label: string; to: string }[]
 })
 
 function relativeAge(seconds?: number | null): string {
@@ -72,6 +82,13 @@ onMounted(async () => {
       </div>
     </div>
     <div v-if="error" class="banner bad" role="alert">{{ error }}</div>
+    <div v-if="unverifiedTls.length" class="banner warn" role="status" data-testid="tls-unverified-warning">
+      <strong>Vérification du certificat désactivée</strong> pour
+      <template v-for="(t, i) in unverifiedTls" :key="t.to">
+        <NuxtLink :to="t.to">{{ t.label }}</NuxtLink>{{ i < unverifiedTls.length - 1 ? ' et ' : '' }}
+      </template>.
+      L’identité de ces serveurs n’est pas garantie : importez leur autorité et réactivez la vérification.
+    </div>
 
     <SetupChecklist v-if="isAdmin" compact />
 

@@ -45,7 +45,7 @@ Ils ne se négocient pas pour tenir un délai. Un changement qui en affaiblit un
 
 **Secrets**
 24. La base stocke des références et des chiffrés ; les clés vivent hors base. Aucun secret dans l'UI, le chat, les URLs, les logs, les arguments, les variables d'environnement des runners, les événements, les bundles de support ou le dépôt.
-25. Aucune option pour ignorer TLS ou la vérification de clé d'hôte SSH, même en démo.
+25. Aucune option pour ignorer la vérification de clé d'hôte SSH, même en démo. Aucune option pour ignorer TLS, sauf l'exception de l'ADR-0014 (vCenter et Ollama externe : administrateur réauthentifié, audit dédié, avertissement permanent sur l'écran et l'accueil).
 
 **Honnêteté**
 26. Une capacité absente est affichée « non disponible » ; une étape simulée porte le badge « Simulé » et le profil `production` refuse tout connecteur simulé. Aucun faux succès : un job réussi n'est pas un service prêt ; l'état du service vient des contrôles de santé du template et de l'état observé.

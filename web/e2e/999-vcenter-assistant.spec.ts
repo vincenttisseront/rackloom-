@@ -54,7 +54,28 @@ test('vCenter : configuration guidée, réauthentification, échec lisible de la
 
   // L'accueil et la page Santé lisent le même état.
   const status = await api(page, 'GET', '/platform/status')
-  expect(status.body.vcenter).toMatchObject({ configured: true, credentials: true, last_test: 'failed', mode: 'real' })
+  expect(status.body.vcenter).toMatchObject({
+    configured: true, credentials: true, last_test: 'failed', mode: 'real', verify_certificate: true,
+  })
+
+  // ADR-0014 : vérification du certificat active par défaut, désactivable avec avertissement permanent.
+  const toggle = page.getByTestId('vcenter-tls-switch')
+  await expect(toggle).toBeChecked()
+  await expect(page.getByTestId('vcenter-tls-warning')).toHaveCount(0)
+  await toggle.uncheck()
+  await expect(page.getByTestId('vcenter-tls-warning')).toContainText('Vérification désactivée à l’enregistrement')
+  await press(page.getByTestId('vcenter-save'))
+  await expect(page.getByTestId('vcenter-notice')).toContainText('Connexion enregistrée')
+  await expect(page.getByTestId('vcenter-tls-disabled')).toBeVisible()
+  await expect(page.getByTestId('vcenter-tls-off')).toHaveText('désactivée')
+  await expectAccessible(page, 'vCenter, vérification désactivée')
+  await page.goto('/')
+  await expect(page.getByTestId('tls-unverified-warning')).toContainText('vCenter')
+  await page.getByTestId('tls-unverified-warning').getByRole('link', { name: 'vCenter' }).click()
+  await page.getByTestId('vcenter-tls-switch').check()
+  await press(page.getByTestId('vcenter-save'))
+  await expect(page.getByTestId('vcenter-tls-disabled')).toHaveCount(0)
+  expect((await api(page, 'GET', '/platform/status')).body.vcenter.verify_certificate).toBe(true)
   await logout(page)
 })
 

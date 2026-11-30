@@ -157,15 +157,36 @@ class _OllamaHandler(BaseHTTPRequestHandler):
 
 
 @contextmanager
-def ollama_http_server(content: str = "{}") -> Iterator[dict[str, Any]]:
+def ollama_http_server(
+    content: str = "{}", *, tls_dir: Path | None = None, models: list[str] | None = None
+) -> Iterator[dict[str, Any]]:
+    """`tls_dir` : sert en HTTPS avec un certificat signé par une CA de test jetable (renvoyée en `ca_pem`)."""
     chats: list[dict[str, Any]] = []
-    handler = type("BoundOllamaHandler", (_OllamaHandler,), {"chats": chats, "content": content})
+    attrs: dict[str, Any] = {"chats": chats, "content": content}
+    if models is not None:
+        attrs["models"] = models
+    handler = type("BoundOllamaHandler", (_OllamaHandler,), attrs)
     port = _free_port()
     httpd = HTTPServer(("127.0.0.1", port), handler)
+    extra: dict[str, Any] = {"url": f"http://127.0.0.1:{port}"}
+    if tls_dir is not None:
+        ca = make_ca("Rackloom Ollama Test CA")
+        leaf = make_leaf(ca, HOST)
+        chain = tls_dir / "ollama-srv.pem"
+        chain.write_bytes(
+            leaf[0].private_bytes(
+                serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
+            )
+            + pem_of(leaf[1]).encode()
+        )
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        ctx.load_cert_chain(chain)
+        httpd.socket = ctx.wrap_socket(httpd.socket, server_side=True)
+        extra = {"url": f"https://{HOST}:{port}", "ca_pem": pem_of(ca[1])}
     thread = threading.Thread(target=httpd.serve_forever, daemon=True)
     thread.start()
     try:
-        yield {"url": f"http://127.0.0.1:{port}", "chats": chats}
+        yield {**extra, "chats": chats}
     finally:
         httpd.shutdown()
         thread.join(2)

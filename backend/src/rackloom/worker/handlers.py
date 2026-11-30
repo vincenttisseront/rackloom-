@@ -2038,7 +2038,7 @@ def handle_inventory_refresh(r: JobContext) -> None:
             raise Refused("not_configured")
         if connector["mode"] == "simulated":
             fixture = inventory.load_fixture(get_settings().fixtures_dir / "inventory.yaml")
-            items, simulated = fixture["items"], True
+            items, simulated, verify = fixture["items"], True, True
         else:
             simulated = False
             cfg = connector["config"] or {}
@@ -2065,11 +2065,13 @@ def handle_inventory_refresh(r: JobContext) -> None:
                 _fail(conn, connector["id"], "credentials_missing", "mot de passe du vCenter illisible")
                 raise Refused("credentials_missing") from exc
             ca_pem = ep["ca_bundle_pem"]
+            # ADR-0014 : seule la valeur false enregistrée par l'écran d'administration désactive la vérification.
+            verify = cfg.get("verify_certificate") is not False
         r.step(conn, "Connexion au vCenter", "succeeded", simulated=simulated)
 
     if not simulated:
         try:
-            items = vsphere.collect_inventory(str(url), str(username), password, ca_pem)
+            items = vsphere.collect_inventory(str(url), str(username), password, ca_pem, verify=verify)
         except vsphere.VsphereError as exc:
             with r.tx() as conn:
                 _fail(conn, connector["id"], exc.code, exc.message)
@@ -2083,12 +2085,15 @@ def handle_inventory_refresh(r: JobContext) -> None:
         for item in items:
             counts[item["kind"]] = counts.get(item["kind"], 0) + 1
         label = ", ".join(f"{n} {k}" for k, n in sorted(counts.items()))
+        unverified = not simulated and not verify
+        note = " ; certificat du vCenter NON vérifié" if unverified else ""
         r.step(conn, "Inventaire enregistré", "succeeded", simulated=simulated, summary={"counts": counts})
         r.fenced(
             conn,
             "state = 'succeeded', finished_at = now(), result = %s",
             (Jsonb({"snapshot_id": str(snapshot), "items": len(items), "counts": counts, "simulated": simulated,
-                    "message": f"{len(items)} éléments collectés ({label})", "write": False}),),
+                    "tls_verified": None if simulated else not unverified,
+                    "message": f"{len(items)} éléments collectés ({label}){note}", "write": False}),),
         )
         r.event(conn, "inventory.refreshed", {"message": f"Inventaire collecté : {len(items)} éléments",
                                                "snapshot_id": str(snapshot), "items": len(items),
