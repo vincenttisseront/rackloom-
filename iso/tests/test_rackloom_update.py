@@ -50,6 +50,13 @@ def payload_tar(version: str, extra: dict[str, bytes] | None = None) -> bytes:
     files.update(extra or {})
     buf = io.BytesIO()
     with tarfile.open(fileobj=buf, mode="w:gz") as tar:
+        # Comme « tar -C stage . » : entrées de dossiers parents incluses.
+        for d in (".", "./opt", "./opt/rackloom", "./opt/rackloom/compose", "./usr", "./usr/local",
+                  "./usr/local/sbin", "./usr/share", "./usr/share/rackloom"):
+            info = tarfile.TarInfo(d)
+            info.type = tarfile.DIRTYPE
+            info.mode = 0o755
+            tar.addfile(info)
         for name, data in files.items():
             info = tarfile.TarInfo(name)
             info.size = len(data)
@@ -185,6 +192,27 @@ class ManifestTests(Base):
                "files": [{"name": "../../etc/passwd", "size": 1, "sha256": "0" * 64}]}
         with self.assertRaisesRegex(ru.UpdateError, "nom de fichier"):
             ru.parse_manifest(json.dumps(bad).encode())
+
+
+class PayloadPathTests(unittest.TestCase):
+    def test_racines(self) -> None:
+        ok = ru.payload_path_allowed
+        self.assertTrue(ok("usr/local/sbin/rackloom-update", is_dir=False))
+        self.assertTrue(ok("usr/local/sbin", is_dir=True))
+        self.assertTrue(ok("usr", is_dir=True))
+        self.assertFalse(ok("usr/local/sbin", is_dir=False))
+        self.assertFalse(ok("usr/bin/python3", is_dir=False))
+        self.assertFalse(ok("etc", is_dir=True))
+        self.assertFalse(ok("usr/local/lib/python3", is_dir=True))
+
+
+class JobsTests(unittest.TestCase):
+    def test_compte_des_jobs_en_cours(self) -> None:
+        out = ("a inventory_refresh   running    tentatives=1 \n"
+               "b tf_plan             succeeded  tentatives=1 \n"
+               "c tf_apply            leased     tentatives=2 \n")
+        self.assertEqual(ru.count_active(out), 2)
+        self.assertEqual(ru.count_active(""), 0)
 
 
 class RequestTests(Base):

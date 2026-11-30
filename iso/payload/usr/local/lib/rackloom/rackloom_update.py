@@ -272,8 +272,9 @@ class Host:
         self.run(["docker", "load", "--quiet", "-i", str(archive)])
 
     def active_jobs(self) -> int:
-        out = self.run([*self._compose(), "run", "--rm", "-T", "cli", "jobs", "list", "--active"], timeout=600)
-        return len([line for line in out.splitlines() if line.strip()])
+        # « jobs list » sans option : compris aussi par les versions sans --active (0.3.0).
+        out = self.run([*self._compose(), "run", "--rm", "-T", "cli", "jobs", "list"], timeout=600)
+        return count_active(out)
 
     def stop_stack(self) -> None:
         self.run(["systemctl", "stop", "rackloom.service"], timeout=600)
@@ -590,10 +591,7 @@ class Updater:
                 name = m.name.removeprefix("./")
                 if name in ("", ".", "VERSION"):
                     continue
-                if not (name.startswith(("opt/rackloom/", "usr/lib/systemd/", "usr/local/sbin/",
-                                         "usr/local/lib/rackloom/", "usr/share/rackloom/"))
-                        or name in ("opt", "opt/rackloom", "usr", "usr/lib", "usr/local", "usr/local/lib",
-                                    "usr/share")):
+                if not payload_path_allowed(name.rstrip("/"), is_dir=m.isdir()):
                     raise UpdateError(f"payload refusé : {name[:80]}")
                 if ".." in Path(name).parts or not (m.isfile() or m.isdir()):
                     raise UpdateError(f"payload refusé : {name[:80]}")
@@ -772,6 +770,22 @@ class Updater:
 
 class RolledBack(UpdateError):
     pass
+
+
+PAYLOAD_ROOTS = ("opt/rackloom", "usr/lib/systemd", "usr/local/sbin", "usr/local/lib/rackloom", "usr/share/rackloom")
+
+
+def payload_path_allowed(name: str, *, is_dir: bool) -> bool:
+    """Fichiers sous les racines du payload ; dossiers sous une racine ou parents d'une racine."""
+    if any(name.startswith(root + "/") for root in PAYLOAD_ROOTS):
+        return True
+    return is_dir and any(root == name or root.startswith(name + "/") for root in PAYLOAD_ROOTS)
+
+
+def count_active(jobs_list: str) -> int:
+    """Lignes « <id> <kind> <state> … » de « rackloom jobs list » dont l'état est en cours."""
+    return sum(1 for line in jobs_list.splitlines()
+               if len(line.split()) >= 3 and line.split()[2] in ("leased", "running"))
 
 
 def read_request(entry: Path) -> dict[str, Any]:

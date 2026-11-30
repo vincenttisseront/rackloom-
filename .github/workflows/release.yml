@@ -109,6 +109,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          cp scripts/release/install-updater.sh dist/release/rackloom-install-updater.sh
           cd dist/release
           gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "Rackloom $VERSION" --generate-notes \
@@ -116,4 +117,4 @@ jobs:
             rackloom-"$VERSION"-images-*.tar.gz rackloom-"$VERSION"-payload.tar.gz \
             rackloom-"$VERSION"-update.tar rackloom-"$VERSION"-update.tar.sha256 \
             rackloom-"$VERSION"-amd64.iso rackloom-"$VERSION"-amd64.iso.sha256 \
-            rackloom-"$VERSION"-amd64.manifest.txt
+            rackloom-"$VERSION"-amd64.manifest.txt rackloom-install-updater.sh

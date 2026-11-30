@@ -87,7 +87,7 @@ Page **Administration › Mise à jour de l'appliance** (administrateur de plate
 
 ### 7. Mise à niveau des appliances existantes
 
-Les appliances installées avant cet ADR (0.3.0 et antérieures) n'ont ni `rackloom-update` ni images versionnées. Elles passent une fois par l'archive `-update.tar` et le script d'amorçage qu'elle contient (`sudo ./install-updater.sh`, vérifie la signature avant toute écriture), ou par réinstallation de l'ISO. Ensuite, tout passe par la WebUI.
+Les appliances installées avant cet ADR (0.3.0 et antérieures) n'ont ni `rackloom-update` ni images versionnées. Elles passent une fois par l'archive `-update.tar` et le script d'amorçage publié avec la release (`sudo bash rackloom-install-updater.sh rackloom-X.Y.Z-update.tar`, qui vérifie la signature avant toute écriture et affiche l'empreinte des clés à comparer avec le dépôt), ou par réinstallation de l'ISO. Ensuite, tout passe par la WebUI.
 
 ## Conséquences
 
