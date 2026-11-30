@@ -26,6 +26,7 @@
 - **F19 (patch par vagues)** : en cours (Lot F), migration Alembic **`0028`** (`down_revision=0027`).
 - **Lot 2-D2** (parcours mission sous contrainte D2) : **terminé, testé localement** — voir `docs/lot-2-plan.md` et journal ci-dessous. Inventaire / guest / adresse restent **simulés** ; Terraform CLI et Ansible sur lab-node sont réels.
 - **Aucun laboratoire réel** (D2 et D21, décidé) : ressources locales jetables uniquement. Aucune capacité n'est « validée en laboratoire ». Aucun déploiement externe n'a eu lieu ; aucun identifiant réel n'a été utilisé.
+- **Navigation WebUI (2026-11-30)** : menu regroupé (Catalogue, Configuration, Accès et sécurité, Appliance) depuis `web/app/utils/navigation.ts`, fil d'Ariane, page « Premiers pas », page « Utilisateurs et rôles » (comptes locaux, rôles, preuve fraîche F12), tuiles de santé avec lien vers l'écran de correction. Liens `/admin/vcenter` et `/admin/assistant` fournis par la branche `claude/config-vcenter-ollama`. **Testé localement** (e2e `107-navigation`).
 - **Prochain jalon** : voir la dernière section.
 
 ## Niveaux de preuve

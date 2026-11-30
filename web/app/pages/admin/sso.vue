@@ -96,7 +96,7 @@ async function removeMapping(id: string) {
   <div>
     <div class="page-head">
       <div>
-        <h1>Administration › SSO OIDC</h1>
+        <h1>SSO OIDC</h1>
         <p class="small muted">
           Lot 4 : issuer, client (PKCE), mapping groupes → rôles. Le secret client n’est jamais relu.
           IdP d’entreprise : non vérifié ; Dex local pour le laboratoire.

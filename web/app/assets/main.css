@@ -91,12 +91,12 @@ hr { border: none; border-top: 1px solid var(--border); }
 .brand { display: inline-flex; align-items: center; gap: 0.6rem; font-weight: 600; font-size: 1.05rem; letter-spacing: -0.02em; color: var(--text); text-decoration: none; padding: 0.35rem 0.5rem; }
 .brand:hover { color: var(--text); }
 .brand-mark { display: block; flex: none; }
-.side-nav { flex: 1; overflow-y: auto; margin: 1.25rem -0.25rem 0; padding: 0 0.25rem; }
-.nav-group + .nav-group { margin-top: 1.25rem; }
+.side-nav { flex: 1; overflow-y: auto; margin: 1rem -0.25rem 0; padding: 0 0.25rem; }
+.nav-group + .nav-group { margin-top: 0.9rem; }
 .nav-group-title { display: block; font-size: 0.78rem; color: var(--faint); font-weight: 500; padding: 0 0.6rem; margin: 0 0 0.35rem; }
 .nav-group ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; }
 .side-nav a, .nav-toggle {
-  display: flex; align-items: center; gap: 0.6rem; width: 100%; min-height: 36px; padding: 0.4rem 0.6rem;
+  display: flex; align-items: center; gap: 0.6rem; width: 100%; min-height: 32px; padding: 0.3rem 0.6rem;
   border-radius: 8px; color: var(--muted); text-decoration: none; font-size: 0.925rem; font-weight: 450;
   background: none; border: none; text-align: left;
 }
@@ -257,3 +257,9 @@ dialog::backdrop { background: rgba(3, 5, 10, 0.7); }
 .login { max-width: 26rem; margin: 4rem auto; }
 .login .card { padding: 1.75rem; }
 .login-logo { display: block; margin: 0 0 1.25rem; max-width: 100%; height: auto; }
+
+/* Fil d'Ariane des sections de plateforme (layout). */
+.trail { font-size: 0.85rem; color: var(--faint); margin: 0 0 0.6rem; }
+.trail a { color: var(--muted); text-decoration: none; }
+.trail a:hover { color: var(--text); text-decoration: underline; }
+.trail [aria-current] { color: var(--muted); }

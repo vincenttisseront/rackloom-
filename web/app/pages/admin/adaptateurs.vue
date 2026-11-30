@@ -105,7 +105,7 @@ const statusLabel: Record<string, string> = {
 
 <template>
   <div>
-    <div class="page-head"><h1>Administration › Adaptateurs</h1></div>
+    <div class="page-head"><h1>Adaptateurs</h1></div>
     <p class="lead">
       SDK F30 : soumission, approbation et installation d’un paquet d’adaptateur.
       Aucune installation sans approbation ni contrôle de provenance.

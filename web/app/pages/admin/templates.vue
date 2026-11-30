@@ -70,7 +70,7 @@ async function act(action: string) {
   <div>
     <div class="page-head">
       <div>
-        <h1>Administration › Templates</h1>
+        <h1>Templates publiés</h1>
         <p class="muted small">Versions immuables. Publier enregistre ; promouvoir rend disponible pour un environnement (dev / préprod / prod). Ni l'un ni l'autre ne déploie.</p>
       </div>
     </div>

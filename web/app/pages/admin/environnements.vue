@@ -20,7 +20,7 @@ function envChanged(updated: any) {
   <div>
     <div class="page-head">
       <div>
-        <h1>Administration › Environnements</h1>
+        <h1>Environnements</h1>
         <p class="small muted">Gel d'urgence : suspend le démarrage de tout job d'écriture d'un environnement, avec un motif audité.</p>
       </div>
     </div>

@@ -1,0 +1,108 @@
+// Architecture de l'information de la WebUI : une seule source pour la barre latérale, le hub
+// /admin, le fil d'Ariane et le parcours « Premiers pas ». Masquer une entrée n'est pas un
+// contrôle : chaque page revérifie les droits côté serveur.
+import type { SessionInfo } from '~/composables/useApi'
+
+export interface NavItem {
+  to: string
+  label: string
+  blurb: string
+  icon?: string
+  /** Préfixe de route qui garde l'entrée active (pages de détail). */
+  match?: string
+}
+
+export interface NavGroup {
+  id: string
+  title: string
+  items: NavItem[]
+}
+
+export interface Capabilities {
+  admin: boolean
+  publisher: boolean
+  author: boolean
+  auditor: boolean
+  connectors: boolean
+}
+
+export function capabilities(session: SessionInfo | null): Capabilities {
+  const admin = hasRole(session, 'platform_admin')
+  return {
+    admin,
+    publisher: hasRole(session, 'template_publisher'),
+    author: hasRole(session, 'template_author'),
+    auditor: hasRole(session, 'auditor'),
+    connectors: admin || hasRole(session, 'connector_admin') || hasRole(session, 'project_admin'),
+  }
+}
+
+export function navGroups(c: Capabilities): NavGroup[] {
+  const groups: NavGroup[] = []
+
+  const work: NavItem[] = [
+    { to: '/', label: 'Accueil', icon: 'home', blurb: 'Vos actions en attente, vos projets et la santé de la plateforme.' },
+    { to: '/dependances', label: 'Dépendances', icon: 'deps', blurb: 'Ce qui dépend de quoi : réseaux, datastores, templates, certificats.' },
+  ]
+  groups.push({ id: 'travail', title: '', items: work })
+
+  const catalog: NavItem[] = []
+  if (c.author || c.publisher || c.admin) {
+    catalog.push({ to: '/atelier', match: '/atelier', label: 'Atelier de templates', icon: 'atelier', blurb: 'Concevoir un template à partir d’une base publiée, le tester, le proposer.' })
+  }
+  if (c.publisher) {
+    catalog.push(
+      { to: '/admin/templates', label: 'Templates publiés', icon: 'layers', blurb: 'Versions publiées, contrats et impact avant publication.' },
+      { to: '/admin/images', label: 'Fabrique d’images', icon: 'image', blurb: 'Provenance, tests, promotion et dépréciation des images.' },
+    )
+  }
+  if (catalog.length) groups.push({ id: 'catalogue', title: 'Catalogue', items: catalog })
+
+  const config: NavItem[] = []
+  if (c.admin) config.push({ to: '/admin/premiers-pas', label: 'Premiers pas', icon: 'flag', blurb: 'Les étapes pour rendre l’appliance utilisable, dans l’ordre.' })
+  if (c.connectors) config.push({ to: '/admin/vcenter', label: 'vCenter', icon: 'server', blurb: 'Adresse, compte de service, autorité de certification, test et collecte d’inventaire.' })
+  if (c.admin) config.push({ to: '/admin/assistant', label: 'Assistant IA', icon: 'spark', blurb: 'Serveur Ollama (local ou externe), modèle, test et activation.' })
+  if (c.admin) config.push({ to: '/admin/environnements', label: 'Environnements', icon: 'stack', blurb: 'Politiques et gel d’urgence par environnement.' })
+  if (c.connectors) config.push({ to: '/admin/connecteurs', label: 'Autres connecteurs', icon: 'plug', blurb: 'Matrice de capacités, Rudder, banc d’évaluation de l’assistant.' })
+  if (config.length) groups.push({ id: 'configuration', title: 'Configuration', items: config })
+
+  const access: NavItem[] = []
+  if (c.admin) {
+    access.push(
+      { to: '/admin/utilisateurs', label: 'Utilisateurs et rôles', icon: 'users', blurb: 'Créer des comptes locaux et attribuer les rôles par projet.' },
+      { to: '/admin/sso', label: 'SSO OIDC', icon: 'key', blurb: 'Connexion par fournisseur d’identité et mapping groupes → rôles.' },
+      { to: '/admin/identites', label: 'Identités et audit', icon: 'id', blurb: 'SCIM, revue d’accès, copie d’audit, alertes certificats TLS.' },
+      { to: '/admin/gouvernance', label: 'Gouvernance', icon: 'scale', blurb: 'Bundle de politiques, exceptions, droits temporaires, accès d’urgence.' },
+    )
+  }
+  if (c.auditor || c.admin) access.push({ to: '/audit', label: 'Journal d’audit', icon: 'audit', blurb: 'Journal en ajout seul, chaîné par hachage.' })
+  if (access.length) groups.push({ id: 'acces', title: 'Accès et sécurité', items: access })
+
+  if (c.admin) {
+    groups.push({
+      id: 'appliance',
+      title: 'Appliance',
+      items: [
+        { to: '/admin/mise-a-jour', label: 'Mise à jour', icon: 'update', blurb: 'Version installée, release signée disponible, mise à jour et retour arrière.' },
+        { to: '/admin/telemetry', label: 'Agents de télémétrie', icon: 'pulse', blurb: 'Agents mTLS, quotas et rétention par projet.' },
+        { to: '/admin/bundles', label: 'Bundles hors ligne', icon: 'box', blurb: 'Lots signés pour sites déconnectés : contenu, intégrité, import.' },
+        { to: '/admin/adaptateurs', label: 'Adaptateurs', icon: 'puzzle', blurb: 'Soumission, approbation et installation d’adaptateurs avec provenance.' },
+      ],
+    })
+  }
+  return groups
+}
+
+/** Groupes affichés dans le hub /admin (tout sauf l'espace de travail). */
+export function adminGroups(c: Capabilities): NavGroup[] {
+  return navGroups(c).filter(g => g.id !== 'travail')
+}
+
+export function findNav(groups: NavGroup[], path: string): { group: NavGroup; item: NavItem } | null {
+  for (const group of groups) {
+    for (const item of group.items) {
+      if (item.to === path || (item.match && path.startsWith(item.match))) return { group, item }
+    }
+  }
+  return null
+}

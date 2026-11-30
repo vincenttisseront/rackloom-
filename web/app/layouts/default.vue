@@ -3,51 +3,40 @@ const session = useSession()
 const api = useApi()
 const route = useRoute()
 
-const isAdmin = computed(() => hasRole(session.value, 'platform_admin'))
-const isPublisher = computed(() => hasRole(session.value, 'template_publisher'))
-const isAuthor = computed(() => hasRole(session.value, 'template_author'))
-const isAuditor = computed(() => hasRole(session.value, 'auditor'))
-const canConnectors = computed(() =>
-  isAdmin.value
-  || hasRole(session.value, 'connector_admin')
-  || hasRole(session.value, 'project_admin'),
-)
+const caps = computed(() => capabilities(session.value))
+const groups = computed(() => navGroups(caps.value))
+const current = computed(() => findNav(groups.value, route.path))
+// Fil d'Ariane des sections de plateforme ; les pages projet ont déjà le leur (.crumbs).
+const trail = computed(() => {
+  const hit = current.value
+  if (!hit || !hit.group.title) return null
+  return hit
+})
 
 // Tracés d'icônes (24 × 24, trait) : décoratifs, le libellé porte le sens.
 const ICONS: Record<string, string> = {
   home: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z',
   deps: 'M6 3v6m0 6v6M6 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zm12-6a3 3 0 1 0 0 6 3 3 0 0 0 0-6zm0 6v3a3 3 0 0 1-3 3H9',
   atelier: 'M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z',
-  admin: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm7.4-3a7.4 7.4 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7.5 7.5 0 0 0-2-1.2L14.5 3h-5l-.4 2.6a7.5 7.5 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7.4 7.4 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7.5 7.5 0 0 0 2 1.2l.4 2.6h5l.4-2.6a7.5 7.5 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z',
+  layers: 'M12 3 3 8l9 5 9-5zM3 13l9 5 9-5M3 17.5l9 5 9-5',
+  image: 'M4 5h16v14H4zM4 15l4-4 4 4 3-3 5 5M15 9.5h.01',
+  flag: 'M5 21V4m0 0h11l-2 4 2 4H5',
+  server: 'M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01',
+  spark: 'M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6',
+  stack: 'M4 6h16M4 12h16M4 18h16M8 6v12',
+  plug: 'M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4',
+  users: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M17 3.5a4 4 0 0 1 0 7.5M22 21a7 7 0 0 0-4-6.3',
+  key: 'M15 7a4 4 0 1 1-3.9 4.9L4 19v2h3v-2h2v-2h2l1.1-1.1A4 4 0 0 1 15 7zm1.5 1.5h.01',
+  id: 'M3 5h18v14H3zM8 11a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM5 16a3 3 0 0 1 6 0M14 9h4M14 13h4',
+  scale: 'M12 3v18M7 21h10M5 7h14M5 7l-3 6a3 3 0 0 0 6 0zM19 7l-3 6a3 3 0 0 0 6 0z',
   audit: 'M9 12l2 2 4-4M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z',
-  chev: 'M9 6l6 6-6 6',
+  update: 'M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5',
+  pulse: 'M3 12h4l3-8 4 16 3-8h4',
+  box: 'M3 7.5 12 3l9 4.5v9L12 21l-9-4.5zM3 7.5l9 4.5 9-4.5M12 12v9',
+  puzzle: 'M10 3h4v3a2 2 0 1 0 4 0V3h3v7h-3a2 2 0 1 0 0 4h3v7h-7v-3a2 2 0 1 0-4 0v3H3v-7h3a2 2 0 1 0 0-4H3V3z',
   menu: 'M4 7h16M4 12h16M4 17h16',
   close: 'M6 6l12 12M18 6 6 18',
 }
-
-const adminLinks = computed(() => {
-  const items: { to: string; label: string }[] = []
-  if (isPublisher.value || canConnectors.value || isAdmin.value) items.push({ to: '/admin', label: "Vue d'ensemble" })
-  if (isPublisher.value) items.push({ to: '/admin/templates', label: 'Templates' }, { to: '/admin/images', label: "Fabrique d'images" })
-  if (canConnectors.value) items.push({ to: '/admin/connecteurs', label: 'Connecteurs' })
-  if (isAdmin.value) {
-    items.push(
-      { to: '/admin/environnements', label: 'Environnements' },
-      { to: '/admin/gouvernance', label: 'Gouvernance' },
-      { to: '/admin/identites', label: 'Identités' },
-      { to: '/admin/sso', label: 'SSO OIDC' },
-      { to: '/admin/bundles', label: 'Bundles hors ligne' },
-      { to: '/admin/telemetry', label: 'Télémétrie' },
-      { to: '/admin/adaptateurs', label: 'Adaptateurs' },
-      { to: '/admin/mise-a-jour', label: "Mise à jour de l'appliance" },
-    )
-  }
-  return items
-})
-
-const inAdmin = computed(() => route.path === '/admin' || route.path.startsWith('/admin/'))
-const adminOpen = ref(inAdmin.value)
-watch(inAdmin, (v) => { if (v) adminOpen.value = true })
 
 const menuOpen = ref(false)
 watch(() => route.fullPath, () => { menuOpen.value = false })
@@ -89,43 +78,15 @@ async function logout() {
       <aside id="barre-laterale" class="sidebar" :class="{ open: menuOpen }" @keydown.esc="menuOpen = false">
         <NuxtLink to="/" class="brand brand-desktop"><img src="/rackloom-mark.svg" alt="" width="28" height="28" class="brand-mark">Rackloom</NuxtLink>
         <nav class="side-nav" aria-label="Navigation principale">
-          <div class="nav-group">
-            <ul>
-              <li>
-                <NuxtLink to="/"><svg viewBox="0 0 24 24" aria-hidden="true"><path :d="ICONS.home" /></svg>Accueil</NuxtLink>
-              </li>
-              <li>
-                <NuxtLink to="/dependances"><svg viewBox="0 0 24 24" aria-hidden="true"><path :d="ICONS.deps" /></svg>Dépendances</NuxtLink>
-              </li>
-              <li v-if="isAuthor || isPublisher || isAdmin">
-                <NuxtLink to="/atelier" :class="{ active: route.path.startsWith('/atelier') }"><svg viewBox="0 0 24 24" aria-hidden="true"><path :d="ICONS.atelier" /></svg>Atelier</NuxtLink>
-              </li>
-            </ul>
-          </div>
-
-          <div v-if="adminLinks.length || isAuditor || isAdmin" class="nav-group">
-            <span class="nav-group-title">Plateforme</span>
-            <ul>
-              <li v-if="adminLinks.length">
-                <button
-                  type="button"
-                  class="nav-toggle"
-                  :aria-expanded="adminOpen"
-                  aria-controls="nav-administration"
-                  @click="adminOpen = !adminOpen"
-                >
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="ICONS.admin" /></svg>
-                  Administration
-                  <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICONS.chev" /></svg>
-                </button>
-                <ul v-show="adminOpen" id="nav-administration" class="nav-sub">
-                  <li v-for="l in adminLinks" :key="l.to">
-                    <NuxtLink :to="l.to">{{ l.label }}</NuxtLink>
-                  </li>
-                </ul>
-              </li>
-              <li v-if="isAuditor || isAdmin">
-                <NuxtLink to="/audit"><svg viewBox="0 0 24 24" aria-hidden="true"><path :d="ICONS.audit" /></svg>Audit</NuxtLink>
+          <div v-for="g in groups" :key="g.id" class="nav-group" :data-testid="`nav-${g.id}`">
+            <span v-if="g.title" :id="`nav-title-${g.id}`" class="nav-group-title">{{ g.title }}</span>
+            <ul :aria-labelledby="g.title ? `nav-title-${g.id}` : undefined">
+              <li v-for="item in g.items" :key="item.to">
+                <NuxtLink
+                  :to="item.to"
+                  :class="{ active: current?.item.to === item.to }"
+                  :aria-current="current?.item.to === item.to ? 'page' : undefined"
+                ><svg viewBox="0 0 24 24" aria-hidden="true"><path :d="ICONS[item.icon || 'home']" /></svg>{{ item.label }}</NuxtLink>
               </li>
             </ul>
           </div>
@@ -139,6 +100,12 @@ async function logout() {
     </template>
 
     <main id="contenu" :key="route.path" tabindex="-1">
+      <nav v-if="session && trail" class="trail" aria-label="Fil d’Ariane" data-testid="trail">
+        <NuxtLink v-if="caps.admin || caps.publisher || caps.connectors" :to="`/admin#${trail.group.id}`">{{ trail.group.title }}</NuxtLink>
+        <span v-else>{{ trail.group.title }}</span>
+        <span aria-hidden="true"> › </span>
+        <span aria-current="page">{{ trail.item.label }}</span>
+      </nav>
       <slot />
     </main>
   </div>

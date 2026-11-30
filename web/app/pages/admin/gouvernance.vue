@@ -65,7 +65,7 @@ async function closeEmergency() {
   <div>
     <div class="page-head">
       <div>
-        <h1>Administration › Gouvernance</h1>
+        <h1>Gouvernance</h1>
         <p class="small muted">
           Politiques versionnées (F10), droits temporaires (F11), accès d'urgence (F14).
           Configurer un connecteur ne révèle jamais un secret existant (F13).
