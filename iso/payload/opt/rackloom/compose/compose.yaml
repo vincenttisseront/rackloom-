@@ -12,6 +12,14 @@ x-hardened: &hardened
   restart: unless-stopped
   tmpfs: ["/tmp:rw,noexec,nosuid,size=64m"]
 
+x-egress-env: &egress-env
+  # ADR-0013 : toute sortie HTTP(S) de l'API et du worker passe par le relais, qui n'ouvre
+  # que les endpoints approuvés. Les services internes restent en accès direct.
+  HTTPS_PROXY: http://egress:3128
+  HTTP_PROXY: http://egress:3128
+  NO_PROXY: localhost,127.0.0.1,postgres,launcher,api,caddy,ollama,dex
+  no_proxy: localhost,127.0.0.1,postgres,launcher,api,caddy,ollama,dex
+
 x-backend-env: &backend-env
   RACKLOOM_PROFILE: production
   RACKLOOM_PUBLIC_ORIGIN: ${RACKLOOM_PUBLIC_ORIGIN}
@@ -108,11 +116,14 @@ services:
     image: rackloom/backend:${RACKLOOM_IMAGE_TAG:?}
     networks: [core]
     environment:
-      <<: *backend-env
+      <<: [*backend-env, *egress-env]
       RACKLOOM_DATABASE_URL: postgresql://rackloom_api@postgres:5432/rackloom
       RACKLOOM_DATABASE_PASSWORD_FILE: /run/secrets/pg_api
+      RACKLOOM_EGRESS_ALLOW_FILE: /var/lib/rackloom/egress/allow.json
     secrets: [pg_api]
     volumes:
+      # ADR-0013 : l'API écrit la liste des endpoints approuvés, lue par le relais.
+      - egress-allow:/var/lib/rackloom/egress
       - keys-api:/run/rackloom-keys:ro
       - artifacts:/var/lib/rackloom/artifacts:ro
       - audit-export:/var/lib/rackloom/audit-export
@@ -147,7 +158,7 @@ services:
     command: ["python", "-m", "rackloom.worker.main"]
     networks: [core]
     environment:
-      <<: *backend-env
+      <<: [*backend-env, *egress-env]
       RACKLOOM_DATABASE_URL: postgresql://rackloom_worker@postgres:5432/rackloom
       RACKLOOM_DATABASE_PASSWORD_FILE: /run/secrets/pg_worker
       RACKLOOM_LAUNCHER_MODE: socket
@@ -162,6 +173,18 @@ services:
     depends_on:
       postgres: {condition: service_healthy}
       launcher: {condition: service_started}
+
+  # ADR-0013 : relais de sortie, seul service de la pile relié au réseau egress. Il n'ouvre que
+  # les endpoints approuvés (vCenter, Ollama, Rudder), sans base ni secret.
+  egress:
+    <<: *hardened
+    image: rackloom/backend:${RACKLOOM_IMAGE_TAG:?}
+    command: ["python", "-m", "rackloom.egress"]
+    networks: [core, egress]
+    environment:
+      RACKLOOM_EGRESS_ALLOW_FILE: /var/lib/rackloom/egress/allow.json
+    volumes:
+      - egress-allow:/var/lib/rackloom/egress:ro
 
   launcher:
     <<: *hardened
@@ -187,6 +210,8 @@ x-isolated: &isolated
 networks:
   edge: {name: rackloom_edge}
   core: {<<: *isolated, name: rackloom_core}
+  # Sortie routée (NAT) : seul le relais egress y est attaché.
+  egress: {name: rackloom_egress}
 
 volumes:
   pgdata: {name: rackloom_pgdata}
@@ -198,6 +223,7 @@ volumes:
   workspaces: {name: rackloom_workspaces}
   tfstate: {name: rackloom_tfstate}
   launcher-sock: {name: rackloom_launcher_sock}
+  egress-allow: {name: rackloom_egress_allow}
   caddy-data: {name: rackloom_caddy_data}
   caddy-config: {name: rackloom_caddy_config}
 

@@ -28,13 +28,20 @@ def _stored(conn: Conn) -> dict[str, Any]:
     return dict(row["value"]) if row else {}
 
 
+def configured_model(conn: Conn) -> str:
+    """Modèle choisi dans Administration › Assistant IA, sinon celui de l'environnement de la pile."""
+    row = conn.execute("SELECT config FROM connectors WHERE slug = 'ollama' AND kind = 'model'").fetchone()
+    model = ((row or {}).get("config") or {}).get("model")
+    return str(model) if model else get_settings().ollama_model
+
+
 def routing_config(conn: Conn) -> dict[str, Any]:
     """Configuration de routage (sans secret). Modèles locaux uniquement."""
-    settings = get_settings()
+    default_model = configured_model(conn)
     stored = _stored(conn)
     models = stored.get("models") or {
-        "draft": settings.ollama_model,
-        "analysis": settings.ollama_model,
+        "draft": default_model,
+        "analysis": default_model,
     }
     disabled_roles = set(stored.get("disabled_roles") or [])
     routes = {}
@@ -44,7 +51,7 @@ def routing_config(conn: Conn) -> dict[str, Any]:
         routes[task] = {
             "task": task,
             "role": role,
-            "model": models.get(role) or settings.ollama_model,
+            "model": models.get(role) or default_model,
             "timeout_seconds": meta["timeout_seconds"],
             "available": available,
             "reason": None if available else f"modèle « {role} » indisponible",

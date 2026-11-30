@@ -2,7 +2,7 @@ import { expect, login, logout, press, setAssistant, test } from './helpers'
 
 test('F48 — modèle d\'analyse indisponible : bandeau, formulaire intact', async ({ page }) => {
   await login(page, 'admin')
-  await page.goto('/admin/connecteurs')
+  await page.goto('/admin/assistant')
   const card = page.getByTestId('assistant-admin')
   await card.getByTestId('analysis-disabled').check()
   await press(card.getByTestId('assistant-save'))
@@ -19,7 +19,7 @@ test('F48 — modèle d\'analyse indisponible : bandeau, formulaire intact', asy
 
   // Remettre l'analyse disponible pour les autres specs.
   await login(page, 'admin')
-  await page.goto('/admin/connecteurs')
+  await page.goto('/admin/assistant')
   const card2 = page.getByTestId('assistant-admin')
   await card2.getByTestId('analysis-disabled').uncheck()
   await press(card2.getByTestId('assistant-save'))

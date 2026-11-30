@@ -2006,6 +2006,104 @@ def handle_rudder_import(r: JobContext) -> None:
         )
 
 
+def handle_inventory_refresh(r: JobContext) -> None:
+    """Collecte d'inventaire vCenter en lecture seule. Le worker seul révèle le mot de passe ;
+    l'appel REST a lieu hors transaction (invariant 15). Fictif : fixture `inventory.yaml`."""
+    from .. import audit, inventory, secrets
+    from ..config import get_settings
+    from ..connectors import vsphere
+
+    def _fail(conn: Conn, connector_id: Any, code: str, message: str) -> None:
+        if connector_id is not None:
+            inventory.record_failure(conn, connector_id, message)
+        r.fenced(
+            conn,
+            "state = 'failed', finished_at = now(), result = %s, blocked_reason = %s",
+            (Jsonb({"error": code, "message": message, "write": False}), code),
+        )
+        r.event(conn, "inventory.failed", {"message": f"Collecte d'inventaire : {message}", "code": code},
+                severity="error")
+
+    with r.tx() as conn:
+        ctx = _load(conn, r.job)
+        _admit(r, conn, ctx)
+        payload = r.job["payload"] or {}
+        connector = (
+            conn.execute("SELECT * FROM connectors WHERE id = %s", (UUID(str(payload["connector_id"])),)).fetchone()
+            if payload.get("connector_id")
+            else None
+        )
+        if connector is None or connector["kind"] != "vsphere":
+            _fail(conn, None, "not_configured", "connecteur vCenter introuvable")
+            raise Refused("not_configured")
+        if connector["mode"] == "simulated":
+            fixture = inventory.load_fixture(get_settings().fixtures_dir / "inventory.yaml")
+            items, simulated = fixture["items"], True
+        else:
+            simulated = False
+            cfg = connector["config"] or {}
+            url, username = cfg.get("url"), cfg.get("username")
+            if not url:
+                _fail(conn, connector["id"], "not_configured", vsphere.REASONS["not_configured"])
+                raise Refused("not_configured")
+            host_name, port = vsphere.endpoint(str(url))
+            ep = conn.execute(
+                "SELECT ca_bundle_pem FROM approved_endpoints WHERE connector_id = %s AND scheme = 'https' "
+                "AND host = %s AND port = %s",
+                (connector["id"], host_name, port),
+            ).fetchone()
+            if ep is None:
+                _fail(conn, connector["id"], "endpoint_not_approved", vsphere.REASONS["endpoint_not_approved"])
+                raise Refused("endpoint_not_approved")
+            ref = (connector["secret_refs"] or {}).get("password")
+            if not username or not ref:
+                _fail(conn, connector["id"], "credentials_missing", vsphere.REASONS["credentials_missing"])
+                raise Refused("credentials_missing")
+            try:
+                password = secrets.reveal(conn, str(ref)).decode("utf-8")
+            except Exception as exc:  # noqa: BLE001 — secret illisible
+                _fail(conn, connector["id"], "credentials_missing", "mot de passe du vCenter illisible")
+                raise Refused("credentials_missing") from exc
+            ca_pem = ep["ca_bundle_pem"]
+        r.step(conn, "Connexion au vCenter", "succeeded", simulated=simulated)
+
+    if not simulated:
+        try:
+            items = vsphere.collect_inventory(str(url), str(username), password, ca_pem)
+        except vsphere.VsphereError as exc:
+            with r.tx() as conn:
+                _fail(conn, connector["id"], exc.code, exc.message)
+            raise Refused(exc.code) from None
+        finally:
+            password = ""  # ne pas conserver le secret en clair
+
+    with r.tx() as conn:
+        snapshot = inventory.record_snapshot(conn, connector["id"], items)
+        counts: dict[str, int] = {}
+        for item in items:
+            counts[item["kind"]] = counts.get(item["kind"], 0) + 1
+        label = ", ".join(f"{n} {k}" for k, n in sorted(counts.items()))
+        r.step(conn, "Inventaire enregistré", "succeeded", simulated=simulated, summary={"counts": counts})
+        r.fenced(
+            conn,
+            "state = 'succeeded', finished_at = now(), result = %s",
+            (Jsonb({"snapshot_id": str(snapshot), "items": len(items), "counts": counts, "simulated": simulated,
+                    "message": f"{len(items)} éléments collectés ({label})", "write": False}),),
+        )
+        r.event(conn, "inventory.refreshed", {"message": f"Inventaire collecté : {len(items)} éléments",
+                                               "snapshot_id": str(snapshot), "items": len(items),
+                                               "simulated": simulated})
+        audit.record(
+            conn,
+            actor_type="worker",
+            actor_id=r.worker_id,
+            action="inventory.refresh",
+            outcome="ok",
+            targets={"connector": connector["slug"], "job_id": str(r.job["id"])},
+            versions={"snapshot": str(snapshot)},
+        )
+
+
 def handle_vm_restore(r: JobContext) -> None:
     """F40 : restauration simulée en réseau de quarantaine (pas de labo réel)."""
     from .. import restore as restore_mod
@@ -2587,6 +2685,7 @@ HANDLERS = {
     "drift_scan": handle_drift_scan,
     "compliance_scan": handle_compliance_scan,
     "rudder_import": handle_rudder_import,
+    "inventory_refresh": handle_inventory_refresh,
     "vm_restore": handle_vm_restore,
     "service_restart": handle_service_restart,
     "lease_retire": handle_lease_retire,

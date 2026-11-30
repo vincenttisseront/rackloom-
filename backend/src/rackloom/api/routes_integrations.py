@@ -1,0 +1,533 @@
+"""Écrans guidés d'administration : vCenter (inventaire) et Ollama externe (assistant).
+
+Mêmes règles que les routes génériques des connecteurs : administrateur de plateforme,
+réauthentification fraîche pour toute écriture, secret en écriture seule (jamais renvoyé),
+URL enregistrée comme endpoint approuvé, audit. Aucun appel externe pendant une transaction
+(invariant 15) : les tests lisent la configuration, la ferment, appellent, puis enregistrent.
+La collecte d'inventaire est un job du worker, seul à pouvoir révéler le mot de passe.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import ssl
+from datetime import UTC, datetime
+from typing import Any
+from urllib.parse import urlsplit
+from uuid import UUID
+
+import httpx
+from fastapi import APIRouter, Body, Depends, Request
+from pydantic import ValidationError
+
+from .. import audit, egress, secrets
+from ..config import get_settings
+from ..connectors import capabilities_for, circuit, vsphere
+from ..db import Conn, Jsonb
+from ..errors import ApiError
+from ..identity import reauth
+from ..identity.authz import require_admin
+from ..ids import uuid7
+from .deps import csrf_guard, unit_of_work
+from .views import iso
+
+router = APIRouter(tags=["administration"], dependencies=[Depends(csrf_guard)])
+
+VCENTER_SLUG = "vcenter"
+OLLAMA_SLUG = "ollama"
+PASSWORD = "password"  # noqa: S105 — nom de la référence, pas une valeur
+MODEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$")
+
+
+def _only(body: dict[str, Any], allowed: set[str]) -> None:
+    extra = set(body) - allowed
+    if extra:
+        raise ApiError(422, "unknown_field", f"champ « {sorted(extra)[0]} » refusé", field=f"/{sorted(extra)[0]}")
+
+
+def _ensure_connector(conn: Conn, slug: str, kind: str) -> dict[str, Any]:
+    row = conn.execute("SELECT * FROM connectors WHERE slug = %s", (slug,)).fetchone()
+    if row is not None:
+        if row["kind"] != kind or row["mode"] != "real":
+            raise ApiError(409, "connector_conflict", f"un connecteur « {slug} » d'un autre type existe déjà")
+        return row
+    created: dict[str, Any] = conn.execute(  # type: ignore[assignment]
+        "INSERT INTO connectors (id, slug, kind, mode, capabilities) VALUES (%s, %s, %s, 'real', %s) RETURNING *",
+        (uuid7(), slug, kind, Jsonb(capabilities_for(kind, "real"))),
+    ).fetchone()
+    return created
+
+
+def _endpoint_ca(conn: Conn, connector_id: UUID, scheme: str, host: str, port: int) -> dict[str, Any] | None:
+    return conn.execute(
+        "SELECT ca_bundle_pem FROM approved_endpoints WHERE connector_id = %s AND scheme = %s "
+        "AND host = %s AND port = %s",
+        (connector_id, scheme, host, port),
+    ).fetchone()
+
+
+def _approve(conn: Conn, connector_id: UUID, scheme: str, host: str, port: int, ca_pem: str | None) -> bool:
+    """Enregistre l'endpoint ; une CA fournie remplace la précédente, sinon la CA déjà importée est gardée."""
+    if ca_pem is not None:
+        conn.execute(
+            "INSERT INTO approved_endpoints (id, connector_id, scheme, host, port, ca_bundle_pem) "
+            "VALUES (%s, %s, %s, %s, %s, %s) ON CONFLICT (connector_id, scheme, host, port) "
+            "DO UPDATE SET ca_bundle_pem = EXCLUDED.ca_bundle_pem",
+            (uuid7(), connector_id, scheme, host, port, ca_pem),
+        )
+    else:
+        conn.execute(
+            "INSERT INTO approved_endpoints (id, connector_id, scheme, host, port) VALUES (%s, %s, %s, %s, %s) "
+            "ON CONFLICT (connector_id, scheme, host, port) DO NOTHING",
+            (uuid7(), connector_id, scheme, host, port),
+        )
+    ep = _endpoint_ca(conn, connector_id, scheme, host, port)
+    return bool(ep and ep["ca_bundle_pem"])
+
+
+def _job_view(job: dict[str, Any] | None) -> dict[str, Any] | None:
+    if job is None:
+        return None
+    result = job["result"] or {}
+    return {
+        "id": str(job["id"]),
+        "state": job["state"],
+        "created_at": iso(job["created_at"]),
+        "finished_at": iso(job["finished_at"]),
+        "message": result.get("message"),
+        "code": result.get("error"),
+        "items": result.get("items"),
+        "counts": result.get("counts"),
+    }
+
+
+# --- vCenter -----------------------------------------------------------------------------------
+
+
+def _vcenter_row(conn: Conn) -> dict[str, Any] | None:
+    return conn.execute("SELECT * FROM connectors WHERE slug = %s AND kind = 'vsphere'", (VCENTER_SLUG,)).fetchone()
+
+
+def vcenter_summary(conn: Conn) -> dict[str, Any]:
+    """Résumé sans secret, aussi exposé par /platform/status (tuile d'accueil, premiers pas)."""
+    row = _vcenter_row(conn)
+    if row is None:
+        return {"configured": False, "credentials": False, "last_test": None, "mode": None}
+    cfg = row["config"] or {}
+    return {
+        "configured": bool(cfg.get("url")),
+        "credentials": bool(cfg.get("username")) and PASSWORD in (row["secret_refs"] or {}),
+        "last_test": (row["last_test_result"] or {}).get("status"),
+        "mode": row["mode"],
+    }
+
+
+def _vcenter_view(conn: Conn) -> dict[str, Any]:
+    row = _vcenter_row(conn)
+    simulated = [
+        r["slug"]
+        for r in conn.execute("SELECT slug FROM connectors WHERE kind = 'vsphere' AND mode = 'simulated'").fetchall()
+    ]
+    view: dict[str, Any] = {
+        **vcenter_summary(conn),
+        "simulated_connectors": simulated,
+        "connector": None,
+        "inventory": None,
+        "collection": None,
+    }
+    if row is None:
+        return view
+    cfg = row["config"] or {}
+    ca = None
+    if cfg.get("url"):
+        host, port = vsphere.endpoint(cfg["url"])
+        ca = _endpoint_ca(conn, row["id"], "https", host, port)
+    view["connector"] = {
+        "id": str(row["id"]),
+        "slug": row["slug"],
+        "url": cfg.get("url"),
+        "username": cfg.get("username"),
+        "ca_imported": bool(ca and ca["ca_bundle_pem"]),
+        "password": "défini" if PASSWORD in (row["secret_refs"] or {}) else None,
+        "capabilities": row["capabilities"],
+        "circuit": {**circuit.summary(row), "opened_at": iso(row.get("circuit_opened_at"))},
+        "last_test_at": iso(row["last_test_at"]),
+        "last_test_result": row["last_test_result"],
+    }
+    snap = conn.execute(
+        "SELECT * FROM inventory_snapshots WHERE connector_id = %s ORDER BY observed_at DESC LIMIT 1", (row["id"],)
+    ).fetchone()
+    ok = conn.execute(
+        "SELECT * FROM inventory_snapshots WHERE connector_id = %s AND status = 'ok' ORDER BY observed_at DESC LIMIT 1",
+        (row["id"],),
+    ).fetchone()
+    if snap is not None:
+        counts = {}
+        if ok is not None:
+            counts = {
+                r["kind"]: r["n"]
+                for r in conn.execute(
+                    "SELECT kind, count(*) AS n FROM inventory_items WHERE snapshot_id = %s GROUP BY kind",
+                    (ok["id"],),
+                ).fetchall()
+            }
+        age = (datetime.now(UTC) - ok["observed_at"]).total_seconds() if ok else None
+        view["inventory"] = {
+            "observed_at": iso(ok["observed_at"]) if ok else None,
+            "item_count": ok["item_count"] if ok else 0,
+            "counts": counts,
+            "stale": age is None or age > get_settings().inventory_max_age_hours * 3600,
+            "last_error": (
+                {"at": iso(snap["observed_at"]), "message": snap["error"]} if snap["status"] == "error" else None
+            ),
+        }
+    job = conn.execute(
+        "SELECT * FROM jobs WHERE kind = 'inventory_refresh' AND payload->>'connector_id' = %s "
+        "ORDER BY created_at DESC LIMIT 1",
+        (str(row["id"]),),
+    ).fetchone()
+    view["collection"] = _job_view(job)
+    return view
+
+
+@router.get("/admin/vcenter")
+def get_vcenter(request: Request) -> dict[str, Any]:
+    with unit_of_work(request) as u:
+        require_admin(u.p)
+        return _vcenter_view(u.conn)
+
+
+@router.put("/admin/vcenter")
+def put_vcenter(request: Request, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    """Enregistre l'URL, le compte, la CA (facultative) et le mot de passe (facultatif, écriture seule)."""
+    _only(body, {"url", "username", "ca_pem", "password"})
+    password = body.get("password")
+    if password is not None and (not isinstance(password, str) or not password or len(password) > 4096):
+        raise ApiError(422, "invalid_secret", "mot de passe attendu", field="/password")
+    ca_pem = body.get("ca_pem")
+    if isinstance(ca_pem, str) and not ca_pem.strip():
+        ca_pem = None
+    try:
+        cfg = vsphere.VsphereConfig.model_validate(
+            {"url": body.get("url"), "username": body.get("username"), "ca_pem": ca_pem}
+        )
+    except ValidationError as exc:
+        err = exc.errors()[0]
+        field = "/" + "/".join(str(p) for p in err["loc"])
+        raise ApiError(422, "invalid_config", str(err["msg"]).removeprefix("Value error, "), field=field) from None
+    if cfg.url is None:
+        raise ApiError(422, "invalid_config", "URL du vCenter requise (https://hôte[:port])", field="/url")
+    if cfg.username is None:
+        raise ApiError(422, "invalid_config", "compte de lecture requis", field="/username")
+    with unit_of_work(request, write=True) as u:
+        require_admin(u.p)
+        reauth.require_fresh(u.p, action="configurer le vCenter")
+        row = _ensure_connector(u.conn, VCENTER_SLUG, "vsphere")
+        host, port = vsphere.endpoint(cfg.url)
+        ca_imported = _approve(u.conn, row["id"], "https", host, port, cfg.ca_pem)
+        refs = dict(row["secret_refs"] or {})
+        if password is not None:
+            ref = f"secret://connectors/{row['slug']}/{PASSWORD}"
+            secrets.put(u.conn, ref, password.encode(), u.p.user_id)
+            refs[PASSWORD] = ref
+        config = {"url": cfg.url, "username": cfg.username, "ca_imported": ca_imported}
+        row = u.conn.execute(  # type: ignore[assignment]
+            "UPDATE connectors SET config = %s, secret_refs = %s, config_version = config_version + 1, "
+            "capabilities = %s WHERE id = %s RETURNING *",
+            (Jsonb(config), Jsonb(refs), Jsonb(capabilities_for("vsphere", "real")), row["id"]),
+        ).fetchone()
+        audit.record(
+            u.conn,
+            actor_type="user",
+            actor_id=str(u.p.user_id),
+            action="connector.update",
+            outcome="ok",
+            targets={"connector": row["slug"], "url": cfg.url, "secret_changed": password is not None},
+            versions={"config_version": row["config_version"]},
+            request_id=u.request_id,
+        )
+        egress.sync_allowlist(u.conn)
+        return _vcenter_view(u.conn)
+
+
+def _record_test(request: Request, slug: str, result: dict[str, Any]) -> None:
+    with unit_of_work(request, write=True) as u:
+        require_admin(u.p)
+        row = u.conn.execute("SELECT * FROM connectors WHERE slug = %s", (slug,)).fetchone()
+        if row is None:
+            return
+        u.conn.execute(
+            "UPDATE connectors SET last_test_at = now(), last_test_result = %s WHERE id = %s",
+            (Jsonb(result), row["id"]),
+        )
+        if result["status"] == "failed":
+            circuit.record_failure(
+                u.conn,
+                row["id"],
+                str(result.get("message") or "test échoué"),
+                actor_type="user",
+                actor_id=str(u.p.user_id),
+            )
+        elif result["status"] == "ok":
+            circuit.note_success(
+                u.conn, row["id"], actor_type="user", actor_id=str(u.p.user_id), request_id=u.request_id
+            )
+        audit.record(
+            u.conn,
+            actor_type="user",
+            actor_id=str(u.p.user_id),
+            action="connector.test",
+            outcome=str(result["status"]),
+            targets={"connector": slug},
+            request_id=u.request_id,
+        )
+
+
+@router.post("/admin/vcenter/test")
+def test_vcenter(request: Request) -> dict[str, Any]:
+    with unit_of_work(request, write=True) as u:
+        require_admin(u.p)
+        row = _vcenter_row(u.conn)
+        url = ((row or {}).get("config") or {}).get("url")
+        ca: dict[str, Any] | None = None
+        if row is not None and url:
+            host, port = vsphere.endpoint(url)
+            ca = _endpoint_ca(u.conn, row["id"], "https", host, port)
+    # Transaction refermée : la négociation TLS n'a lieu qu'ensuite (invariant 15).
+    if row is None or not url:
+        result = vsphere.failure("not_configured")
+    elif ca is None:
+        result = vsphere.failure("endpoint_not_approved")
+    else:
+        result = vsphere.test_connection(host, port, ca["ca_bundle_pem"])
+    result["at"] = datetime.now(UTC).isoformat()
+    if row is not None:
+        _record_test(request, VCENTER_SLUG, result)
+    return result
+
+
+def enqueue_inventory_refresh(conn: Conn, principal: Any, row: dict[str, Any], request_id: str | None) -> dict:
+    """Met en file une collecte (classe read) ; une collecte déjà en file ou en cours est renvoyée telle quelle."""
+    from ..executions import queue
+
+    running = conn.execute(
+        "SELECT * FROM jobs WHERE kind = 'inventory_refresh' AND payload->>'connector_id' = %s "
+        "AND state IN ('queued', 'leased', 'running') ORDER BY created_at DESC LIMIT 1",
+        (str(row["id"]),),
+    ).fetchone()
+    if running is not None:
+        return running
+    job = queue.enqueue(
+        conn,
+        kind="inventory_refresh",
+        payload={"connector_id": str(row["id"]), "requested_by": str(principal.user_id)},
+        idempotency_key=f"inventory_refresh:{row['id']}:{uuid7()}",
+    )
+    audit.record(
+        conn,
+        actor_type="user",
+        actor_id=str(principal.user_id),
+        action="inventory.refresh_queued",
+        outcome="ok",
+        targets={"connector": row["slug"], "job_id": str(job["id"])},
+        request_id=request_id,
+    )
+    return job
+
+
+@router.post("/admin/vcenter/collect")
+def collect_vcenter(request: Request) -> dict[str, Any]:
+    with unit_of_work(request, write=True) as u:
+        require_admin(u.p)
+        row = _vcenter_row(u.conn)
+        summary = vcenter_summary(u.conn)
+        if row is None or not summary["configured"]:
+            raise ApiError(409, "not_configured", vsphere.REASONS["not_configured"])
+        if not summary["credentials"]:
+            raise ApiError(409, "credentials_missing", vsphere.REASONS["credentials_missing"])
+        if circuit.summary(row)["state"] == "open":
+            raise ApiError(409, "circuit_open", "disjoncteur ouvert : testez la connexion pour le refermer")
+        job = enqueue_inventory_refresh(u.conn, u.p, row, u.request_id)
+        return {"collection": _job_view(job)}
+
+
+# --- Ollama externe ----------------------------------------------------------------------------
+
+
+def _ollama_url(value: Any) -> tuple[str, str, str, int]:
+    if not isinstance(value, str) or not value.strip():
+        raise ApiError(
+            422, "invalid_config", "URL d'Ollama requise, par exemple http://ia.exemple.lan:11434", field="/url"
+        )
+    parts = urlsplit(value.strip())
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        raise ApiError(422, "invalid_config", "URL attendue sous la forme http(s)://hôte[:port]", field="/url")
+    if parts.username or parts.password or parts.query or parts.fragment or parts.path not in ("", "/"):
+        raise ApiError(
+            422, "invalid_config", "URL attendue sous la forme http(s)://hôte[:port], sans chemin", field="/url"
+        )
+    try:
+        port = parts.port or (443 if parts.scheme == "https" else 11434)
+    except ValueError:
+        raise ApiError(422, "invalid_config", "port invalide", field="/url") from None
+    host = parts.hostname.lower()
+    if host == "ollama.com" or host.endswith(".ollama.com"):
+        raise ApiError(
+            422, "cloud_refused", "service cloud refusé : l'assistant n'utilise qu'un modèle sur site", field="/url"
+        )
+    return f"{parts.scheme}://{host}:{port}", parts.scheme, host, port
+
+
+def _ollama_row(conn: Conn) -> dict[str, Any] | None:
+    return conn.execute("SELECT * FROM connectors WHERE slug = %s AND kind = 'model'", (OLLAMA_SLUG,)).fetchone()
+
+
+def ollama_summary(conn: Conn) -> dict[str, Any]:
+    row = _ollama_row(conn)
+    cfg = (row or {}).get("config") or {}
+    settings = get_settings()
+    return {
+        "ollama_configured": bool(cfg.get("url") or settings.ollama_url),
+        "model": cfg.get("model") or (settings.ollama_model if settings.ollama_url else None),
+    }
+
+
+def _ollama_view(conn: Conn) -> dict[str, Any]:
+    from .. import chat
+
+    row = _ollama_row(conn)
+    cfg = (row or {}).get("config") or {}
+    assistant = chat.assistant_settings(conn)
+    settings = get_settings()
+    scheme = urlsplit(cfg["url"]).scheme if cfg.get("url") else None
+    return {
+        **ollama_summary(conn),
+        "url": cfg.get("url"),
+        "ca_imported": bool(cfg.get("ca_imported")),
+        "unencrypted": scheme == "http",
+        "from_environment": bool(settings.ollama_url) and not cfg.get("url"),
+        "last_test_at": iso(row["last_test_at"]) if row else None,
+        "last_test_result": row["last_test_result"] if row else None,
+        "assistant": {"adapter": assistant["adapter"], "available": assistant["available"]},
+        "profile": settings.profile,
+    }
+
+
+@router.get("/admin/ollama")
+def get_ollama(request: Request) -> dict[str, Any]:
+    with unit_of_work(request) as u:
+        require_admin(u.p)
+        return _ollama_view(u.conn)
+
+
+@router.put("/admin/ollama")
+def put_ollama(request: Request, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    _only(body, {"url", "model", "ca_pem"})
+    url, scheme, host, port = _ollama_url(body.get("url"))
+    model = body.get("model")
+    if not isinstance(model, str) or not MODEL_RE.match(model.strip()) or "://" in model:
+        raise ApiError(422, "invalid_model", "nom de modèle attendu, par exemple llama3.1:8b", field="/model")
+    ca_pem = body.get("ca_pem")
+    if isinstance(ca_pem, str) and not ca_pem.strip():
+        ca_pem = None
+    if ca_pem is not None:
+        if scheme != "https":
+            raise ApiError(422, "invalid_config", "une CA ne s'importe que pour une URL https", field="/ca_pem")
+        try:
+            ca_pem = vsphere.VsphereConfig.model_validate({"ca_pem": ca_pem}).ca_pem
+        except ValidationError as exc:
+            msg = str(exc.errors()[0]["msg"]).removeprefix("Value error, ")
+            raise ApiError(422, "invalid_config", msg, field="/ca_pem") from None
+    with unit_of_work(request, write=True) as u:
+        require_admin(u.p)
+        reauth.require_fresh(u.p, action="configurer l'assistant")
+        row = _ensure_connector(u.conn, OLLAMA_SLUG, "model")
+        ca_imported = _approve(u.conn, row["id"], scheme, host, port, ca_pem)
+        row = u.conn.execute(  # type: ignore[assignment]
+            "UPDATE connectors SET config = %s, config_version = config_version + 1 WHERE id = %s RETURNING *",
+            (Jsonb({"url": url, "model": model.strip(), "ca_imported": ca_imported}), row["id"]),
+        ).fetchone()
+        audit.record(
+            u.conn,
+            actor_type="user",
+            actor_id=str(u.p.user_id),
+            action="connector.update",
+            outcome="ok",
+            targets={"connector": row["slug"], "url": url, "model": model.strip()},
+            versions={"config_version": row["config_version"]},
+            request_id=u.request_id,
+        )
+        egress.sync_allowlist(u.conn)
+        return _ollama_view(u.conn)
+
+
+def ollama_failure(code: str, message: str) -> dict[str, Any]:
+    return {"status": "failed", "simulated": False, "code": code, "message": message}
+
+
+def probe_ollama(url: str, model: str, ca_pem: str | None, timeout: float = 10.0) -> dict[str, Any]:
+    """GET /api/tags : le serveur répond-il, et le modèle choisi est-il installé ?"""
+    verify: ssl.SSLContext | bool = vsphere.ssl_context(ca_pem) if url.startswith("https://") else True
+    try:
+        resp = httpx.get(f"{url}/api/tags", timeout=timeout, verify=verify)
+    except httpx.ProxyError:
+        return ollama_failure("proxy_refused", vsphere.REASONS["proxy_refused"])
+    except httpx.TimeoutException:
+        return ollama_failure("timeout", "délai dépassé : Ollama ne répond pas")
+    except httpx.ConnectError as exc:
+        if "CERTIFICATE_VERIFY_FAILED" in str(exc):
+            return ollama_failure("tls_untrusted", "certificat refusé : importez la CA du serveur Ollama")
+        return ollama_failure("unreachable", "Ollama injoignable : vérifiez l'adresse, le port et le pare-feu")
+    except httpx.HTTPError:
+        return ollama_failure("unreachable", "Ollama injoignable")
+    if resp.status_code in (502, 504) and "x-ollama" not in {k.lower() for k in resp.headers}:
+        return ollama_failure("unreachable", "Ollama injoignable : vérifiez l'adresse, le port et le pare-feu")
+    if resp.status_code == 403:
+        return ollama_failure("forbidden", "accès refusé (HTTP 403) par le relais de sortie ou par le serveur")
+    if resp.status_code != 200:
+        return ollama_failure("http_error", f"réponse inattendue d'Ollama (HTTP {resp.status_code})")
+    try:
+        payload = json.loads(resp.text)
+        names = sorted({str(m.get("name") or m.get("model")) for m in payload.get("models", [])})[:100]
+    except (ValueError, AttributeError, TypeError):
+        return ollama_failure("invalid_response", "réponse inattendue : ce serveur ne semble pas être Ollama")
+    present = model in names or f"{model}:latest" in names
+    if not present:
+        return {
+            "status": "failed",
+            "simulated": False,
+            "code": "model_missing",
+            "message": f"Ollama répond, mais le modèle « {model} » n'est pas installé (ollama pull {model})",
+            "models": names,
+            "model_present": False,
+        }
+    return {
+        "status": "ok",
+        "simulated": False,
+        "message": f"Ollama répond et le modèle « {model} » est installé",
+        "models": names,
+        "model_present": True,
+    }
+
+
+@router.post("/admin/ollama/test")
+def test_ollama(request: Request) -> dict[str, Any]:
+    with unit_of_work(request, write=True) as u:
+        require_admin(u.p)
+        row = _ollama_row(u.conn)
+        cfg = (row or {}).get("config") or {}
+        ca = None
+        if row is not None and cfg.get("url"):
+            parts = urlsplit(cfg["url"])
+            ca = _endpoint_ca(u.conn, row["id"], parts.scheme, parts.hostname or "", parts.port or 0)
+    if row is None or not cfg.get("url"):
+        result = ollama_failure("not_configured", "URL d'Ollama non configurée")
+    elif ca is None:
+        result = ollama_failure("endpoint_not_approved", "endpoint non approuvé : enregistrez de nouveau l'URL")
+    else:
+        result = probe_ollama(cfg["url"], cfg.get("model") or "", ca["ca_bundle_pem"])
+    result["at"] = datetime.now(UTC).isoformat()
+    if row is not None:
+        _record_test(request, OLLAMA_SLUG, result)
+    return result

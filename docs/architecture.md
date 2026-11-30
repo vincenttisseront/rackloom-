@@ -143,6 +143,7 @@ Règles vérifiées par `import-linter` dans `make test` :
 | N9 | runner vsphere | vCenter | 443/tcp | inventaire, suivi | 2 | identité d'inventaire en lecture seule |
 | N10 | runner ansible | VM gérées | 22/tcp | configuration et collecte | 2 | réseaux de gestion autorisés, ancre de clé d'hôte |
 | N11 | appliance | NTP, DNS internes | 123/udp, 53 | exploitation | 3 | configurés au premier boot |
+| N13 | api, worker → relais `egress` | vCenter, Ollama, Rudder approuvés | 443/tcp, 11434/tcp | test de connexion, inventaire en lecture seule, inférence | 0.4 | `HTTPS_PROXY` ; le relais n'ouvre que `approved_endpoints` (ADR-0013) ; seul `egress` est sur un réseau routé |
 | N12 | agents de télémétrie enrôlés | proxy → api | 443/tcp | métriques et journaux (F23) | backlog | mTLS client ; identité authentifiée prime sur le contenu ; quotas et rétention par projet |
 
 Aucun flux entrant vers PostgreSQL, Ollama, le launcher ou les runners. Les agents de télémétrie (F23) sont la seule extension d'écriture entrante hors WebUI/API authentifiée : mTLS, isolation projet, quotas.

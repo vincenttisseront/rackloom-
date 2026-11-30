@@ -76,6 +76,8 @@ class Settings(BaseSettings):
     ollama_url: str | None = None
     ollama_model: str = "llama3.1:8b"
     ollama_timeout_seconds: float = 30.0
+    # ADR-0013 : liste des endpoints approuvés lue par le relais de sortie. None = pas de relais.
+    egress_allow_file: Path | None = None
 
     # Lot 4 : base HTTP interne vers l'IdP (ex. http://dex:5556) pour discovery/token/jwks
     # depuis l'API Compose ; l'issuer public reste celui vu par le navigateur et dans `iss`.
