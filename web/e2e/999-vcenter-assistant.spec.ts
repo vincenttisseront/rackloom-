@@ -72,8 +72,13 @@ test('vCenter : configuration guidée, réauthentification, échec lisible de la
   await page.goto('/')
   await expect(page.getByTestId('tls-unverified-warning')).toContainText('vCenter')
   await page.getByTestId('tls-unverified-warning').getByRole('link', { name: 'vCenter' }).click()
+  // Attendre le chargement de la configuration : sinon il remet l'interrupteur à « désactivé »
+  // après le clic et l'enregistrement renvoie la vérification désactivée.
+  await expect(page.getByTestId('vcenter-tls-off')).toHaveText('désactivée')
+  await expect(page.getByTestId('vcenter-tls-switch')).not.toBeChecked()
   await page.getByTestId('vcenter-tls-switch').check()
   await press(page.getByTestId('vcenter-save'))
+  await expect(page.getByTestId('vcenter-notice')).toContainText('Connexion enregistrée')
   await expect(page.getByTestId('vcenter-tls-disabled')).toHaveCount(0)
   expect((await api(page, 'GET', '/platform/status')).body.vcenter.verify_certificate).toBe(true)
   await logout(page)
