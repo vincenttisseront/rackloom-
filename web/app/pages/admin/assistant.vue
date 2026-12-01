@@ -56,6 +56,17 @@ const savedUrl = computed(() => ollama.value?.url || null)
 const savedVerify = computed(() => (savedUrl.value?.startsWith('https://') ? ollama.value?.verify_certificate : null))
 const urlDirty = computed(() => Boolean(savedUrl.value) && form.url.trim().replace(/\/$/, '') !== savedUrl.value)
 const modelList = computed(() => models.value?.models || [])
+// « Tester » vérifie la configuration enregistrée : une saisie en attente (jeton collé, nouvelle adresse…)
+// serait ignorée, d'où un enregistrement préalable.
+const pending = computed(() =>
+  !savedUrl.value
+  || urlDirty.value
+  || Boolean(form.token.trim())
+  || Boolean(form.caPem.trim())
+  || form.clearToken
+  || form.model.trim() !== (ollama.value?.model || '')
+  || (isHttps.value && savedVerify.value !== null && form.verify !== savedVerify.value),
+)
 // Liste déroulante dès que le serveur enregistré a répondu avec au moins un modèle ; saisie libre sinon.
 const useSelect = computed(() => !manualModel.value && Boolean(savedUrl.value) && !urlDirty.value && modelList.value.length > 0)
 const modelOptions = computed(() => {
@@ -109,7 +120,7 @@ function clearMessages() {
   for (const k of Object.keys(fieldErrors)) delete fieldErrors[k]
 }
 
-async function save() {
+async function save(): Promise<boolean> {
   clearMessages()
   busy.value = true
   try {
@@ -131,17 +142,23 @@ async function save() {
       : modelList.value.length
         ? 'Adresse enregistrée. Choisissez le modèle dans la liste, puis enregistrez de nouveau.'
         : 'Adresse enregistrée. Aucun modèle n’a pu être lu sur le serveur : saisissez son nom.'
+    return true
   } catch (e) {
-    if (e instanceof StepUpCancelled) return
+    if (e instanceof StepUpCancelled) return false
     if (e instanceof ApiError && e.field) fieldErrors[e.field.replace(/^\//, '')] = e.message
     else error.value = errorText(e)
+    return false
   } finally {
     busy.value = false
   }
 }
 
 async function test() {
-  clearMessages()
+  if (pending.value) {
+    if (!(await save())) return
+  } else {
+    clearMessages()
+  }
   testing.value = true
   try {
     const res = await api.post<TestResult>('/admin/ollama/test')
@@ -322,8 +339,8 @@ async function runEval() {
         </p>
         <div class="actions">
           <button type="submit" class="primary" :disabled="busy" data-testid="ollama-save">Enregistrer</button>
-          <button type="button" :disabled="testing || !ollama?.url" data-testid="ollama-test" @click="test">
-            {{ testing ? 'Test en cours…' : 'Tester la connexion' }}
+          <button type="button" :disabled="testing || busy || (!ollama?.url && !form.url.trim())" data-testid="ollama-test" @click="test">
+            {{ testing ? 'Test en cours…' : pending ? 'Enregistrer et tester' : 'Tester la connexion' }}
           </button>
         </div>
       </form>

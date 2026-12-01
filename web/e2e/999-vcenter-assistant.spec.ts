@@ -111,6 +111,22 @@ test('Assistant IA : serveur Ollama externe, test lisible, activation refusée t
     await expect(page.getByTestId('ollama-test-result')).toContainText(/injoignable|refusé|délai/)
     await expect(page.getByTestId('assistant-adapter').locator('option[value="ollama"]')).toBeEnabled()
     await expectAccessible(page, 'Assistant IA')
+
+    // Jeton collé puis « Tester » sans « Enregistrer » : la saisie est enregistrée d'abord, sinon le test
+    // partirait sans jeton (« authentification exigée (HTTP 401) »).
+    await page.getByLabel('Adresse du serveur').fill('https://ollama.lab.invalid')
+    await page.getByTestId('ollama-token').fill('jeton-ollama-e2e')
+    await expect(page.getByTestId('ollama-test')).toHaveText('Enregistrer et tester')
+    const put = page.waitForRequest((r) => r.method() === 'PUT' && r.url().endsWith('/admin/ollama'))
+    await press(page.getByTestId('ollama-test'))
+    expect((await put).postDataJSON()).toMatchObject({ url: 'https://ollama.lab.invalid', api_token: 'jeton-ollama-e2e' })
+    await expect(page.getByTestId('ollama-token-set')).toHaveText('défini')
+    await expect(page.getByTestId('ollama-token')).toHaveValue('')
+    await expect(page.getByTestId('ollama-test')).toHaveText('Tester la connexion')
+    await expect(page.getByTestId('ollama-test-result')).toContainText('échec')
+    const view = await api(page, 'GET', '/admin/ollama')
+    expect(view.body.api_token).toBe('défini')
+    expect(JSON.stringify(view.body)).not.toContain('jeton-ollama-e2e')
     await logout(page)
   } finally {
     await setAssistant('fake', 'nominal')
