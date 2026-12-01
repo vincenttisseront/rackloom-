@@ -19,6 +19,9 @@ env:
   UV_VERSION: "0.13.10"
   NODE_VERSION: "22.23.4"
   TERRAFORM_VERSION: "1.17.2"
+  # Miroir Ubuntu de l'hébergeur des exécuteurs pour les images de labo : archive.ubuntu.com
+  # renvoie régulièrement des 503 depuis les exécuteurs GitHub.
+  UBUNTU_MIRROR: "http://azure.archive.ubuntu.com/ubuntu/"
 
 jobs:
   test:
@@ -53,7 +56,7 @@ jobs:
           terraform_version: ${{ env.TERRAFORM_VERSION }}
           terraform_wrapper: false
       - name: Image des nœuds de labo (tests Ansible)
-        run: docker build --quiet -t rackloom/lab-node:dev lab/images/lab-node
+        run: docker build --quiet --build-arg UBUNTU_MIRROR -t rackloom/lab-node:dev lab/images/lab-node
       - run: make venv
       - run: make test
       - name: mypy (non bloquant au lot 1, dette chiffrée dans docs/progress.md)
