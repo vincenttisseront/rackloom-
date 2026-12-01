@@ -11,6 +11,9 @@ ConditionPathExists=/var/lib/rackloom/firstboot.done
 Type=oneshot
 RemainAfterExit=yes
 WorkingDirectory=/opt/rackloom/compose
+# Crée les clés hors base qu'une nouvelle version ajoute (ADR-0015 : model-token), même quand la mise à jour
+# a été appliquée par l'outil de la version précédente. `keys init` ne remplace jamais une clé existante.
+ExecStartPre=/usr/bin/docker compose --env-file /etc/rackloom/appliance.env -f /opt/rackloom/compose/compose.yaml run --rm --no-deps init
 ExecStart=/usr/bin/docker compose --env-file /etc/rackloom/appliance.env -f /opt/rackloom/compose/compose.yaml up -d --wait
 ExecStop=/usr/bin/docker compose --env-file /etc/rackloom/appliance.env -f /opt/rackloom/compose/compose.yaml down
 TimeoutStartSec=1800

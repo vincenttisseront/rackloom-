@@ -627,9 +627,12 @@ def probe_ollama(
     if resp.status_code == 401:
         return ollama_failure(
             "unauthorized",
-            "jeton refusé (HTTP 401) : vérifiez le jeton d'accès"
+            "jeton refusé (HTTP 401) : vérifiez le jeton d'accès (envoyé en Authorization: Bearer)"
             if token
-            else "authentification exigée (HTTP 401) : renseignez le jeton d'accès du proxy",
+            else (
+                "authentification exigée (HTTP 401) et aucun jeton enregistré : saisissez le jeton d'accès "
+                "du proxy puis cliquez sur Enregistrer"
+            ),
         )
     if resp.status_code == 403:
         return ollama_failure("forbidden", "accès refusé (HTTP 403) par le relais de sortie ou par le serveur")
