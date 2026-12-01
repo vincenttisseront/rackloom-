@@ -14,6 +14,8 @@ interface OllamaView {
   verify_certificate: boolean
   unencrypted: boolean
   from_environment: boolean
+  api_token: string | null
+  api_token_set_at: string | null
   last_test_at: string | null
   last_test_result: TestResult | null
   assistant: { adapter: string; available: boolean }
@@ -24,7 +26,7 @@ const api = useApi()
 const { guarded } = useStepUp()
 const ollama = ref<OllamaView | null>(null)
 const assistant = ref<any | null>(null)
-const form = reactive({ url: '', model: '', caPem: '', verify: true })
+const form = reactive({ url: '', model: '', caPem: '', verify: true, token: '', clearToken: false })
 const models = ref<TestResult | null>(null)
 const loadingModels = ref(false)
 const manualModel = ref(false)
@@ -115,9 +117,13 @@ async function save() {
     if (form.model.trim()) body.model = form.model.trim()
     if (isHttps.value) body.verify_certificate = form.verify
     if (isHttps.value && form.caPem.trim()) body.ca_pem = form.caPem.trim()
+    if (isHttps.value && form.token.trim()) body.api_token = form.token.trim()
+    else if (form.clearToken) body.clear_api_token = true
     const hadModels = modelList.value.length > 0 && !urlDirty.value
     ollama.value = await guarded('enregistrer le serveur Ollama', () => api.put<OllamaView>('/admin/ollama', body))
     form.caPem = ''
+    form.token = ''
+    form.clearToken = false
     form.verify = ollama.value.verify_certificate !== false
     if (!hadModels) await refreshModels()
     notice.value = ollama.value.model
@@ -281,6 +287,34 @@ async function runEval() {
           <textarea id="ol-ca" v-model="form.caPem" rows="4" spellcheck="false" class="mono" placeholder="-----BEGIN CERTIFICATE-----" />
           <p class="hint">Nécessaire si le certificat du serveur est signé par une autorité interne.</p>
           <p v-if="fieldErrors.ca_pem" class="field-error">{{ fieldErrors.ca_pem }}</p>
+        </div>
+        <div class="field">
+          <label for="ol-token">
+            Jeton d’accès (facultatif)
+            <span v-if="ollama?.api_token" class="badge ok" data-testid="ollama-token-set">défini</span>
+          </label>
+          <input
+            id="ol-token" v-model="form.token" type="password" autocomplete="new-password" spellcheck="false"
+            data-testid="ollama-token" :disabled="!isHttps" aria-describedby="ol-token-hint ol-token-err"
+            :aria-invalid="Boolean(fieldErrors.api_token)"
+            :placeholder="ollama?.api_token ? 'laisser vide pour conserver' : ''"
+          >
+          <p id="ol-token-hint" class="hint">
+            <template v-if="!isHttps">Un jeton ne s’envoie qu’à une adresse https : en HTTP, il circulerait en clair.</template>
+            <template v-else>
+              Si Ollama est derrière un proxy qui exige une clé API : collez le jeton seul, il sera envoyé en en-tête
+              <code>Authorization: Bearer</code>. Chiffré côté serveur, jamais réaffiché.
+            </template>
+          </p>
+          <p v-if="ollama?.api_token && urlDirty" class="field-error" data-testid="ollama-token-moved">
+            Adresse modifiée : le jeton enregistré sera effacé. Ressaisissez-le pour le nouveau serveur.
+          </p>
+          <label v-if="ollama?.api_token && !form.token" class="check">
+            <input v-model="form.clearToken" type="checkbox" data-testid="ollama-token-clear">
+            Effacer le jeton enregistré
+          </label>
+          <p v-if="fieldErrors.api_token" id="ol-token-err" class="field-error">{{ fieldErrors.api_token }}</p>
+          <p v-if="fieldErrors.clear_api_token" class="field-error">{{ fieldErrors.clear_api_token }}</p>
         </div>
         <p v-if="ollama?.unencrypted" class="banner warn" data-testid="ollama-unencrypted">
           Liaison en HTTP : les échanges avec Ollama ne sont pas chiffrés. Acceptable sur un réseau d’administration

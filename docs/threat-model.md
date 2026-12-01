@@ -98,6 +98,7 @@ Statut : lot 0. Les frontières de confiance TB1 à TB10 sont définies dans `do
 | K4 | Écriture concurrente vCenter et Terraform | aucune action native vCenter sur une propriété gérée par Terraform ; dérive détectée en lecture (F09) | lot 2, F09 |
 | K5 | Connecteur simulé utilisé en production | refus au démarrage en profil `production`, règle d'admission 10, badge « Simulé » | E2 |
 | K6 | Capacité annoncée mais absente | matrice de capacités explicite, « non disponible » affiché, tests de contrat | E2, F30 |
+| K7 | Vol du jeton d'accès de l'Ollama externe | jeton facultatif en écriture seule, chiffré par la clé `model-token` hors base (ADR-0015), relisible par l'API seule qui appelle le modèle ; envoyé en https uniquement, effacé si l'adresse change, absent de l'UI, de l'audit, des journaux et du contexte du modèle ; une compromission de l'API le révèle (accès au seul serveur de modèles) | `test_ollama_api_token` |
 | K7 | Résolution sur un inventaire périmé | fraîcheur enregistrée dans la révision ; instantané de plus de 24 h bloquant (`inventory_stale`) | T33 |
 
 ### 3.6 Invités

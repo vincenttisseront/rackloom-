@@ -25,7 +25,7 @@ import httpx
 from fastapi import APIRouter, Body, Depends, Request
 from pydantic import ValidationError
 
-from .. import audit, egress, secrets
+from .. import audit, egress, model_token, secrets
 from ..config import get_settings
 from ..connectors import capabilities_for, circuit, vsphere
 from ..db import Conn, Jsonb
@@ -42,6 +42,8 @@ VCENTER_SLUG = "vcenter"
 OLLAMA_SLUG = "ollama"
 PASSWORD = "password"  # noqa: S105 — nom de la référence, pas une valeur
 MODEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$")
+# Caractères visibles seulement : rien qui puisse casser l'en-tête Authorization.
+TOKEN_RE = re.compile(rf"^[\x21-\x7e]{{1,{model_token.MAX_LENGTH}}}$")
 
 
 def _only(body: dict[str, Any], allowed: set[str]) -> None:
@@ -448,6 +450,7 @@ def _ollama_view(conn: Conn) -> dict[str, Any]:
     assistant = chat.assistant_settings(conn)
     settings = get_settings()
     scheme = urlsplit(cfg["url"]).scheme if cfg.get("url") else None
+    token_meta = model_token.configured(conn, row["id"]) if row else None
     return {
         **ollama_summary(conn),
         "url": cfg.get("url"),
@@ -455,6 +458,9 @@ def _ollama_view(conn: Conn) -> dict[str, Any]:
         "verify_certificate": verifies(cfg),
         "unencrypted": scheme == "http",
         "from_environment": bool(settings.ollama_url) and not cfg.get("url"),
+        # ADR-0015 : on dit seulement si un jeton est enregistré, et depuis quand ; jamais sa valeur.
+        "api_token": "défini" if token_meta else None,
+        "api_token_set_at": iso(token_meta["set_at"]) if token_meta else None,
         "last_test_at": iso(row["last_test_at"]) if row else None,
         "last_test_result": row["last_test_result"] if row else None,
         "assistant": {"adapter": assistant["adapter"], "available": assistant["available"]},
@@ -471,8 +477,9 @@ def get_ollama(request: Request) -> dict[str, Any]:
 
 @router.put("/admin/ollama")
 def put_ollama(request: Request, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
-    _only(body, {"url", "model", "ca_pem", "verify_certificate"})
+    _only(body, {"url", "model", "ca_pem", "verify_certificate", "api_token", "clear_api_token"})
     url, scheme, host, port = _ollama_url(body.get("url"))
+    api_token, clear_token = _token_change(body, scheme)
     # Le modèle peut être choisi après coup, dans la liste lue sur le serveur (POST /admin/ollama/models).
     model = body.get("model")
     if isinstance(model, str) and not model.strip():
@@ -514,13 +521,26 @@ def put_ollama(request: Request, body: dict[str, Any] = Body(...)) -> dict[str, 
             "UPDATE connectors SET config = %s, config_version = config_version + 1 WHERE id = %s RETURNING *",
             (Jsonb(config), row["id"]),
         ).fetchone()
+        token_changed = api_token is not None
+        if api_token is not None:
+            model_token.store(u.conn, row["id"], api_token, u.p.user_id)
+        # Un jeton ne suit pas un changement d'adresse : il irait à un autre serveur. Il faut le ressaisir.
+        moved = bool(before_cfg.get("url")) and before_cfg.get("url") != url
+        token_cleared = not token_changed and (clear_token or moved) and model_token.clear(u.conn, row["id"])
         audit.record(
             u.conn,
             actor_type="user",
             actor_id=str(u.p.user_id),
             action="connector.update",
             outcome="ok",
-            targets={"connector": row["slug"], "url": url, "model": model, "verify_certificate": verify},
+            targets={
+                "connector": row["slug"],
+                "url": url,
+                "model": model,
+                "verify_certificate": verify,
+                "token_changed": token_changed,
+                "token_cleared": token_cleared,
+            },
             versions={"config_version": row["config_version"]},
             request_id=u.request_id,
         )
@@ -529,12 +549,57 @@ def put_ollama(request: Request, body: dict[str, Any] = Body(...)) -> dict[str, 
         return _ollama_view(u.conn)
 
 
+def _token_change(body: dict[str, Any], scheme: str) -> tuple[str | None, bool]:
+    """Jeton facultatif, en écriture seule : absent ou vide, l'enregistré est conservé."""
+    token = body.get("api_token")
+    if isinstance(token, str):
+        token = token.strip() or None
+    if token is not None and (not isinstance(token, str) or not TOKEN_RE.match(token)):
+        raise ApiError(
+            422,
+            "invalid_secret",
+            "jeton attendu : caractères visibles, sans espace ni retour à la ligne",
+            field="/api_token",
+        )
+    if isinstance(token, str) and token.lower().startswith("bearer"):
+        raise ApiError(422, "invalid_secret", "collez le jeton seul, sans le préfixe « Bearer »", field="/api_token")
+    clear = body.get("clear_api_token", False)
+    if not isinstance(clear, bool):
+        raise ApiError(422, "invalid_config", "clear_api_token attendu : true ou false", field="/clear_api_token")
+    if token is not None and clear:
+        raise ApiError(422, "invalid_config", "remplacer et effacer le jeton à la fois", field="/clear_api_token")
+    if token is not None and scheme != "https":
+        raise ApiError(
+            422,
+            "token_requires_https",
+            "un jeton ne s'envoie qu'à une URL https (il circulerait en clair)",
+            field="/api_token",
+        )
+    return token, clear
+
+
+def _read_token(conn: Conn, row: dict[str, Any] | None) -> tuple[str | None, dict[str, Any] | None]:
+    """(jeton, échec) : un jeton enregistré mais illisible bloque l'appel au lieu de partir sans lui."""
+    if row is None:
+        return None, None
+    try:
+        return model_token.reveal(conn, row["id"]), None
+    except Exception:  # noqa: BLE001 — clé absente ou chiffré corrompu ; ne rien divulguer
+        return None, ollama_failure("token_unreadable", "jeton illisible : enregistrez-le de nouveau")
+
+
 def ollama_failure(code: str, message: str) -> dict[str, Any]:
     return {"status": "failed", "simulated": False, "code": code, "message": message}
 
 
 def probe_ollama(
-    url: str, model: str, ca_pem: str | None, timeout: float = 10.0, *, verify_certificate: bool = True
+    url: str,
+    model: str,
+    ca_pem: str | None,
+    timeout: float = 10.0,
+    *,
+    verify_certificate: bool = True,
+    token: str | None = None,
 ) -> dict[str, Any]:
     """GET /api/tags : le serveur répond-il, et le modèle choisi est-il installé ?"""
     https = url.startswith("https://")
@@ -546,7 +611,7 @@ def probe_ollama(
         else ""
     )
     try:
-        resp = httpx.get(f"{url}/api/tags", timeout=timeout, verify=verify)
+        resp = httpx.get(f"{url}/api/tags", timeout=timeout, verify=verify, headers=model_token.auth_headers(token))
     except httpx.ProxyError:
         return ollama_failure("proxy_refused", vsphere.REASONS["proxy_refused"])
     except httpx.TimeoutException:
@@ -559,6 +624,13 @@ def probe_ollama(
         return ollama_failure("unreachable", "Ollama injoignable")
     if resp.status_code in (502, 504) and "x-ollama" not in {k.lower() for k in resp.headers}:
         return ollama_failure("unreachable", "Ollama injoignable : vérifiez l'adresse, le port et le pare-feu")
+    if resp.status_code == 401:
+        return ollama_failure(
+            "unauthorized",
+            "jeton refusé (HTTP 401) : vérifiez le jeton d'accès"
+            if token
+            else "authentification exigée (HTTP 401) : renseignez le jeton d'accès du proxy",
+        )
     if resp.status_code == 403:
         return ollama_failure("forbidden", "accès refusé (HTTP 403) par le relais de sortie ou par le serveur")
     if resp.status_code != 200:
@@ -615,19 +687,26 @@ def test_ollama(request: Request) -> dict[str, Any]:
         if row is not None and cfg.get("url"):
             parts = urlsplit(cfg["url"])
             ca = _endpoint_ca(u.conn, row["id"], parts.scheme, parts.hostname or "", parts.port or 0)
+        token, token_failure = _read_token(u.conn, row)
     if row is None or not cfg.get("url"):
         result = ollama_failure("not_configured", "URL d'Ollama non configurée")
     elif ca is None:
         result = ollama_failure("endpoint_not_approved", "endpoint non approuvé : enregistrez de nouveau l'URL")
+    elif token_failure is not None:
+        result = token_failure
     else:
-        result = probe_ollama(cfg["url"], cfg.get("model") or "", ca["ca_bundle_pem"], verify_certificate=verifies(cfg))
+        result = probe_ollama(
+            cfg["url"], cfg.get("model") or "", ca["ca_bundle_pem"], verify_certificate=verifies(cfg), token=token
+        )
     result["at"] = datetime.now(UTC).isoformat()
     if row is not None:
         _record_test(request, OLLAMA_SLUG, result)
     return result
 
 
-def _ollama_target_for_probe(request: Request) -> tuple[dict[str, Any] | None, dict[str, Any], dict[str, Any] | None]:
+def _ollama_target_for_probe(
+    request: Request,
+) -> tuple[dict[str, Any] | None, dict[str, Any], dict[str, Any] | None, tuple[str | None, dict[str, Any] | None]]:
     with unit_of_work(request) as u:
         require_admin(u.p)
         row = _ollama_row(u.conn)
@@ -636,7 +715,8 @@ def _ollama_target_for_probe(request: Request) -> tuple[dict[str, Any] | None, d
         if row is not None and cfg.get("url"):
             parts = urlsplit(cfg["url"])
             ca = _endpoint_ca(u.conn, row["id"], parts.scheme, parts.hostname or "", parts.port or 0)
-    return row, cfg, ca
+        token = _read_token(u.conn, row)
+    return row, cfg, ca, token
 
 
 @router.post("/admin/ollama/models")
@@ -645,11 +725,13 @@ def list_ollama_models(request: Request) -> dict[str, Any]:
 
     Lecture seule : n'enregistre rien et ne change pas le dernier test. Transaction refermée avant l'appel.
     """
-    row, cfg, ca = _ollama_target_for_probe(request)
+    row, cfg, ca, (token, token_failure) = _ollama_target_for_probe(request)
     if row is None or not cfg.get("url"):
         return ollama_failure("not_configured", "enregistrez d'abord l'adresse du serveur Ollama")
     if ca is None:
         return ollama_failure("endpoint_not_approved", "endpoint non approuvé : enregistrez de nouveau l'URL")
-    result = probe_ollama(cfg["url"], "", ca["ca_bundle_pem"], verify_certificate=verifies(cfg))
+    if token_failure is not None:
+        return token_failure
+    result = probe_ollama(cfg["url"], "", ca["ca_bundle_pem"], verify_certificate=verifies(cfg), token=token)
     result["at"] = datetime.now(UTC).isoformat()
     return result

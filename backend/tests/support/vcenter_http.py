@@ -28,14 +28,24 @@ INVENTORY: dict[str, list[dict[str, Any]]] = {
         {"host": "host-12", "name": "esx-01.test.invalid", "connection_state": "CONNECTED", "power_state": "POWERED_ON"}
     ],
     "/api/vcenter/datastore": [
-        {"datastore": "datastore-14", "name": "ds-test", "type": "VMFS", "capacity": 500 * 1024**3,
-         "free_space": 200 * 1024**3}
+        {
+            "datastore": "datastore-14",
+            "name": "ds-test",
+            "type": "VMFS",
+            "capacity": 500 * 1024**3,
+            "free_space": 200 * 1024**3,
+        }
     ],
     "/api/vcenter/network": [{"network": "network-15", "name": "VM Network", "type": "STANDARD_PORTGROUP"}],
     "/api/vcenter/folder": [{"folder": "group-v4", "name": "vm", "type": "VIRTUAL_MACHINE"}],
     "/api/vcenter/vm": [
-        {"vm": "vm-20", "name": "<script>vm-test</script>", "power_state": "POWERED_ON", "cpu_count": 2,
-         "memory_size_MiB": 4096}
+        {
+            "vm": "vm-20",
+            "name": "<script>vm-test</script>",
+            "power_state": "POWERED_ON",
+            "cpu_count": 2,
+            "memory_size_MiB": 4096,
+        }
     ],
 }
 
@@ -129,6 +139,15 @@ class _OllamaHandler(BaseHTTPRequestHandler):
     models: list[str] = ["llama3.1:8b", "qwen2.5:7b"]
     chats: list[dict[str, Any]] = []
     content: str = "{}"
+    token: str | None = None  # proxy à jeton (ADR-0015) : 401 sans « Authorization: Bearer <token> »
+    auths: list[str | None] = []
+
+    def _authorized(self) -> bool:
+        self.auths.append(self.headers.get("Authorization"))
+        if self.token is None or self.headers.get("Authorization") == f"Bearer {self.token}":
+            return True
+        self._send(401, {"error": "unauthorized"})
+        return False
 
     def log_message(self, format: str, *args: Any) -> None:  # noqa: A003
         return
@@ -142,12 +161,16 @@ class _OllamaHandler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self) -> None:  # noqa: N802
+        if not self._authorized():
+            return
         if self.path == "/api/tags":
             self._send(200, {"models": [{"name": m, "model": m} for m in self.models]})
             return
         self._send(404, {"error": "not found"})
 
     def do_POST(self) -> None:  # noqa: N802
+        if not self._authorized():
+            return
         if self.path != "/api/chat":
             self._send(404, {"error": "not found"})
             return
@@ -158,11 +181,16 @@ class _OllamaHandler(BaseHTTPRequestHandler):
 
 @contextmanager
 def ollama_http_server(
-    content: str = "{}", *, tls_dir: Path | None = None, models: list[str] | None = None
+    content: str = "{}",
+    *,
+    tls_dir: Path | None = None,
+    models: list[str] | None = None,
+    token: str | None = None,
 ) -> Iterator[dict[str, Any]]:
     """`tls_dir` : sert en HTTPS avec un certificat signé par une CA de test jetable (renvoyée en `ca_pem`)."""
     chats: list[dict[str, Any]] = []
-    attrs: dict[str, Any] = {"chats": chats, "content": content}
+    auths: list[str | None] = []
+    attrs: dict[str, Any] = {"chats": chats, "content": content, "token": token, "auths": auths}
     if models is not None:
         attrs["models"] = models
     handler = type("BoundOllamaHandler", (_OllamaHandler,), attrs)
@@ -186,7 +214,7 @@ def ollama_http_server(
     thread = threading.Thread(target=httpd.serve_forever, daemon=True)
     thread.start()
     try:
-        yield {**extra, "chats": chats}
+        yield {**extra, "chats": chats, "auths": auths}
     finally:
         httpd.shutdown()
         thread.join(2)

@@ -285,6 +285,9 @@ class Host:
         self.run([*self._compose(), "up", "-d", "--wait", "postgres"], timeout=900)
 
     def migrate(self) -> None:
+        # Comme au premier démarrage : crée les clés qu'une nouvelle version ajoute (ADR-0015 : model-token)
+        # et les recopie vers l'API. `keys init` ne remplace jamais une clé existante.
+        self.run([*self._compose(), "run", "--rm", "--no-deps", "init"], timeout=600)
         self.run([*self._compose(), "run", "--rm", "cli", "migrate"], timeout=1800)
         self.run([*self._compose(), "run", "--rm", "cli", "catalog", "load"], timeout=900)
 
