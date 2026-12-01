@@ -7,7 +7,7 @@ cd "$ROOT"
 build() {
   local tag=$1 dockerfile=$2 context=${3:-.}
   echo "-- $tag"
-  docker build --quiet -f "$dockerfile" -t "$tag" "$context" >/dev/null
+  docker build --quiet --build-arg UBUNTU_MIRROR -f "$dockerfile" -t "$tag" "$context" >/dev/null
 }
 
 build rackloom/backend:dev backend/Dockerfile

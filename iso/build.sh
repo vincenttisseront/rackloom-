@@ -13,6 +13,9 @@
 #
 # Variables : RACKLOOM_ISO_IMAGE_DIR=DOSSIER  images déjà sauvées (*.tar.gz +
 #             images.sha256, chemin Windows / CI) au lieu de docker build.
+#             UBUNTU_MIRROR=URL  miroir Ubuntu du dépôt embarqué (archive et
+#             sécurité) au lieu des URL de versions.env ; paquets toujours
+#             vérifiés par la clé de l'archive Ubuntu.
 #
 # Prérequis : Linux, docker (images), xorriso, gpgv, curl, apt-get,
 # dpkg-scanpackages (dpkg-dev), ubuntu-keyring. Sans ces outils, la
@@ -24,6 +27,10 @@ ISO_DIR="$ROOT/iso"
 # Filet CRLF (checkout Windows) : lecture sans CR.
 # shellcheck source=versions.env
 source <(sed 's/\r$//' "$ISO_DIR/versions.env")
+if [ -n "${UBUNTU_MIRROR:-}" ]; then
+  UBUNTU_ARCHIVE_URL=${UBUNTU_MIRROR%/}
+  UBUNTU_SECURITY_URL=${UBUNTU_MIRROR%/}
+fi
 
 exec 5>&2
 say() { printf '[rackloom-iso] %s\n' "$*" >&5; }
