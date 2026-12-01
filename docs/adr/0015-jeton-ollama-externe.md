@@ -1,6 +1,6 @@
 # ADR-0015 : jeton d'accès de l'Ollama externe placé derrière un proxy
 
-- Statut : proposé (2026-12-01). **Exception à la boîte scellée de l'ADR-0007 pour un seul secret.**
+- Statut : accepté (2026-12-01, Vincent). **Exception à la boîte scellée de l'ADR-0007 pour un seul secret.**
 - Décideur : Vincent
 - Liens : ADR-0007 (secrets et clés), ADR-0013 (relais de sortie), ADR-0014 (vérification du certificat),
   invariant 24.
