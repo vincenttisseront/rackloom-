@@ -41,6 +41,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - run: .github/scripts/apt-mirror.sh
       - run: sudo apt-get install -y -q --no-install-recommends shellcheck yamllint
       - run: ./iso/scripts/check-static.sh
 
@@ -62,7 +63,7 @@ jobs:
             | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-          sudo apt-get update -q
+          .github/scripts/apt-mirror.sh
           sudo apt-get install -y -q --no-install-recommends \
             qemu-system-x86 qemu-utils ovmf socat netpbm xorriso gpgv dpkg-dev ubuntu-keyring
           ls -l /dev/kvm
