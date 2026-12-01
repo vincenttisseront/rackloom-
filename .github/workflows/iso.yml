@@ -27,6 +27,11 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  # Miroir Ubuntu de l'hébergeur des exécuteurs pour le dépôt embarqué :
+  # archive.ubuntu.com renvoie régulièrement des 503 depuis les exécuteurs GitHub.
+  UBUNTU_MIRROR: "http://azure.archive.ubuntu.com/ubuntu/"
+
 jobs:
   static:
     name: contrôles statiques de l'ISO
@@ -67,7 +72,7 @@ jobs:
           path: dist/cache
           key: ubuntu-iso-${{ hashFiles('iso/versions.env') }}
       - name: ./iso/build.sh --test-unattended
-        run: sudo ./iso/build.sh --test-unattended --out dist
+        run: sudo --preserve-env=UBUNTU_MIRROR ./iso/build.sh --test-unattended --out dist
       - name: Installation, premier démarrage et redémarrage dans QEMU/KVM
         run: ./iso/test.sh dist/rackloom-*-test-amd64.iso "$RUNNER_TEMP/iso-test"
       - name: Journaux du test de démarrage
@@ -82,7 +87,7 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && inputs.publier
         run: |
           sudo rm -f dist/rackloom-*-test-amd64.*
-          sudo ./iso/build.sh --out dist
+          sudo --preserve-env=UBUNTU_MIRROR ./iso/build.sh --out dist
       - name: Publication de l'ISO de production
         if: github.event_name == 'workflow_dispatch' && inputs.publier
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
