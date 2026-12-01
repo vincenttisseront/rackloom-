@@ -48,6 +48,18 @@ MATRIX: dict[str, dict[str, dict[str, Any]]] = {
         "track": cap(None),
         "cancel": cap(None),
     },
+    # Ipnoria : enregistrement d'hôtes (nom, adresse, PTR, alias) après un déploiement, par l'API d'intégration.
+    # Écriture réelle mais bornée : jeton confiné à des espaces et des zones, aucune suppression, résultat
+    # inconnu = « incertain ». Ipnoria réel : non vérifié.
+    "ipnoria": {
+        "configure": cap("real", "URL, CA et jeton d'intégration (référence de secret)"),
+        "test_connection": cap("real", "TLS : CA importée, nom d'hôte vérifié ; jeton testé par le worker"),
+        "inventory": cap(None, "Rackloom ne copie pas l'inventaire d'Ipnoria"),
+        "plan": cap("real", "aperçu sans écriture côté Ipnoria"),
+        "execute": cap("real", "réserver, confirmer, ajouter des alias ; jamais de suppression"),
+        "track": cap("real", "relecture de la référence et état de publication DNS"),
+        "cancel": cap(None, "pas d'annulation promise"),
+    },
     # F30 : adaptateur de référence (contrat SDK, sans fournisseur externe).
     "reference": {
         "configure": cap("real"),
