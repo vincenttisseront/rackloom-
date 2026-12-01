@@ -97,6 +97,8 @@ if command -v systemd-analyze >/dev/null; then
 fi
 cmp -s iso/payload/usr/lib/systemd/system/rackloom.service deploy/systemd/rackloom.service \
   && ok "deploy/systemd/rackloom.service aligné" || ko "deploy/systemd/rackloom.service diffère de la charge utile"
+grep -q '^ExecStartPre=.* run --rm --no-deps init$' iso/payload/usr/lib/systemd/system/rackloom.service \
+  && ok "rackloom.service crée les clés manquantes au démarrage" || ko "rackloom.service sans ExecStartPre init (clés d'une nouvelle version)"
 
 # Charge utile : jamais /lib, /bin ou /sbin à la racine (liens usrmerge du système cible).
 for d in lib lib64 bin sbin; do
