@@ -641,6 +641,12 @@ Les décisions marquées « décidé » sont tranchées ; les autres restent ouv
 - Premier essai réel (VM 0.3.0 de Vincent, 2026-11-30) : `rackloom-install-updater.sh`, vérification de signature (clé `d419fc89…409b`) et import OK ; `apply 0.4.0` en échec à « migrations et catalogue » (`tf_module lab-vm@1.0.0 modifié après chargement`), **retour arrière automatique vers 0.3.0 réussi** sur VM réelle. Cause confirmée sur la VM : catalogue 0.3.0 construit depuis une copie Windows en CRLF (empreinte `d835ed39…532b` au lieu de `f9eb60f4…86b7`). Correction ADR-0012 §8 : empreintes reconnues aux fins de ligne près, aucune version réécrite ; `catalog/` forcé en LF. Preuves : `tests/unit/test_catalog_line_endings.py`, `tests/integration/test_catalog_upgrade.py`, `make test-upgrade` (images 0.3.0 `beca3d1` et courante, bases LF et CRLF : 13 versions conservées ; reproduit l'erreur avec l'image de `main` avant correction) : **testé localement**. Mise à jour réelle 0.3.0 → 0.4.1 : non vérifiée.
 - Limites : aucune clé de release n'est encore committée (Vincent la crée avec `scripts/release/new-release-key.sh`) ; tant qu'elle manque, l'ISO refuse toute mise à jour et `release.yml` échoue. Les appliances 0.3.0 déjà installées n'ont pas `rackloom-update` : amorçage par `rackloom-install-updater.sh` (publié avec la release ; vérification testée localement, exécution sur une vraie VM 0.3.0 non vérifiée) ou réinstallation. Invalidation des approbations quand les images runner changent (A6) : non implémentée. Un retour arrière laisse en place les fichiers que seule la version plus récente avait ajoutés.
 
+### Release automatique, ADR-0016 (2026-12-02, heure de Paris)
+
+- Demande de Vincent : fusions et releases sans intervention. `release.yml` part aussi sur un changement de `iso/versions.env` sur `main` (et en `workflow_dispatch` depuis `main`) ; le job `version` saute si le tag existe ; `publish` crée le tag `vX.Y.Z` sur le commit construit. Procédure : `docs/release.md`.
+- Commandes exécutées : analyse YAML et `bash -n` du script du job `version`. Workflow sur GitHub : **non vérifié** jusqu'au premier incrément de version fusionné.
+- Réglages à faire par Vincent : environnement `release` sans *Required reviewers*, réservé à `main` et aux tags `v*`.
+
 ## Prochain jalon
 
 0. Mise à jour de l'appliance : clé de release de Vincent, environnement `release`, test QEMU N-1 → N et échec de migration provoqué.

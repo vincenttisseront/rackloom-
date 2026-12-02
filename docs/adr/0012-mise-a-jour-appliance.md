@@ -23,7 +23,7 @@ Les bundles F17 ne suffisent pas tels quels : leur paire Ed25519 est générée 
 
 ### 1. Release signée par l'éditeur
 
-Un tag `vX.Y.Z` sur `main` déclenche `.github/workflows/release.yml`, qui publie une release GitHub contenant :
+Un tag `vX.Y.Z` sur `main` déclenche `.github/workflows/release.yml` (depuis l'ADR-0016 : l'incrément de `RACKLOOM_VERSION` sur `main` suffit, le workflow crée le tag), qui publie une release GitHub contenant :
 
 | Fichier | Contenu |
 |---|---|
@@ -36,7 +36,7 @@ Un tag `vX.Y.Z` sur `main` déclenche `.github/workflows/release.yml`, qui publi
 
 Une archive par image tient sous la limite de 2 Gio par fichier de release et évite de retélécharger une image inchangée.
 
-**Clé de release** : une paire Ed25519 dédiée, distincte des clés F17 et de toute clé d'appliance. La clé privée est un secret GitHub de l'environnement `release`, protégé par une **approbation manuelle de Vincent** avant chaque publication. La clé publique est versionnée (`deploy/release-keys/<key_id>.pub`) et posée par l'ISO dans `/usr/share/rackloom/release-keys/`. Plusieurs clés publiques peuvent coexister pour la rotation ; une clé se retire par une release signée par une clé encore valide.
+**Clé de release** : une paire Ed25519 dédiée, distincte des clés F17 et de toute clé d'appliance. La clé privée est un secret GitHub de l'environnement `release`, protégé par une **approbation manuelle de Vincent** avant chaque publication (remplacée par l'ADR-0016 : environnement réservé à `main` et aux tags `v*`, sans approbation). La clé publique est versionnée (`deploy/release-keys/<key_id>.pub`) et posée par l'ISO dans `/usr/share/rackloom/release-keys/`. Plusieurs clés publiques peuvent coexister pour la rotation ; une clé se retire par une release signée par une clé encore valide.
 
 ### 2. Service de mise à jour sur l'hôte
 

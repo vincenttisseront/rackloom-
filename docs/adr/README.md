@@ -19,3 +19,4 @@ Format : contexte, décision, conséquences, alternatives écartées, points à 
 | [0013](0013-relais-de-sortie-endpoints-approuves.md) | Relais de sortie vers les endpoints approuvés (vCenter, Ollama, Rudder) | accepté |
 | [0014](0014-verification-certificat-desactivable.md) | Vérification du certificat désactivable (vCenter, Ollama externe) | accepté |
 | [0015](0015-jeton-ollama-externe.md) | Jeton d'accès de l'Ollama externe derrière un proxy | accepté |
+| [0016](0016-release-automatique.md) | Release automatique depuis main (modifie l'ADR-0012) | accepté |

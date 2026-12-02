@@ -1,35 +1,73 @@
-# Release de l'appliance (ADR-0012). Un tag vX.Y.Z (égal à RACKLOOM_VERSION
-# d'iso/versions.env) construit, sans aucun secret, les images, le payload hôte,
-# le manifeste et l'ISO de production. La signature et la publication attendent
-# l'approbation de l'environnement « release », seul détenteur de la clé privée
-# RACKLOOM_RELEASE_SIGNING_KEY. Les appliances ne voient la release qu'une fois
-# publiée (pas de brouillon ni de préversion).
+# Release de l'appliance (ADR-0012, ADR-0016). Elle part toute seule quand
+# RACKLOOM_VERSION change dans iso/versions.env sur main : le job « version »
+# vérifie que le tag vX.Y.Z n'existe pas encore, les jobs suivants construisent,
+# sans aucun secret, les images, le payload hôte, le manifeste et l'ISO de
+# production, puis « publish » signe, crée le tag sur le commit construit et
+# publie la release. Un tag vX.Y.Z poussé à la main ou un lancement manuel
+# (workflow_dispatch, depuis main) suivent le même chemin. La clé privée
+# RACKLOOM_RELEASE_SIGNING_KEY n'existe que dans l'environnement « release »,
+# réservé à main et aux tags v*. Les appliances ne voient la release qu'une
+# fois publiée (pas de brouillon ni de préversion).
 name: Release
 
 on:
   push:
+    branches: [main]
+    paths: ["iso/versions.env"]
     tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+  workflow_dispatch:
 
+# Une seule release à la fois, sans annuler celle qui tourne.
 concurrency:
-  group: release-${{ github.ref }}
+  group: release
   cancel-in-progress: false
 
 permissions:
   contents: read
 
 jobs:
-  bundle:
-    name: images, payload et manifeste
+  version:
+    name: version à publier
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 5
     outputs:
       version: ${{ steps.v.outputs.version }}
+      publish: ${{ steps.v.outputs.publish }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - id: v
-        run: echo "version=${GITHUB_REF_NAME#v}" >>"$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(sed -n 's/\r$//; s/^RACKLOOM_VERSION=//p' iso/versions.env)"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::RACKLOOM_VERSION invalide : '$version'"; exit 1; }
+          echo "version=$version" >>"$GITHUB_OUTPUT"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            [ "$GITHUB_REF_NAME" = "v$version" ] || { echo "::error::tag $GITHUB_REF_NAME, iso/versions.env annonce $version"; exit 1; }
+            echo "publish=true" >>"$GITHUB_OUTPUT"
+            exit 0
+          fi
+          [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::une release ne part que de main (ici $GITHUB_REF)"; exit 1; }
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$version" --silent 2>/dev/null; then
+            echo "::notice::v$version existe déjà : rien à publier (incrémenter RACKLOOM_VERSION pour une nouvelle release)"
+            echo "publish=false" >>"$GITHUB_OUTPUT"
+          else
+            echo "::notice::publication de v$version depuis $GITHUB_SHA"
+            echo "publish=true" >>"$GITHUB_OUTPUT"
+          fi
+
+  bundle:
+    name: images, payload et manifeste
+    needs: version
+    if: needs.version.outputs.publish == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Place disque
         run: .github/scripts/free-disk-space.sh
       - name: Contrôles statiques (dont tests de rackloom-update)
@@ -37,7 +75,7 @@ jobs:
           pip install -q shellcheck-py==0.11.0.1
           ./iso/scripts/check-static.sh
       - name: ./scripts/release/build-release.sh
-        run: ./scripts/release/build-release.sh "${{ steps.v.outputs.version }}" dist/release
+        run: ./scripts/release/build-release.sh "${{ needs.version.outputs.version }}" dist/release
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-bundle
@@ -47,6 +85,8 @@ jobs:
 
   iso:
     name: ISO de production
+    needs: version
+    if: needs.version.outputs.publish == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
@@ -76,15 +116,15 @@ jobs:
           retention-days: 7
 
   publish:
-    name: signature et publication (approbation requise)
-    needs: [bundle, iso]
+    name: signature et publication
+    needs: [version, bundle, iso]
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     environment: release
     permissions:
       contents: write
     env:
-      VERSION: ${{ needs.bundle.outputs.version }}
+      VERSION: ${{ needs.version.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -130,8 +170,18 @@ jobs:
           Appliance 0.3.0 sans service de mise à jour : \`sudo bash rackloom-install-updater.sh rackloom-$VERSION-update.tar\`.
           EOF
           sed -i 's/^          //' notes.md
+          # Tag poussé à la main : il doit exister. Sinon le tag est créé à la
+          # publication, sur le commit construit, et il ne doit pas exister.
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            tag_opts=(--verify-tag)
+          else
+            if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$VERSION" --silent 2>/dev/null; then
+              echo "::error::v$VERSION est apparu pendant la construction" >&2; exit 1
+            fi
+            tag_opts=(--target "$GITHUB_SHA")
+          fi
           # Brouillon d'abord : les appliances ne voient la release qu'une fois complète.
-          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" "${tag_opts[@]}" --draft \
             --title "Rackloom $VERSION" --notes-file notes.md --generate-notes \
             rackloom-"$VERSION".manifest.json rackloom-"$VERSION".manifest.sig \
             rackloom-"$VERSION"-images-*.tar.gz rackloom-"$VERSION"-payload.tar.gz \
