@@ -41,16 +41,12 @@ const testing = ref(false)
 const evalBusy = ref(false)
 const lastEval = ref<any | null>(null)
 
-const ADAPTERS: Record<string, string> = {
-  ollama: 'Ollama (serveur sur site)',
-  disabled: 'Désactivé',
-  fake: 'Adaptateur fictif (démonstration)',
-}
-const adapters = computed(() =>
-  (assistant.value?.adapters || ['ollama', 'disabled']).filter((a: string) => a !== 'fake' || ollama.value?.profile !== 'production'),
-)
+const active = computed(() => assistant.value?.adapter === 'ollama')
+// Activable dès qu'une adresse est enregistrée : c'est la seule condition du serveur (409 ollama_not_configured sinon).
+const canActivate = computed(() => Boolean(ollama.value?.ollama_configured))
+const testOk = computed(() => lastTest.value?.status === 'ok')
 const isHttps = computed(() => form.url.trim().toLowerCase().startsWith('https://'))
-const lastTest = computed(() => ollama.value?.last_test_result || null)
+const lastTest = computed<TestResult | null>(() => ollama.value?.last_test_result || null)
 const testUnverified = computed(() => lastTest.value?.status === 'ok' && lastTest.value?.tls_verified === false)
 const savedUrl = computed(() => ollama.value?.url || null)
 const savedVerify = computed(() => (savedUrl.value?.startsWith('https://') ? ollama.value?.verify_certificate : null))
@@ -96,6 +92,7 @@ async function loadAssistant() {
 onMounted(async () => {
   try {
     await Promise.all([loadOllama(), loadAssistant()])
+    if (useRoute().hash === '#activation') nextTick(() => document.getElementById('activation')?.scrollIntoView())
     refreshModels()
     lastEval.value = (await api.get('/admin/assistant/eval')).items?.[0] || null
   } catch (e) {
@@ -147,6 +144,7 @@ async function test() {
     const res = await api.post<TestResult>('/admin/ollama/test')
     if (res.models) models.value = { ...res, status: res.models.length ? 'ok' : 'failed' }
     await loadOllama()
+    if (res.status === 'ok' && !active.value) notice.value = 'Connexion réussie. Activez l’assistant pour le rendre disponible aux opérateurs.'
   } catch (e) {
     error.value = errorText(e)
   } finally {
@@ -154,17 +152,23 @@ async function test() {
   }
 }
 
-async function saveAssistant() {
+// L'activation ne propose qu'Ollama sur site ; l'adaptateur fictif reste réservé aux démonstrations et aux tests.
+async function saveAssistant(target?: 'ollama' | 'disabled') {
   clearMessages()
   busy.value = true
   try {
+    const next = target ?? adapter.value
     await api.put('/admin/assistant', {
-      adapter: adapter.value,
+      adapter: next,
       scenario: scenario.value,
       routing: { disabled_roles: analysisDisabled.value ? ['analysis'] : [] },
     })
     await Promise.all([loadAssistant(), loadOllama()])
-    notice.value = `Assistant : ${ADAPTERS[adapter.value] || adapter.value}${analysisDisabled.value ? ' ; analyse indisponible' : ''}.`
+    notice.value = target === 'ollama'
+      ? `Assistant activé avec Ollama sur site${ollama.value?.model ? ` (modèle ${ollama.value.model})` : ''}.`
+      : target === 'disabled'
+        ? 'Assistant désactivé. Le formulaire de demande reste complet.'
+        : `Option enregistrée${analysisDisabled.value ? ' : analyse indisponible' : ' : analyse disponible'}.`
   } catch (e) {
     error.value = errorText(e)
   } finally {
@@ -333,41 +337,57 @@ async function runEval() {
         </span>
         <span>{{ lastTest.message }}</span>
         <span class="muted small">{{ dateTime(ollama?.last_test_at) }}</span>
+        <button
+          v-if="testOk && !active" type="button" class="primary" :disabled="busy"
+          data-testid="ollama-activate" @click="saveAssistant('ollama')"
+        >Activer l’assistant</button>
       </div>
     </section>
 
-    <section v-if="assistant" class="card" aria-labelledby="assistant-admin-title" data-testid="assistant-admin">
+    <section v-if="assistant" id="activation" class="card" aria-labelledby="assistant-admin-title" data-testid="assistant-admin">
       <h2 id="assistant-admin-title">
         Activation
-        <span v-if="assistant.adapter === 'ollama'" class="badge ok" data-testid="assistant-state">actif (Ollama)</span>
+        <span v-if="active" class="badge ok" data-testid="assistant-state">actif (Ollama sur site)</span>
         <SimBadge v-else-if="assistant.simulated" label="Assistant fictif" />
         <span v-else class="badge neutral" data-testid="assistant-state">désactivé</span>
       </h2>
+      <p class="small" data-testid="assistant-activation-state">
+        <template v-if="active">
+          Les opérateurs utilisent l’assistant avec votre serveur Ollama{{ ollama?.model ? ` (modèle ${ollama.model})` : '' }}.
+          Aucun repli cloud.
+        </template>
+        <template v-else-if="!canActivate">
+          Enregistrez d’abord l’adresse du serveur Ollama ci-dessus : l’assistant ne fonctionne qu’avec un modèle sur site.
+        </template>
+        <template v-else-if="assistant.simulated">
+          L’assistant fictif de démonstration est actif. Activez Ollama pour utiliser votre serveur.
+        </template>
+        <template v-else-if="testOk">
+          Le serveur Ollama répond. Il reste à activer l’assistant pour le rendre disponible aux opérateurs.
+        </template>
+        <template v-else>
+          Le serveur Ollama est enregistré, mais l’assistant n’est pas encore activé. Testez la connexion, puis activez-le.
+        </template>
+      </p>
+      <div class="actions">
+        <button
+          v-if="!active" type="button" class="primary" :disabled="busy || !canActivate"
+          data-testid="assistant-activate" @click="saveAssistant('ollama')"
+        >Activer l’assistant</button>
+        <button
+          v-if="assistant.adapter !== 'disabled'" type="button" :disabled="busy"
+          data-testid="assistant-deactivate" @click="saveAssistant('disabled')"
+        >Désactiver l’assistant</button>
+      </div>
       <p class="hint">Désactivé ou indisponible, le formulaire de demande reste complet ; les contrôles et l’approbation sont les mêmes.</p>
-      <form @submit.prevent="saveAssistant">
-        <div class="grid-2">
-          <div class="field">
-            <label for="assistant-adapter">Adaptateur</label>
-            <select id="assistant-adapter" v-model="adapter" data-testid="assistant-adapter">
-              <option v-for="a in adapters" :key="a" :value="a" :disabled="a === 'ollama' && !ollama?.ollama_configured">
-                {{ ADAPTERS[a] || a }}{{ a === 'ollama' && !ollama?.ollama_configured ? ' — configurez d’abord le serveur' : '' }}
-              </option>
-            </select>
-          </div>
-          <div v-if="adapter === 'fake'" class="field">
-            <label for="assistant-scenario">Scénario de démonstration</label>
-            <select id="assistant-scenario" v-model="scenario">
-              <option v-for="s in assistant.scenarios" :key="s" :value="s">{{ s }}</option>
-            </select>
-          </div>
-        </div>
+      <form @submit.prevent="saveAssistant()">
         <div class="field">
           <label class="check">
             <input v-model="analysisDisabled" type="checkbox" data-testid="analysis-disabled">
             Désactiver l’analyse (explications et diagnostics) ; la rédaction reste disponible
           </label>
         </div>
-        <button type="submit" class="primary" :disabled="busy" data-testid="assistant-save">Enregistrer</button>
+        <button type="submit" :disabled="busy" data-testid="assistant-save">Enregistrer l’option</button>
       </form>
       <p v-if="assistant.routing" class="small muted" data-testid="assistant-routing">
         Routage serveur : rédaction {{ assistant.routing.routes?.draft?.available === false ? 'indisponible' : 'ok' }},
@@ -415,6 +435,8 @@ async function runEval() {
 .linklike { background: none; border: 0; padding: 0; min-height: 0; color: var(--primary-text); text-decoration: underline; cursor: pointer; font: inherit; }
 label.check { display: flex; gap: 0.5rem; align-items: flex-start; font-weight: 450; }
 label.check input { margin-top: 0.2rem; }
+.result-line .primary { margin-left: auto; }
+#activation .actions { margin: 0.75rem 0; }
 h3 { margin: 1.5rem 0 0.25rem; font-size: 1rem; }
 .eval { margin-top: 0.75rem; display: grid; gap: 0.25rem; }
 </style>

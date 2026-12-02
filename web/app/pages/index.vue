@@ -161,11 +161,11 @@ onMounted(async () => {
           <span class="tile-label">Assistant</span>
           <span class="tile-value">{{ ASSISTANT_LABELS[status.assistant.adapter] || status.assistant.adapter }}</span>
           <span class="tile-meta">
-            <template v-if="status.assistant.adapter === 'disabled'">Aucun modèle branché</template>
+            <template v-if="status.assistant.adapter === 'disabled'">{{ status.assistant.ollama_configured ? 'Serveur Ollama enregistré, pas encore activé' : 'Aucun modèle branché' }}</template>
             <template v-else-if="status.assistant.adapter === 'ollama'">{{ status.assistant.model ? `Modèle ${status.assistant.model}, ` : '' }}aucun repli cloud</template>
             <SimBadge v-if="status.assistant.adapter === 'fake'" label="Assistant fictif" />
           </span>
-          <NuxtLink class="tile-fix" to="/admin/assistant" data-testid="fix-assistant">{{ status.assistant.adapter === 'ollama' ? 'Réglages de l’assistant' : 'Connecter Ollama' }}<span aria-hidden="true"> →</span></NuxtLink>
+          <NuxtLink class="tile-fix" :to="status.assistant.adapter !== 'ollama' && status.assistant.ollama_configured ? '/admin/assistant#activation' : '/admin/assistant'" data-testid="fix-assistant">{{ status.assistant.adapter === 'ollama' ? 'Réglages de l’assistant' : status.assistant.ollama_configured ? 'Activer l’assistant' : 'Connecter Ollama' }}<span aria-hidden="true"> →</span></NuxtLink>
         </li>
         <li class="tile" :class="status.audit.ok ? 'ok' : 'bad'">
           <span class="tile-label">Journal d’audit</span>

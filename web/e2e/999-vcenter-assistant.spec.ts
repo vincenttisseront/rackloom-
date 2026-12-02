@@ -109,8 +109,17 @@ test('Assistant IA : serveur Ollama externe, test lisible, activation refusée t
     await press(page.getByTestId('ollama-test'))
     await expect(page.getByTestId('ollama-test-result')).toContainText('échec')
     await expect(page.getByTestId('ollama-test-result')).toContainText(/injoignable|refusé|délai/)
-    await expect(page.getByTestId('assistant-adapter').locator('option[value="ollama"]')).toBeEnabled()
+    // Test en échec : pas de bouton d'activation à côté du résultat, mais l'activation reste possible.
+    await expect(page.getByTestId('ollama-activate')).toHaveCount(0)
+    const activate = page.getByTestId('assistant-activate')
+    await expect(activate).toBeEnabled()
     await expectAccessible(page, 'Assistant IA')
+    await press(activate)
+    await expect(page.getByTestId('assistant-saved')).toContainText('Assistant activé avec Ollama sur site')
+    await expect(page.getByTestId('assistant-state')).toHaveText('actif (Ollama sur site)')
+    await expect(page.getByTestId('assistant-activate')).toHaveCount(0)
+    await page.goto('/')
+    await expect(page.getByTestId('setup-step-assistant')).toContainText('Ollama actif')
     await logout(page)
   } finally {
     await setAssistant('fake', 'nominal')
