@@ -379,6 +379,12 @@ async function runEval() {
           data-testid="assistant-deactivate" @click="saveAssistant('disabled')"
         >Désactiver l’assistant</button>
       </div>
+      <div v-if="assistant.simulated" class="field">
+        <label for="assistant-scenario">Scénario de démonstration</label>
+        <select id="assistant-scenario" v-model="scenario" data-testid="assistant-scenario">
+          <option v-for="s in assistant.scenarios" :key="s" :value="s">{{ s }}</option>
+        </select>
+      </div>
       <p class="hint">Désactivé ou indisponible, le formulaire de demande reste complet ; les contrôles et l’approbation sont les mêmes.</p>
       <form @submit.prevent="saveAssistant()">
         <div class="field">
