@@ -724,7 +724,9 @@ def refresh_inventory(connector_id: UUID, request: Request) -> dict[str, Any]:
 def list_users(request: Request) -> list[dict[str, Any]]:
     with unit_of_work(request) as u:
         require_admin(u.p)
-        users = u.conn.execute("SELECT id, email, display_name, status, is_demo FROM users ORDER BY email").fetchall()
+        users = u.conn.execute(
+            "SELECT id, email, display_name, status, is_demo, provisioned_by FROM users ORDER BY email"
+        ).fetchall()
         bindings = u.conn.execute(
             "SELECT b.id, b.user_id, b.role, p.slug AS project, b.environment_id "
             "FROM role_bindings b LEFT JOIN projects p ON p.id = b.project_id "
@@ -1162,6 +1164,7 @@ def platform_status(request: Request) -> dict[str, Any]:
         assistant = u.conn.execute("SELECT value FROM platform_settings WHERE key = 'assistant'").fetchone()
         from .. import probes
         from .. import runners as site_runners
+        from .routes_directory import identity_summary
         from .routes_integrations import ollama_summary, vcenter_summary
 
         site_runners.ensure_zones(u.conn)
@@ -1192,6 +1195,7 @@ def platform_status(request: Request) -> dict[str, Any]:
                 **ollama_summary(u.conn),
             },
             "vcenter": vcenter_summary(u.conn),
+            "identity": identity_summary(u.conn),
             "audit": audit.verify(u.conn),
             "execution_zones": [{**z, "environment_kinds": list(z["environment_kinds"])} for z in zones],
             "site_runners": [

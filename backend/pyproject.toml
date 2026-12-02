@@ -19,6 +19,7 @@ dependencies = [
   "SQLAlchemy==2.1.9",
   "prometheus-client==0.26.0",
   "authlib==1.6.5",
+  "ldap3==2.9.1",
 ]
 
 [project.scripts]

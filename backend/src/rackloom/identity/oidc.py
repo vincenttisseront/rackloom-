@@ -15,6 +15,7 @@ import secrets
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import urlencode, urljoin, urlparse
+from urllib.request import getproxies, proxy_bypass
 from uuid import UUID
 
 import httpx
@@ -24,7 +25,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 from .. import audit, clock
 from ..config import get_settings
-from ..db import Conn
+from ..db import Conn, Jsonb
 from ..errors import ApiError
 from ..ids import uuid7
 from ..redact import redact
@@ -238,7 +239,41 @@ def configure(
         targets={"enabled": new_enabled, "issuer": new_issuer, "client_id": new_client},
         policy_decision={"client_secret_configured": secret_enc is not None},
     )
+    if new_issuer:
+        approve_issuer(conn, new_issuer)
     return admin_view(conn)
+
+
+IDP_SLUG = "sso-oidc"
+
+
+def approve_issuer(conn: Conn, issuer: str) -> None:
+    """ADR-0017 : l'hôte de l'issuer devient un endpoint approuvé, joignable par le relais de sortie."""
+    from .. import egress
+    from ..connectors import capabilities_for
+
+    parts = urlparse(issuer)
+    host = (parts.hostname or "").lower()
+    if not host or host in LOOPBACK:
+        return
+    port = parts.port or (443 if parts.scheme == "https" else 80)
+    row = conn.execute("SELECT id FROM connectors WHERE slug = %s", (IDP_SLUG,)).fetchone()
+    if row is None:
+        row = conn.execute(
+            "INSERT INTO connectors (id, slug, kind, mode, capabilities, config) "
+            "VALUES (%s, %s, 'idp', 'real', %s, %s) RETURNING id",
+            (uuid7(), IDP_SLUG, Jsonb(capabilities_for("idp", "real")), Jsonb({"issuer_url": issuer})),
+        ).fetchone()
+    else:
+        # Comme pour le vCenter, un ancien endpoint reste listé (l'API n'a pas le droit DELETE dessus).
+        conn.execute("UPDATE connectors SET config = %s WHERE id = %s", (Jsonb({"issuer_url": issuer}), row["id"]))
+    assert row is not None
+    conn.execute(
+        "INSERT INTO approved_endpoints (id, connector_id, scheme, host, port) VALUES (%s, %s, %s, %s, %s) "
+        "ON CONFLICT (connector_id, scheme, host, port) DO NOTHING",
+        (uuid7(), row["id"], parts.scheme, host, port),
+    )
+    egress.sync_allowlist(conn)
 
 
 def add_group_mapping(
@@ -350,7 +385,7 @@ def probe_idp(conn: Conn, *, timeout: httpx.Timeout | float = PROBE_TIMEOUT) -> 
         # Dex en Compose parle HTTP en interne ; TLS seulement sur Caddy.
         verify = not url.startswith("http://")
         to = timeout if isinstance(timeout, httpx.Timeout) else PROBE_TIMEOUT
-        with _idp_client(verify=verify, timeout=to) as client:
+        with _idp_client(verify=verify, timeout=to, url=url) as client:
             resp = client.get(url)
         if resp.status_code != 200:
             return {"reachable": False, "code": "http_error", "status": resp.status_code}
@@ -366,7 +401,7 @@ def probe_idp(conn: Conn, *, timeout: httpx.Timeout | float = PROBE_TIMEOUT) -> 
 def _discovery(issuer: str) -> dict[str, Any]:
     url = _discovery_url(issuer)
     verify = not url.startswith("http://")
-    with _idp_client(verify=verify, timeout=DISCOVERY_TIMEOUT) as client:
+    with _idp_client(verify=verify, timeout=DISCOVERY_TIMEOUT, url=url) as client:
         resp = client.get(url)
         resp.raise_for_status()
         data = resp.json()
@@ -477,9 +512,24 @@ def begin_flow(
     return {"authorization_url": url, "state": state}
 
 
-def _idp_client(*, verify: bool, timeout: httpx.Timeout) -> httpx.Client:
-    """Client IdP : trust_env=False pour ne pas suivre HTTP(S)_PROXY (CI / Compose)."""
-    return httpx.Client(timeout=timeout, verify=verify, trust_env=False)
+LOOPBACK = {"localhost", "127.0.0.1", "::1"}
+
+
+def idp_proxy(url: str) -> str | None:
+    """Relais de sortie de l'appliance (ADR-0013, ADR-0017) pour joindre un IdP d'entreprise.
+
+    Boucle locale et hôtes de `NO_PROXY` (Dex de laboratoire, IdP fictif des tests) : connexion directe.
+    """
+    host = (urlparse(url).hostname or "").lower()
+    if not host or host in LOOPBACK or proxy_bypass(host):
+        return None
+    proxies = getproxies()
+    return proxies.get("https") or proxies.get("http") or None
+
+
+def _idp_client(*, verify: bool, timeout: httpx.Timeout, url: str) -> httpx.Client:
+    """Client IdP : proxy choisi explicitement (jamais l'environnement entier : trust_env=False)."""
+    return httpx.Client(timeout=timeout, verify=verify, trust_env=False, proxy=idp_proxy(url))
 
 
 def _exchange_code(row: dict[str, Any], disco: dict[str, Any], code: str, verifier: str) -> dict[str, Any]:
@@ -493,7 +543,7 @@ def _exchange_code(row: dict[str, Any], disco: dict[str, Any], code: str, verifi
     }
     headers = {"Accept": "application/json"}
     verify = not str(token_ep).startswith("http://")
-    with _idp_client(verify=verify, timeout=TOKEN_TIMEOUT) as client:
+    with _idp_client(verify=verify, timeout=TOKEN_TIMEOUT, url=str(token_ep)) as client:
         if row["client_secret_enc"]:
             _ensure_keys_for_tests(get_settings().keys_dir)
             secret = decrypt_client_secret(bytes(row["client_secret_enc"]))
@@ -517,7 +567,7 @@ def _load_jwks(disco: dict[str, Any]) -> Any:
     if not jwks_uri:
         raise ApiError(502, "idp_misconfigured", "jwks_uri absent")
     verify = not str(jwks_uri).startswith("http://")
-    with _idp_client(verify=verify, timeout=DISCOVERY_TIMEOUT) as client:
+    with _idp_client(verify=verify, timeout=DISCOVERY_TIMEOUT, url=str(jwks_uri)) as client:
         resp = client.get(jwks_uri, headers={"Accept": "application/json"})
         resp.raise_for_status()
         return JsonWebKey.import_key_set(resp.json())
@@ -630,9 +680,22 @@ def sync_group_bindings(conn: Conn, user_id: UUID, groups: list[str]) -> list[di
     return applied
 
 
-def _upsert_user(conn: Conn, email: str, display_name: str, subject: str) -> dict[str, Any]:
+def _upsert_user(conn: Conn, email: str, display_name: str, subject: str, *, provision: bool = True) -> dict[str, Any]:
+    """`provision=False` (annuaire LDAPS source des comptes, ADR-0017) : compte existant seulement, inchangé."""
     email = email.strip().lower()
     row = conn.execute("SELECT * FROM users WHERE email = %s", (email,)).fetchone()
+    if row is None and not provision:
+        raise ApiError(
+            403,
+            "identity_not_provisioned",
+            "compte absent de Rackloom : les comptes sont importés depuis l'annuaire LDAPS",
+        )
+    if row is not None and not provision:
+        if row["status"] != "active":
+            raise ApiError(403, "identity_disabled", "compte désactivé")
+        if row["kind"] == "service":
+            raise ApiError(403, "service_identity", "identité de service refusée pour OIDC")
+        return dict(row)
     if row:
         if row["status"] != "active":
             raise ApiError(403, "identity_disabled", "compte désactivé")
@@ -654,6 +717,7 @@ def _upsert_user(conn: Conn, email: str, display_name: str, subject: str) -> dic
         return dict(refreshed)
     # Nouveau compte : mot de passe aléatoire non communiqué (secours F14 uniquement si un admin le réinitialise).
     user_id = identity.create_user(conn, email, display_name or email, new_token(48), is_demo=False)
+    conn.execute("UPDATE users SET provisioned_by = 'sso' WHERE id = %s", (user_id,))
     if subject:
         conn.execute("UPDATE users SET external_id = %s WHERE id = %s", (subject, user_id))
     created = conn.execute("SELECT * FROM users WHERE id = %s", (user_id,)).fetchone()
@@ -792,9 +856,13 @@ def finish_callback(
     if get_settings().profile == "production" and email.endswith(".invalid"):
         raise ApiError(403, "demo_identity_refused", "domaine .invalid refusé en production")
 
-    user = _upsert_user(conn, email, display, subject)
+    from . import directory
+
+    # ADR-0017 : annuaire LDAPS source des comptes → le SSO connecte sans créer de compte ni toucher aux rôles.
+    sso_is_source = directory.source(conn) == "sso"
+    user = _upsert_user(conn, email, display, subject, provision=sso_is_source)
     groups = _groups_from_claims(claims, row["groups_claim"])
-    applied = sync_group_bindings(conn, user["id"], groups)
+    applied = sync_group_bindings(conn, user["id"], groups) if sso_is_source else []
 
     if previous_token:
         conn.execute(

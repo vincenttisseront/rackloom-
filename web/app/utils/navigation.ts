@@ -70,7 +70,8 @@ export function navGroups(c: Capabilities): NavGroup[] {
   if (c.admin) {
     access.push(
       { to: '/admin/utilisateurs', label: 'Utilisateurs et rôles', icon: 'users', blurb: 'Créer des comptes locaux et attribuer les rôles par projet.' },
-      { to: '/admin/sso', label: 'SSO OIDC', icon: 'key', blurb: 'Connexion par fournisseur d’identité et mapping groupes → rôles.' },
+      { to: '/admin/source-utilisateurs', label: 'Source des utilisateurs', icon: 'users', blurb: 'Comptes créés par le SSO ou importés d’un annuaire LDAPS, groupes → rôles.' },
+      { to: '/admin/sso', label: 'SSO OIDC', icon: 'key', blurb: 'Connexion par le fournisseur d’identité de l’entreprise.' },
       { to: '/admin/identites', label: 'Identités et audit', icon: 'id', blurb: 'SCIM, revue d’accès, copie d’audit, alertes certificats TLS.' },
       { to: '/admin/gouvernance', label: 'Gouvernance', icon: 'scale', blurb: 'Bundle de politiques, exceptions, droits temporaires, accès d’urgence.' },
     )

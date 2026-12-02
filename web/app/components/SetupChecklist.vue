@@ -89,13 +89,25 @@ const steps = computed<Step[]>(() => {
     action: withRole.length ? 'Gérer' : 'Ajouter un utilisateur',
     state: withRole.length ? 'done' : 'todo',
   })
+  const ident = s.identity || null
+  const ldaps = ident?.ldaps || {}
+  const ldapsSynced = ident?.source === 'ldaps' && ldaps.last_sync_state === 'succeeded'
+  const ssoAuto = ident?.source !== 'ldaps' && Boolean(ident?.sso_enabled)
   list.push({
-    id: 'sso',
-    title: 'Brancher le SSO de l’entreprise',
-    detail: 'Connexion par votre fournisseur d’identité OIDC et mapping des groupes vers les rôles.',
-    to: '/admin/sso',
-    action: 'Configurer le SSO',
-    state: 'todo',
+    id: 'source',
+    title: 'Importer les utilisateurs (SSO ou annuaire)',
+    detail: ldapsSynced
+      ? `Annuaire LDAPS synchronisé${ldaps.last_sync_counts ? ` (${ldaps.last_sync_counts.entries} entrées lues)` : ''}${ident?.sso_enabled ? ', connexion par le SSO.' : ' : configurez le SSO pour que ces comptes puissent se connecter.'}`
+      : ident?.source === 'ldaps'
+        ? ldaps.last_sync_state === 'failed'
+          ? 'La dernière synchronisation de l’annuaire a échoué : ouvrez le détail.'
+          : 'Annuaire LDAPS choisi, première synchronisation en attente.'
+        : ssoAuto
+          ? 'SSO actif : les comptes se créent à la première connexion, rôles d’après les groupes.'
+          : 'Par le SSO de l’entreprise (automatique) ou par un annuaire LDAPS synchronisé, avec groupes → rôles.',
+    to: '/admin/source-utilisateurs',
+    action: ldapsSynced || ssoAuto ? 'Gérer' : 'Choisir la source',
+    state: ldapsSynced || ssoAuto ? 'done' : 'todo',
     optional: true,
   })
   return list
