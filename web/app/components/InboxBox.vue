@@ -69,8 +69,8 @@ defineProps<{ inbox: { mine: any[]; waiting: any[]; notice?: string } | null }>(
 @media (max-width: 900px) { .inbox-cols { grid-template-columns: 1fr; } }
 .inbox-col { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.1rem 1.25rem; }
 .inbox-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.5rem; }
-.inbox-head h2 { margin: 0; font-size: 1rem; }
-.count { min-width: 1.6rem; height: 1.6rem; padding: 0 0.45rem; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-size: 0.8rem; font-weight: 600; background: var(--surface-3); color: var(--muted); font-variant-numeric: tabular-nums; }
+.inbox-head h2 { margin: 0; font-size: 0.8rem; }
+.count { min-width: 1.6rem; height: 1.6rem; padding: 0 0.45rem; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-size: 0.64rem; font-weight: 600; background: var(--surface-3); color: var(--muted); font-variant-numeric: tabular-nums; }
 .count.hot { background: var(--primary); color: #fff; }
 .inbox-list { list-style: none; padding: 0; margin: 0; }
 .inbox-item { padding: 0.75rem 0; border-top: 1px solid var(--border); }

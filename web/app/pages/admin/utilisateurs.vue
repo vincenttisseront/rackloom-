@@ -248,7 +248,7 @@ function projectName(slug: string | null) {
 .grow { flex: 1 1 14rem; }
 .reauth { border-color: var(--warn-line); }
 .roles { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.3rem; }
-.roles li { display: flex; gap: 0.6rem; align-items: center; justify-content: space-between; font-size: 0.9rem; }
-button.link { background: none; border: none; padding: 0.15rem 0.3rem; min-height: 0; color: var(--primary-text); font-size: 0.82rem; cursor: pointer; }
+.roles li { display: flex; gap: 0.6rem; align-items: center; justify-content: space-between; font-size: 0.72rem; }
+button.link { background: none; border: none; padding: 0.15rem 0.3rem; min-height: 0; color: var(--primary-text); font-size: 0.656rem; cursor: pointer; }
 button.link:hover { color: var(--text); text-decoration: underline; }
 </style>
