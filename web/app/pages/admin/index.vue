@@ -39,7 +39,7 @@ const groups = computed(() => adminGroups(caps.value))
 .lead { color: var(--muted); margin-bottom: 1.75rem; }
 .empty { color: var(--muted); }
 .hub-group { margin-top: 2rem; scroll-margin-top: 1.5rem; }
-.hub-group h2 { font-size: 0.95rem; color: var(--muted); font-weight: 500; }
+.hub-group h2 { font-size: 0.76rem; color: var(--muted); font-weight: 500; }
 .hub { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 0.75rem; }
 .hub a {
   display: block; height: 100%; padding: 1rem 1.15rem; background: var(--surface);
@@ -48,5 +48,5 @@ const groups = computed(() => adminGroups(caps.value))
 }
 .hub a:hover { border-color: var(--border-strong); background: var(--surface-2); color: inherit; }
 .title { display: block; font-weight: 600; letter-spacing: -0.01em; }
-.blurb { display: block; margin-top: 0.3rem; color: var(--muted); font-size: 0.875rem; line-height: 1.5; }
+.blurb { display: block; margin-top: 0.3rem; color: var(--muted); font-size: 0.7rem; line-height: 1.5; }
 </style>
