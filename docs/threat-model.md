@@ -177,7 +177,7 @@ Frontière ajoutée : l'API dépose des demandes à schéma fermé pour `rackloo
 | MU3 | Archive hors ligne piégée (chemins, liens, fichiers inattendus) | copie dans un dossier root avant lecture ; entrées régulières à nom plat et motif attendu ; vérification complète avant de rejoindre `/opt/rackloom/releases` | tests d'import |
 | MU4 | Payload qui écrit hors de son périmètre | extraction limitée à `opt/rackloom/`, `usr/lib/systemd/`, `usr/local/sbin/`, `usr/local/lib/rackloom/`, `usr/share/rackloom/` ; refus sinon, avec retour arrière | test « payload hors périmètre » |
 | MU5 | Mise à jour ratée qui laisse l'appliance hors service ou une base migrée illisible | instantané de `pgdata` pile arrêtée, retour arrière automatique (fichiers, étiquette d'images, base) sur échec de migration ou de santé ; état « retour arrière en échec » explicite, jamais de faux succès ; refus si des jobs tournent | tests d'application et de retour arrière (hôte simulé) ; test QEMU N-1 → N : **non vérifié** |
-| MU6 | Clé de release volée | clé privée dans l'environnement GitHub `release` avec approbation de Vincent ; rotation par release signée ; chaque publication visible dans l'historique des releases | procédure `deploy/release-keys/README.md` |
+| MU6 | Clé de release volée | clé privée dans l'environnement GitHub `release`, réservé à `main` et aux tags `v*` (ADR-0016, sans approbation manuelle) ; toute release passe par une PR qui incrémente la version ; rotation par release signée ; chaque publication visible dans l'historique des releases | procédure `deploy/release-keys/README.md` |
 
 ## 4. Risques résiduels acceptés au lot 1
 
