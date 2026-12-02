@@ -59,16 +59,19 @@ const steps = computed<Step[]>(() => {
     state: simulated && inv.observed_at ? 'sim' : inv.observed_at && !inv.stale ? 'done' : 'todo',
   })
   const adapter = s.assistant?.adapter
+  const ollamaReady = Boolean(s.assistant?.ollama_configured)
   list.push({
     id: 'assistant',
     title: 'Connecter l’assistant IA',
     detail: adapter === 'ollama'
       ? `Ollama actif${s.assistant?.model ? ` (modèle ${s.assistant.model})` : ''}, aucun repli cloud.`
-      : adapter === 'fake'
-        ? 'L’assistant fictif de démonstration est actif : branchez votre serveur Ollama (local ou externe).'
-        : 'Assistant désactivé : indiquez l’adresse de votre serveur Ollama et le modèle.',
-    to: '/admin/assistant',
-    action: adapter === 'ollama' ? 'Modifier' : 'Configurer Ollama',
+      : ollamaReady
+        ? 'Serveur Ollama enregistré, assistant pas encore activé : il reste à l’activer.'
+        : adapter === 'fake'
+          ? 'L’assistant fictif de démonstration est actif : branchez votre serveur Ollama sur site.'
+          : 'Assistant désactivé : indiquez l’adresse de votre serveur Ollama et le modèle.',
+    to: adapter !== 'ollama' && ollamaReady ? '/admin/assistant#activation' : '/admin/assistant',
+    action: adapter === 'ollama' ? 'Modifier' : ollamaReady ? 'Activer l’assistant' : 'Configurer Ollama',
     state: adapter === 'ollama' ? 'done' : adapter === 'fake' ? 'sim' : 'todo',
     optional: true,
   })
