@@ -20,3 +20,4 @@ Format : contexte, décision, conséquences, alternatives écartées, points à 
 | [0014](0014-verification-certificat-desactivable.md) | Vérification du certificat désactivable (vCenter, Ollama externe) | accepté |
 | [0015](0015-jeton-ollama-externe.md) | Jeton d'accès de l'Ollama externe derrière un proxy | accepté |
 | [0016](0016-release-automatique.md) | Release automatique depuis main (modifie l'ADR-0012) | accepté |
+| [0017](0017-source-des-comptes-sso-ou-ldaps.md) | Source des comptes : SSO OIDC ou annuaire LDAPS (étend l'ADR-0014) | accepté |

@@ -33,13 +33,15 @@ const healthIssues = computed(() => {
     unverifiedTls.value.length,
   ].filter(Boolean).length
 })
-// ADR-0014 : une vérification de certificat désactivée reste visible tant qu'elle dure.
+// ADR-0014 (étendu par l'ADR-0017) : une vérification de certificat désactivée reste visible tant qu'elle dure.
 const unverifiedTls = computed(() => {
   const s = status.value
   if (!s) return [] as { label: string; to: string }[]
   return [
     s.vcenter?.verify_certificate === false && { label: 'vCenter', to: '/admin/vcenter' },
     s.assistant?.ollama_verify_certificate === false && { label: 'Ollama (assistant)', to: '/admin/assistant' },
+    s.identity?.ldaps?.configured && s.identity?.ldaps?.verify_certificate === false
+      && { label: 'Annuaire LDAPS', to: '/admin/source-utilisateurs#annuaire' },
   ].filter(Boolean) as { label: string; to: string }[]
 })
 

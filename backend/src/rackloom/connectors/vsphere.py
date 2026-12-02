@@ -87,22 +87,27 @@ class VsphereConfig(BaseModel):
     @field_validator("ca_pem")
     @classmethod
     def _ca(cls, value: str | None) -> str | None:
-        if value is None:
-            return None
-        if len(value) > MAX_CA_PEM:
-            raise ValueError("CA trop volumineuse")
+        return check_ca_pem(value)
+
+
+def check_ca_pem(value: str | None) -> str | None:
+    """CA importée : PEM lisible, certificats d'autorité seulement (vCenter, annuaire LDAPS)."""
+    if value is None:
+        return None
+    if len(value) > MAX_CA_PEM:
+        raise ValueError("CA trop volumineuse")
+    try:
+        certs = x509.load_pem_x509_certificates(value.encode())
+    except ValueError as exc:
+        raise ValueError("CA illisible : certificat PEM attendu") from exc
+    for cert in certs:
         try:
-            certs = x509.load_pem_x509_certificates(value.encode())
-        except ValueError as exc:
-            raise ValueError("CA illisible : certificat PEM attendu") from exc
-        for cert in certs:
-            try:
-                is_ca = cert.extensions.get_extension_for_class(x509.BasicConstraints).value.ca
-            except x509.ExtensionNotFound:
-                is_ca = False
-            if not is_ca:
-                raise ValueError("le PEM importé doit contenir des certificats d'autorité")
-        return value
+            is_ca = cert.extensions.get_extension_for_class(x509.BasicConstraints).value.ca
+        except x509.ExtensionNotFound:
+            is_ca = False
+        if not is_ca:
+            raise ValueError("le PEM importé doit contenir des certificats d'autorité")
+    return value
 
 
 def endpoint(url: str) -> tuple[str, int]:

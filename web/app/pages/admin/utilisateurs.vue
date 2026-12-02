@@ -28,6 +28,7 @@ const ROLE_HELP: Record<string, string> = {
   template_publisher: 'Publie les versions de templates.',
   platform_admin: 'Administre toute l’appliance.',
 }
+const ORIGIN_LABELS: Record<string, string> = { local: 'Local', sso: 'SSO', ldap: 'Annuaire', scim: 'SCIM' }
 const PROJECT_ROLES = ['operator', 'approver', 'project_admin', 'connector_admin']
 const GLOBAL_ROLES = ['auditor', 'template_author', 'template_publisher', 'platform_admin']
 
@@ -141,8 +142,8 @@ function projectName(slug: string | null) {
       <div>
         <h1>Utilisateurs et rôles</h1>
         <p class="small muted">
-          Comptes locaux de l’appliance. Avec un SSO OIDC, les rôles peuvent aussi venir des groupes
-          (<NuxtLink to="/admin/sso">SSO OIDC</NuxtLink>).
+          Comptes de l’appliance. Les comptes peuvent aussi être créés par le SSO ou importés d’un annuaire LDAPS,
+          avec des rôles venant de leurs groupes (<NuxtLink to="/admin/source-utilisateurs">Source des utilisateurs</NuxtLink>).
         </p>
       </div>
     </div>
@@ -219,12 +220,13 @@ function projectName(slug: string | null) {
     <section class="card" aria-labelledby="users-title" data-testid="users-table">
       <h2 id="users-title">Comptes ({{ users.length }})</h2>
       <table>
-        <thead><tr><th scope="col">Nom</th><th scope="col">E-mail</th><th scope="col">État</th><th scope="col">Rôles</th></tr></thead>
+        <thead><tr><th scope="col">Nom</th><th scope="col">E-mail</th><th scope="col">Origine</th><th scope="col">État</th><th scope="col">Rôles</th></tr></thead>
         <tbody>
           <tr v-for="u in users" :key="u.id">
             <td>{{ u.display_name }} <span v-if="u.is_demo" class="badge neutral">Démo</span></td>
             <td class="mono small">{{ u.email }}</td>
-            <td class="small">{{ u.status === 'active' ? 'Actif' : u.status }}</td>
+            <td class="small" data-testid="user-origin">{{ ORIGIN_LABELS[u.provisioned_by] || 'Local' }}</td>
+            <td class="small">{{ u.status === 'active' ? 'Actif' : u.status === 'disabled' ? 'Désactivé' : u.status }}</td>
             <td>
               <ul v-if="u.roles.length" class="roles">
                 <li v-for="b in u.roles" :key="b.id">

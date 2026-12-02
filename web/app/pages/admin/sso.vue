@@ -11,15 +11,12 @@ const form = reactive({
   clear_client_secret: false,
   step_up_acr: 'urn:rackloom:step-up',
 })
-const mapForm = reactive({
-  idp_group: '',
-  role: 'approver',
-  project_id: '',
-})
+const source = ref<'sso' | 'ldaps'>('sso')
 
 async function load() {
   error.value = null
   cfg.value = await api.get('/admin/oidc')
+  source.value = ((await api.get('/platform/status').catch(() => null)) as any)?.identity?.source || 'sso'
   form.enabled = !!cfg.value.enabled
   form.issuer_url = cfg.value.issuer_url || ''
   form.client_id = cfg.value.client_id || ''
@@ -68,37 +65,17 @@ async function probe() {
   }
 }
 
-async function addMapping() {
-  error.value = null
-  try {
-    cfg.value = await api.post('/admin/oidc/mappings', {
-      idp_group: mapForm.idp_group.trim(),
-      role: mapForm.role,
-      project_id: mapForm.project_id.trim() || null,
-    })
-    mapForm.idp_group = ''
-  } catch (e) {
-    error.value = errorText(e)
-  }
-}
-
-async function removeMapping(id: string) {
-  error.value = null
-  try {
-    cfg.value = await api.del(`/admin/oidc/mappings/${id}`)
-  } catch (e) {
-    error.value = errorText(e)
-  }
-}
 </script>
 
 <template>
   <div>
+    <StepUpDialog />
     <div class="page-head">
       <div>
         <h1>SSO OIDC</h1>
         <p class="small muted">
-          Lot 4 : issuer, client (PKCE), mapping groupes → rôles. Le secret client n’est jamais relu.
+          Connexion par le fournisseur d’identité de l’entreprise (OIDC, PKCE). Les comptes et leurs rôles viennent de la
+          <NuxtLink to="/admin/source-utilisateurs">source des utilisateurs</NuxtLink>. Le secret client n’est jamais relu.
           IdP d’entreprise : non vérifié ; Dex local pour le laboratoire.
         </p>
       </div>
@@ -146,36 +123,10 @@ async function removeMapping(id: string) {
       </div>
     </section>
 
-    <section v-if="cfg" class="card" aria-labelledby="oidc-map" data-testid="oidc-mappings">
-      <h2 id="oidc-map">Mapping groupes → rôles</h2>
-      <ul class="small">
-        <li v-for="m in cfg.mappings" :key="m.id">
-          <code>{{ m.idp_group }}</code> → {{ m.role }}
-          <template v-if="m.project_id"> (projet {{ m.project_id.slice(0, 8) }}…)</template>
-          <button type="button" class="linkish" @click="removeMapping(m.id)">Retirer</button>
-        </li>
-      </ul>
-      <label class="field">
-        Groupe IdP
-        <input v-model="mapForm.idp_group" data-testid="oidc-map-group" />
-      </label>
-      <label class="field">
-        Rôle
-        <select v-model="mapForm.role" data-testid="oidc-map-role">
-          <option>platform_admin</option>
-          <option>approver</option>
-          <option>operator</option>
-          <option>auditor</option>
-          <option>project_admin</option>
-          <option>connector_admin</option>
-          <option>template_publisher</option>
-        </select>
-      </label>
-      <label class="field">
-        Project ID (si rôle projet)
-        <input v-model="mapForm.project_id" class="mono" data-testid="oidc-map-project" />
-      </label>
-      <button type="button" data-testid="oidc-map-add" @click="addMapping">Ajouter</button>
-    </section>
+    <p v-if="cfg && source === 'ldaps'" class="banner info" data-testid="oidc-ldaps-source">
+      L’annuaire LDAPS est la source des utilisateurs : le SSO connecte les comptes importés, sans en créer
+      et sans changer leurs rôles. <NuxtLink to="/admin/source-utilisateurs">Source des utilisateurs</NuxtLink>
+    </p>
+    <GroupMappings v-if="cfg" :mappings="cfg.mappings" :source="source" @changed="load" />
   </div>
 </template>

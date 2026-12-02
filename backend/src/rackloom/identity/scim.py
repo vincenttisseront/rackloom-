@@ -95,8 +95,7 @@ def create_user(conn: Conn, body: dict[str, Any]) -> dict[str, Any]:
     if external and conn.execute("SELECT 1 FROM users WHERE external_id = %s", (external,)).fetchone():
         raise ApiError(409, "uniqueness", "externalId déjà présent")
     user_id = identity.create_user(conn, email, display or email, _password_placeholder(), is_demo=False)
-    if external:
-        conn.execute("UPDATE users SET external_id = %s WHERE id = %s", (external, user_id))
+    conn.execute("UPDATE users SET external_id = %s, provisioned_by = 'scim' WHERE id = %s", (external, user_id))
     if active is False:
         _deactivate(conn, user_id, actor="scim", detail={"via": "create"})
     else:
@@ -118,7 +117,7 @@ def create_user(conn: Conn, body: dict[str, Any]) -> dict[str, Any]:
     return _view(row)
 
 
-def _block_queued_jobs(conn: Conn, user_id: UUID) -> int:
+def block_queued_jobs(conn: Conn, user_id: UUID, *, via: str = "SCIM") -> int:
     """Jobs encore en file pour des changements dont le demandeur est cet utilisateur → blocked."""
     rows = conn.execute(
         """
@@ -141,7 +140,7 @@ def _block_queued_jobs(conn: Conn, user_id: UUID) -> int:
             project_id=row["project_id"],
             correlation_id=row["change_id"],
             job_id=row["id"],
-            data={"code": "identity_disabled", "message": "identité désactivée via SCIM"},
+            data={"code": "identity_disabled", "message": f"identité désactivée via {via}"},
             severity="error",
             dedupe_key=f"job.blocked.scim:{row['id']}",
         )
@@ -154,7 +153,7 @@ def _deactivate(conn: Conn, user_id: UUID, *, actor: str, detail: dict[str, Any]
         raise not_found("utilisateur SCIM")
     conn.execute("UPDATE users SET status = 'disabled' WHERE id = %s", (user_id,))
     identity.bump_privilege_epoch(conn, user_id, "scim_deactivate")
-    blocked = _block_queued_jobs(conn, user_id)
+    blocked = block_queued_jobs(conn, user_id)
     conn.execute(
         "INSERT INTO scim_sync_events (id, external_id, user_id, operation, active, actor, detail) "
         "VALUES (%s, %s, %s, 'deactivate', false, %s, %s)",
