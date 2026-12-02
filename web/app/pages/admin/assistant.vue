@@ -404,17 +404,17 @@ async function runEval() {
 
 <style scoped>
 .card h2 { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
-.mono { font-family: var(--font-mono); font-size: 0.8rem; }
+.mono { font-family: var(--font-mono); font-size: 0.64rem; }
 .result-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0.9rem 0 0; overflow-wrap: anywhere; }
 .model-row { display: flex; gap: 0.5rem; align-items: stretch; }
 .model-row > select, .model-row > input { flex: 1; min-width: 0; }
-.icon-btn { flex: none; min-width: 2.5rem; padding: 0 0.6rem; font-size: 1.05rem; }
+.icon-btn { flex: none; min-width: 2.5rem; padding: 0 0.6rem; font-size: 0.84rem; }
 .spin { display: inline-block; animation: spin 0.9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
 .linklike { background: none; border: 0; padding: 0; min-height: 0; color: var(--primary-text); text-decoration: underline; cursor: pointer; font: inherit; }
 label.check { display: flex; gap: 0.5rem; align-items: flex-start; font-weight: 450; }
 label.check input { margin-top: 0.2rem; }
-h3 { margin: 1.5rem 0 0.25rem; font-size: 1rem; }
+h3 { margin: 1.5rem 0 0.25rem; font-size: 0.8rem; }
 .eval { margin-top: 0.75rem; display: grid; gap: 0.25rem; }
 </style>

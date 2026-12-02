@@ -204,10 +204,10 @@ async function doImport() {
 }
 .error { color: var(--bad); }
 .notice { color: var(--ok); }
-.muted, .hint { color: var(--muted, #666); font-size: 0.95rem; }
+.muted, .hint { color: var(--muted, #666); font-size: 0.76rem; }
 .meta { display: grid; grid-template-columns: 8rem 1fr; gap: 0.35rem 0.75rem; }
 .meta dt { font-weight: 600; }
-table { width: 100%; border-collapse: collapse; margin: 0.75rem 0 1rem; font-size: 0.95rem; }
+table { width: 100%; border-collapse: collapse; margin: 0.75rem 0 1rem; font-size: 0.76rem; }
 th, td { text-align: left; padding: 0.35rem 0.4rem; border-bottom: 1px solid var(--border); }
 code { font-size: 0.85em; word-break: break-all; }
 button[type="button"]:not(.linkish) {

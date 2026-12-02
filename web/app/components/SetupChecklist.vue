@@ -149,7 +149,7 @@ const STATE_LABEL: Record<State, string> = { done: 'Fait', todo: 'À faire', sim
 .setup-steps { list-style: none; margin: 1rem 0 0; padding: 0; }
 .step { display: grid; grid-template-columns: 1.75rem minmax(0, 1fr) auto; gap: 0.85rem; align-items: center; padding: 0.85rem 0; border-top: 1px solid var(--border); }
 .num {
-  width: 1.6rem; height: 1.6rem; border-radius: 999px; display: grid; place-items: center; font-size: 0.8rem; font-weight: 600;
+  width: 1.6rem; height: 1.6rem; border-radius: 999px; display: grid; place-items: center; font-size: 0.64rem; font-weight: 600;
   border: 1px solid var(--border-strong); color: var(--muted);
 }
 .step.done .num { background: var(--ok-soft); border-color: var(--ok-line); color: var(--ok); }

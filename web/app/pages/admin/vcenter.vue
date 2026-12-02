@@ -298,20 +298,20 @@ async function collect() {
 
 <style scoped>
 .progress { list-style: none; display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; padding: 0; margin: 0 0 1rem; }
-.progress li { display: flex; align-items: center; gap: 0.5rem; color: var(--muted); font-size: 0.9rem; }
+.progress li { display: flex; align-items: center; gap: 0.5rem; color: var(--muted); font-size: 0.72rem; }
 .progress li.done { color: var(--text); }
-.dot { width: 1.5rem; height: 1.5rem; border-radius: 999px; border: 1px solid var(--border-strong); display: inline-flex; align-items: center; justify-content: center; font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+.dot { width: 1.5rem; height: 1.5rem; border-radius: 999px; border: 1px solid var(--border-strong); display: inline-flex; align-items: center; justify-content: center; font-size: 0.6rem; font-variant-numeric: tabular-nums; }
 .done .dot { background: var(--ok-soft); border-color: var(--ok-line); color: var(--ok); }
 .card h2 { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
-details summary { cursor: pointer; font-weight: 500; font-size: 0.9rem; display: flex; align-items: center; gap: 0.5rem; }
+details summary { cursor: pointer; font-weight: 500; font-size: 0.72rem; display: flex; align-items: center; gap: 0.5rem; }
 details[open] summary { margin-bottom: 0.4rem; }
-.mono { font-family: var(--font-mono); font-size: 0.8rem; }
+.mono { font-family: var(--font-mono); font-size: 0.64rem; }
 .result-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0.9rem 0 0; overflow-wrap: anywhere; }
 .fingerprint { display: grid; gap: 0.2rem; margin: 0.6rem 0 0; }
-.fingerprint code { font-family: var(--font-mono); font-size: 0.75rem; overflow-wrap: anywhere; }
+.fingerprint code { font-family: var(--font-mono); font-size: 0.6rem; overflow-wrap: anywhere; }
 .counts { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0.5rem; margin: 0.75rem 0 1rem; }
 .counts div { border: 1px solid var(--border); border-radius: var(--radius); padding: 0.55rem 0.75rem; }
-.counts dt { color: var(--muted); font-size: 0.8rem; }
-.counts dd { margin: 0.1rem 0 0; font-size: 1.25rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.counts dt { color: var(--muted); font-size: 0.64rem; }
+.counts dd { margin: 0.1rem 0 0; font-size: 1rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 #inventaire .actions { margin-top: 1rem; }
 </style>

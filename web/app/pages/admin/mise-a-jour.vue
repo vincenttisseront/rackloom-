@@ -389,20 +389,20 @@ function upload() {
 .top { align-items: stretch; }
 .top .card { display: flex; flex-direction: column; }
 .top .actions { margin-top: auto; padding-top: 1rem; }
-.version { font-size: 1.6rem; font-weight: 600; letter-spacing: -0.02em; margin: 0.25rem 0 0.9rem; display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
+.version { font-size: 1.28rem; font-weight: 600; letter-spacing: -0.02em; margin: 0.25rem 0 0.9rem; display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
 .card h2 { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
 .log, .notes {
   margin: 0.5rem 0 0; padding: 0.75rem 0.9rem; background: var(--input-bg); border: 1px solid var(--border);
-  border-radius: var(--radius); font-family: var(--font-mono); font-size: 0.8rem; line-height: 1.55;
+  border-radius: var(--radius); font-family: var(--font-mono); font-size: 0.64rem; line-height: 1.55;
   white-space: pre-wrap; overflow-wrap: anywhere; max-height: 22rem; overflow-y: auto;
 }
-.notes { font-family: var(--font); font-size: 0.9rem; }
+.notes { font-family: var(--font); font-size: 0.72rem; }
 .muted { color: var(--muted); }
 .actions.end { justify-content: flex-end; margin-top: 1rem; }
 label.button.disabled { opacity: 0.5; pointer-events: none; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 label.button:focus-within { outline: 2px solid var(--primary-hover); outline-offset: 2px; }
-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+table { width: 100%; border-collapse: collapse; font-size: 0.72rem; }
 th, td { text-align: left; padding: 0.45rem 0.5rem; border-bottom: 1px solid var(--border); vertical-align: top; }
 th { color: var(--muted); font-weight: 500; }
 @media (max-width: 760px) {
