@@ -72,8 +72,13 @@ test('vCenter : configuration guidée, réauthentification, échec lisible de la
   await page.goto('/')
   await expect(page.getByTestId('tls-unverified-warning')).toContainText('vCenter')
   await page.getByTestId('tls-unverified-warning').getByRole('link', { name: 'vCenter' }).click()
+  // Attendre le chargement de la configuration : sinon il remet l'interrupteur à « désactivé »
+  // après le clic et l'enregistrement renvoie la vérification désactivée.
+  await expect(page.getByTestId('vcenter-tls-off')).toHaveText('désactivée')
+  await expect(page.getByTestId('vcenter-tls-switch')).not.toBeChecked()
   await page.getByTestId('vcenter-tls-switch').check()
   await press(page.getByTestId('vcenter-save'))
+  await expect(page.getByTestId('vcenter-notice')).toContainText('Connexion enregistrée')
   await expect(page.getByTestId('vcenter-tls-disabled')).toHaveCount(0)
   expect((await api(page, 'GET', '/platform/status')).body.vcenter.verify_certificate).toBe(true)
   await logout(page)
@@ -104,8 +109,17 @@ test('Assistant IA : serveur Ollama externe, test lisible, activation refusée t
     await press(page.getByTestId('ollama-test'))
     await expect(page.getByTestId('ollama-test-result')).toContainText('échec')
     await expect(page.getByTestId('ollama-test-result')).toContainText(/injoignable|refusé|délai/)
-    await expect(page.getByTestId('assistant-adapter').locator('option[value="ollama"]')).toBeEnabled()
+    // Test en échec : pas de bouton d'activation à côté du résultat, mais l'activation reste possible.
+    await expect(page.getByTestId('ollama-activate')).toHaveCount(0)
+    const activate = page.getByTestId('assistant-activate')
+    await expect(activate).toBeEnabled()
     await expectAccessible(page, 'Assistant IA')
+    await press(activate)
+    await expect(page.getByTestId('assistant-saved')).toContainText('Assistant activé avec Ollama sur site')
+    await expect(page.getByTestId('assistant-state')).toHaveText('actif (Ollama sur site)')
+    await expect(page.getByTestId('assistant-activate')).toHaveCount(0)
+    await page.goto('/')
+    await expect(page.getByTestId('setup-step-assistant')).toContainText('Ollama actif')
     await logout(page)
   } finally {
     await setAssistant('fake', 'nominal')

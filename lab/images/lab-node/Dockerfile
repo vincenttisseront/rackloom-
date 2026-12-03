@@ -9,7 +9,12 @@
 
 FROM ubuntu:24.04 AS repo
 ENV DEBIAN_FRONTEND=noninteractive
-RUN apt-get update \
+# Miroir Ubuntu facultatif (CI : miroir de l'hébergeur quand archive.ubuntu.com est indisponible).
+ARG UBUNTU_MIRROR=
+RUN if [ -n "$UBUNTU_MIRROR" ]; then \
+      sed -i -E "s#https?://(archive|security)\.ubuntu\.com/ubuntu/?#${UBUNTU_MIRROR}#" /etc/apt/sources.list.d/ubuntu.sources; \
+    fi \
+ && apt-get update \
  && apt-get install -y --no-install-recommends apt-utils gnupg ca-certificates dpkg-dev \
  && mkdir -p /srv/lab-repo && cd /srv/lab-repo \
  && apt-get download $(apt-cache depends --recurse --no-recommends --no-suggests --no-conflicts \
@@ -26,7 +31,12 @@ RUN apt-get update \
 
 FROM ubuntu:24.04
 ENV DEBIAN_FRONTEND=noninteractive
-RUN apt-get update \
+# Miroir Ubuntu facultatif (CI : miroir de l'hébergeur quand archive.ubuntu.com est indisponible).
+ARG UBUNTU_MIRROR=
+RUN if [ -n "$UBUNTU_MIRROR" ]; then \
+      sed -i -E "s#https?://(archive|security)\.ubuntu\.com/ubuntu/?#${UBUNTU_MIRROR}#" /etc/apt/sources.list.d/ubuntu.sources; \
+    fi \
+ && apt-get update \
  && apt-get install -y --no-install-recommends openssh-server python3 python3-apt sudo tini ca-certificates \
       iproute2 procps \
  && apt-get clean && rm -rf /var/lib/apt/lists/* \

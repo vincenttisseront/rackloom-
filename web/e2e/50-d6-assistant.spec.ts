@@ -40,8 +40,8 @@ test('D6 — assistant désactivé puis indisponible : le formulaire suffit (T36
     await login(page, 'admin')
     await page.goto('/admin/assistant')
     const card = page.getByTestId('assistant-admin')
-    await card.getByLabel('Adaptateur').selectOption('disabled')
-    await press(card.getByTestId('assistant-save'))
+    await press(card.getByTestId('assistant-deactivate'))
+    await expect(card.getByTestId('assistant-state')).toHaveText('désactivé')
     await expect.poll(async () => (await api(page, 'GET', '/admin/assistant')).body.adapter).toBe('disabled')
     await logout(page)
 

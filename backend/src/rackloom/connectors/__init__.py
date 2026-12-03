@@ -60,6 +60,25 @@ MATRIX: dict[str, dict[str, dict[str, Any]]] = {
         "track": cap("real", "relecture de la référence et état de publication DNS"),
         "cancel": cap(None, "pas d'annulation promise"),
     },
+    # ADR-0017 : IdP OIDC (endpoint approuvé pour le relais) et annuaire LDAPS (lecture des comptes).
+    "idp": {
+        "configure": cap("real", "écran SSO OIDC"),
+        "test_connection": cap("real", "discovery OIDC"),
+        "inventory": cap(None),
+        "plan": cap(None),
+        "execute": cap(None),
+        "track": cap(None),
+        "cancel": cap(None),
+    },
+    "directory": {
+        "configure": cap("real", "écran Source des utilisateurs"),
+        "test_connection": cap("real", "aperçu : bind du compte de service et recherche, sans écriture"),
+        "inventory": cap("real", "comptes et groupes, lecture seule ; non vérifié contre un Active Directory réel"),
+        "plan": cap(None),
+        "execute": cap(None, "aucune écriture dans l'annuaire"),
+        "track": cap(None),
+        "cancel": cap(None),
+    },
     # F30 : adaptateur de référence (contrat SDK, sans fournisseur externe).
     "reference": {
         "configure": cap("real"),

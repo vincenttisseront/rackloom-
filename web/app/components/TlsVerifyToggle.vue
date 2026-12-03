@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Interrupteur « Vérifier le certificat » (ADR-0014). Actif par défaut ; le serveur enregistre le choix,
+// Interrupteur « Vérifier le certificat » (ADR-0014 ; vCenter, Ollama et annuaire LDAPS par l'ADR-0017). Actif par défaut ; le serveur enregistre le choix,
 // l'applique, le trace dans l'audit et le signale sur l'accueil. Masquer l'interrupteur ne contrôle rien.
 const props = defineProps<{ id: string; server: string; saved?: boolean | null }>()
 const model = defineModel<boolean>({ required: true })
@@ -25,7 +25,7 @@ const pendingOff = computed(() => !model.value && props.saved !== false)
       <strong>Vérification désactivée{{ pendingOff ? ' à l’enregistrement' : '' }}.</strong>
       La liaison reste chiffrée, mais Rackloom ne contrôle plus l’identité {{ server }} :
       un équipement placé sur le chemin réseau pourrait se faire passer pour lui et intercepter
-      les échanges{{ id === 'vcenter' ? ', dont le compte et le mot de passe du vCenter' : '' }}.
+      les échanges{{ id === 'vcenter' ? ', dont le compte et le mot de passe du vCenter' : id === 'annuaire' ? ', dont le mot de passe du compte de service de l’annuaire' : '' }}.
       Réservez ce réglage à un certificat auto-signé en attendant d’importer son autorité.
       Le choix est tracé dans l’audit et signalé sur l’accueil.
     </p>

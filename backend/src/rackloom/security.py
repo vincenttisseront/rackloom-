@@ -66,6 +66,8 @@ KEY_FILES = {
     "offline-bundle-sign-public": "offline-bundle-sign.pub",
     # Lot 4 : chiffrement du client_secret OIDC côté API (AES-GCM), jamais journalisé.
     "oidc-client": "oidc-client.key",
+    # ADR-0015 : jeton d'accès de l'Ollama externe (AES-GCM), relu par l'API qui appelle le modèle.
+    "model-token": "model-token.key",
 }
 
 
@@ -75,7 +77,7 @@ def generate_keys(directory: Path) -> list[Path]:
 
     directory.mkdir(parents=True, exist_ok=True)
     created = []
-    for name in ("artifact-a", "artifact-b", "oidc-client"):
+    for name in ("artifact-a", "artifact-b", "oidc-client", "model-token"):
         path = directory / KEY_FILES[name]
         if not path.exists():
             _write_secret_file(path, os.urandom(32))

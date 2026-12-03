@@ -1,4 +1,4 @@
-# ADR-0015 : connecteur Ipnoria, enregistrement d'hôte (nom, adresse, PTR, alias) après un déploiement
+# ADR-0018 : connecteur Ipnoria, enregistrement d'hôte (nom, adresse, PTR, alias) après un déploiement
 
 - Statut : **proposé** (en attente d'acceptation par Vincent). Aucun déploiement vers un Ipnoria réel tant qu'il n'est pas accepté et qu'un périmètre de laboratoire n'est pas consigné dans `docs/progress.md`.
 - Décideur : Vincent

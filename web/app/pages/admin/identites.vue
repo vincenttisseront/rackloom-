@@ -167,7 +167,7 @@ async function runExport(id: string) {
 .page { max-width: 52rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
 .lead { color: var(--muted, #444); margin-bottom: 1.5rem; }
 section { margin: 1.75rem 0; padding-top: 0.5rem; border-top: 1px solid var(--border); }
-h2 { font-size: 1.15rem; margin-bottom: 0.5rem; }
+h2 { font-size: 0.92rem; margin-bottom: 0.5rem; }
 button { margin: 0.25rem 0.5rem 0.25rem 0; }
 .token { font-family: ui-monospace, monospace; word-break: break-all; }
 .error { color: var(--bad); }

@@ -33,13 +33,15 @@ const healthIssues = computed(() => {
     unverifiedTls.value.length,
   ].filter(Boolean).length
 })
-// ADR-0014 : une vérification de certificat désactivée reste visible tant qu'elle dure.
+// ADR-0014 (étendu par l'ADR-0017) : une vérification de certificat désactivée reste visible tant qu'elle dure.
 const unverifiedTls = computed(() => {
   const s = status.value
   if (!s) return [] as { label: string; to: string }[]
   return [
     s.vcenter?.verify_certificate === false && { label: 'vCenter', to: '/admin/vcenter' },
     s.assistant?.ollama_verify_certificate === false && { label: 'Ollama (assistant)', to: '/admin/assistant' },
+    s.identity?.ldaps?.configured && s.identity?.ldaps?.verify_certificate === false
+      && { label: 'Annuaire LDAPS', to: '/admin/source-utilisateurs#annuaire' },
   ].filter(Boolean) as { label: string; to: string }[]
 })
 
@@ -161,11 +163,11 @@ onMounted(async () => {
           <span class="tile-label">Assistant</span>
           <span class="tile-value">{{ ASSISTANT_LABELS[status.assistant.adapter] || status.assistant.adapter }}</span>
           <span class="tile-meta">
-            <template v-if="status.assistant.adapter === 'disabled'">Aucun modèle branché</template>
+            <template v-if="status.assistant.adapter === 'disabled'">{{ status.assistant.ollama_configured ? 'Serveur Ollama enregistré, pas encore activé' : 'Aucun modèle branché' }}</template>
             <template v-else-if="status.assistant.adapter === 'ollama'">{{ status.assistant.model ? `Modèle ${status.assistant.model}, ` : '' }}aucun repli cloud</template>
             <SimBadge v-if="status.assistant.adapter === 'fake'" label="Assistant fictif" />
           </span>
-          <NuxtLink class="tile-fix" to="/admin/assistant" data-testid="fix-assistant">{{ status.assistant.adapter === 'ollama' ? 'Réglages de l’assistant' : 'Connecter Ollama' }}<span aria-hidden="true"> →</span></NuxtLink>
+          <NuxtLink class="tile-fix" :to="status.assistant.adapter !== 'ollama' && status.assistant.ollama_configured ? '/admin/assistant#activation' : '/admin/assistant'" data-testid="fix-assistant">{{ status.assistant.adapter === 'ollama' ? 'Réglages de l’assistant' : status.assistant.ollama_configured ? 'Activer l’assistant' : 'Connecter Ollama' }}<span aria-hidden="true"> →</span></NuxtLink>
         </li>
         <li class="tile" :class="status.audit.ok ? 'ok' : 'bad'">
           <span class="tile-label">Journal d’audit</span>
@@ -249,22 +251,22 @@ onMounted(async () => {
 .tile.ok::before { background: var(--ok); }
 .tile.warn::before { background: var(--warn); }
 .tile.bad::before { background: var(--bad); }
-.tile-label { font-size: 0.82rem; color: var(--muted); }
-.tile-value { font-size: 1.2rem; font-weight: 600; letter-spacing: -0.02em; }
-.tile-fix { margin-top: auto; padding-top: 0.5rem; font-size: 0.85rem; font-weight: 500; text-decoration: none; color: var(--primary-text); align-self: flex-start; }
+.tile-label { font-size: 0.656rem; color: var(--muted); }
+.tile-value { font-size: 0.96rem; font-weight: 600; letter-spacing: -0.02em; }
+.tile-fix { margin-top: auto; padding-top: 0.5rem; font-size: 0.68rem; font-weight: 500; text-decoration: none; color: var(--primary-text); align-self: flex-start; }
 .tile-fix:hover { color: var(--text); text-decoration: underline; }
-.tile-meta { font-size: 0.82rem; color: var(--faint); display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; }
+.tile-meta { font-size: 0.656rem; color: var(--faint); display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; }
 .chips { gap: 0.35rem; }
 .chip { border: 1px solid var(--border-strong); border-radius: 999px; padding: 0.05rem 0.5rem; color: var(--muted); }
 .empty-state { border: 1px dashed var(--border-strong); border-radius: var(--radius-lg); padding: 1.25rem 1.35rem; }
 .empty-title { margin: 0 0 0.25rem; font-weight: 500; }
 .empty-state p:last-child { margin: 0; }
-.project h2 { margin: 0; font-size: 1.05rem; }
+.project h2 { margin: 0; font-size: 0.84rem; }
 .project h2 a { color: var(--text); text-decoration: none; }
 .project h2 a:hover { color: var(--primary-text); }
 .roles { display: flex; gap: 0.3rem; flex-wrap: wrap; }
 .change-list { list-style: none; padding: 0; margin: 0.5rem 0 1rem; }
-.change-list li { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; padding: 0.5rem 0; border-top: 1px solid var(--border); font-size: 0.9rem; }
+.change-list li { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; padding: 0.5rem 0; border-top: 1px solid var(--border); font-size: 0.72rem; }
 .change-list a { color: var(--text); text-decoration: none; min-width: 0; }
 .change-list a:hover { color: var(--primary-text); }
 .ref { color: var(--faint); margin-right: 0.35rem; }

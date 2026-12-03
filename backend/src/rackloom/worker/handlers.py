@@ -2006,6 +2006,157 @@ def handle_rudder_import(r: JobContext) -> None:
         )
 
 
+def handle_directory_sync(r: JobContext) -> None:
+    """ADR-0017 : aperçu ou synchronisation des comptes depuis l'annuaire LDAPS. Lecture seule côté annuaire ;
+    le worker seul révèle le mot de passe du compte de service, la recherche a lieu hors transaction."""
+    from .. import audit, secrets
+    from ..connectors import ldaps
+    from ..identity import directory
+
+    payload = r.job["payload"] or {}
+    dry_run = bool(payload.get("dry_run"))
+    actor = f"directory_sync:{r.job['id']}"
+
+    def _record_test(conn: Conn, row: dict[str, Any] | None, result: dict[str, Any]) -> None:
+        if row is not None:
+            conn.execute(
+                "UPDATE connectors SET last_test_at = now(), last_test_result = %s WHERE id = %s",
+                (Jsonb(result), row["id"]),
+            )
+
+    def _fail(conn: Conn, row: dict[str, Any] | None, code: str, message: str) -> None:
+        _record_test(conn, row, {"status": "failed", "code": code, "message": message, "dry_run": dry_run})
+        r.fenced(
+            conn,
+            "state = 'failed', finished_at = now(), result = %s, blocked_reason = %s",
+            (Jsonb({"error": code, "message": message, "dry_run": dry_run, "write": False}), code),
+        )
+        r.event(conn, "directory.sync_failed", {"message": f"Annuaire : {message}", "code": code}, severity="error")
+        audit.record(
+            conn,
+            actor_type="worker",
+            actor_id=actor,
+            action="directory.sync",
+            outcome="failed",
+            targets={"code": code, "dry_run": dry_run},
+        )
+        if not dry_run:
+            directory.reschedule(conn)
+
+    with r.tx() as conn:
+        ctx = _load(conn, r.job)
+        _admit(r, conn, ctx)
+        row = directory.directory_row(conn)
+        if payload.get("scheduled") and directory.source(conn) != "ldaps":
+            r.fenced(
+                conn,
+                "state = 'succeeded', finished_at = now(), result = %s",
+                (
+                    Jsonb(
+                        {
+                            "message": "Annuaire LDAPS non retenu comme source : rien à synchroniser",
+                            "skipped": True,
+                            "write": False,
+                        }
+                    ),
+                ),
+            )
+            return
+        if not dry_run and directory.source(conn) != "ldaps":
+            _fail(conn, row, "not_source", "l'annuaire LDAPS n'est pas la source des comptes")
+            raise Refused("not_source")
+        cfg = dict((row or {}).get("config") or {})
+        if row is None or not (cfg.get("url") and cfg.get("bind_dn") and cfg.get("base_dn")):
+            _fail(conn, row, "not_configured", ldaps.REASONS["not_configured"])
+            raise Refused("not_configured")
+        host, port = ldaps.endpoint(str(cfg["url"]))
+        ep = conn.execute(
+            "SELECT ca_bundle_pem FROM approved_endpoints WHERE connector_id = %s AND scheme = 'ldaps' "
+            "AND host = %s AND port = %s",
+            (row["id"], host, port),
+        ).fetchone()
+        if ep is None:
+            _fail(conn, row, "endpoint_not_approved", ldaps.REASONS["endpoint_not_approved"])
+            raise Refused("endpoint_not_approved")
+        ref = (row["secret_refs"] or {}).get(directory.PASSWORD)
+        if not ref:
+            _fail(conn, row, "credentials_missing", ldaps.REASONS["credentials_missing"])
+            raise Refused("credentials_missing")
+        try:
+            password = secrets.reveal(conn, str(ref)).decode("utf-8")
+        except Exception as exc:  # noqa: BLE001 — secret illisible
+            _fail(conn, row, "credentials_missing", "mot de passe du compte de service illisible")
+            raise Refused("credentials_missing") from exc
+        ca_pem = ep["ca_bundle_pem"]
+        # ADR-0014 étendu par l'ADR-0017 : seule la valeur false enregistrée désactive la vérification.
+        verify = cfg.get("verify_certificate") is not False
+        search_cfg = {**ldaps.PRESETS["active_directory"], **{k: v for k, v in cfg.items() if v}}
+        r.step(conn, "Lecture de la configuration de l'annuaire", "succeeded")
+
+    try:
+        found = ldaps.search_users(search_cfg, password, ca_pem, verify=verify)
+    except ldaps.LdapsError as exc:
+        with r.tx() as conn:
+            _fail(conn, row, exc.code, exc.message)
+        raise Refused(exc.code) from None
+    finally:
+        password = ""  # ne pas conserver le secret en clair
+
+    with r.tx() as conn:
+        planned = directory.plan(conn, found.entries)
+        view = directory.preview(planned)
+        safety = None
+        try:
+            directory.check_safety(conn, planned)
+        except directory.SafetyStop as stop:
+            safety = stop
+        if safety is not None and not dry_run:
+            _fail(conn, row, safety.code, safety.message)
+            raise Refused(safety.code)
+        applied = None if dry_run else directory.apply(conn, planned, actor=actor)
+        c = view["counts"]
+        note = "" if found.tls_verified else " ; certificat de l'annuaire NON vérifié"
+        verb = "prévu" if dry_run else "fait"
+        message = (
+            f"{c['entries']} entrées lues : {c['create']} création(s), {c['update']} mise(s) à jour, "
+            f"{c['deactivate']} désactivation(s), {c['reactivate']} réactivation(s) ({verb}){note}"
+        )
+        result = {
+            **view,
+            "dry_run": dry_run,
+            "message": message,
+            "tls_verified": found.tls_verified,
+            "certificate_sha256": found.certificate_sha256,
+            "safety": {"code": safety.code, "message": safety.message} if safety else None,
+            "roles_changed": (applied or {}).get("roles_changed"),
+            "write": not dry_run,
+        }
+        _record_test(
+            conn,
+            row,
+            {
+                "status": "ok",
+                "message": message,
+                "dry_run": dry_run,
+                "tls_verified": found.tls_verified,
+                "certificate_sha256": found.certificate_sha256,
+            },
+        )
+        r.step(conn, "Aperçu de l'annuaire" if dry_run else "Comptes synchronisés", "succeeded", summary={"counts": c})
+        r.fenced(conn, "state = 'succeeded', finished_at = now(), result = %s", (Jsonb(result),))
+        r.event(conn, "directory.synced", {"message": f"Annuaire : {message}", "dry_run": dry_run})
+        audit.record(
+            conn,
+            actor_type="worker",
+            actor_id=actor,
+            action="directory.sync",
+            outcome="ok",
+            targets={"dry_run": dry_run, **c, "tls_verified": found.tls_verified},
+        )
+        if not dry_run:
+            directory.reschedule(conn)
+
+
 def handle_inventory_refresh(r: JobContext) -> None:
     """Collecte d'inventaire vCenter en lecture seule. Le worker seul révèle le mot de passe ;
     l'appel REST a lieu hors transaction (invariant 15). Fictif : fixture `inventory.yaml`."""
@@ -2691,6 +2842,7 @@ HANDLERS = {
     "compliance_scan": handle_compliance_scan,
     "rudder_import": handle_rudder_import,
     "inventory_refresh": handle_inventory_refresh,
+    "directory_sync": handle_directory_sync,
     "vm_restore": handle_vm_restore,
     "service_restart": handle_service_restart,
     "lease_retire": handle_lease_retire,

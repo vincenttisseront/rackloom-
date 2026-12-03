@@ -1755,6 +1755,100 @@
         ]
       }
     },
+    "/api/v1/admin/directory": {
+      "put": {
+        "description": "Enregistre l'annuaire LDAPS. Mot de passe facultatif (conservé si absent), jamais renvoyé.",
+        "operationId": "put_directory_api_v1_admin_directory_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Put Directory Api V1 Admin Directory Put",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Directory",
+        "tags": [
+          "administration"
+        ]
+      }
+    },
+    "/api/v1/admin/directory/preview": {
+      "post": {
+        "description": "Aperçu sans écriture : bind, recherche et comparaison aux comptes, dans un job du worker.",
+        "operationId": "preview_directory_api_v1_admin_directory_preview_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Preview Directory Api V1 Admin Directory Preview Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Preview Directory",
+        "tags": [
+          "administration"
+        ]
+      }
+    },
+    "/api/v1/admin/directory/sync": {
+      "post": {
+        "description": "Synchronisation immédiate ; seulement quand l'annuaire est la source des comptes.",
+        "operationId": "sync_directory_api_v1_admin_directory_sync_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Sync Directory Api V1 Admin Directory Sync Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Sync Directory",
+        "tags": [
+          "administration"
+        ]
+      }
+    },
     "/api/v1/admin/dispatch": {
       "get": {
         "description": "F26 : état de l'interrupteur global de suspension des envois.",
@@ -2038,6 +2132,73 @@
         "summary": "List Zones",
         "tags": [
           "runners"
+        ]
+      }
+    },
+    "/api/v1/admin/identity-source": {
+      "get": {
+        "operationId": "get_identity_source_api_v1_admin_identity_source_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Identity Source Api V1 Admin Identity Source Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Identity Source",
+        "tags": [
+          "administration"
+        ]
+      },
+      "put": {
+        "description": "Choisit la source des comptes : `sso` (création à la connexion) ou `ldaps` (synchronisation).",
+        "operationId": "put_identity_source_api_v1_admin_identity_source_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Put Identity Source Api V1 Admin Identity Source Put",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Identity Source",
+        "tags": [
+          "administration"
         ]
       }
     },

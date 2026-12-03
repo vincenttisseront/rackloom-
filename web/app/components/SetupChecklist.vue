@@ -59,16 +59,19 @@ const steps = computed<Step[]>(() => {
     state: simulated && inv.observed_at ? 'sim' : inv.observed_at && !inv.stale ? 'done' : 'todo',
   })
   const adapter = s.assistant?.adapter
+  const ollamaReady = Boolean(s.assistant?.ollama_configured)
   list.push({
     id: 'assistant',
     title: 'Connecter l’assistant IA',
     detail: adapter === 'ollama'
       ? `Ollama actif${s.assistant?.model ? ` (modèle ${s.assistant.model})` : ''}, aucun repli cloud.`
-      : adapter === 'fake'
-        ? 'L’assistant fictif de démonstration est actif : branchez votre serveur Ollama (local ou externe).'
-        : 'Assistant désactivé : indiquez l’adresse de votre serveur Ollama et le modèle.',
-    to: '/admin/assistant',
-    action: adapter === 'ollama' ? 'Modifier' : 'Configurer Ollama',
+      : ollamaReady
+        ? 'Serveur Ollama enregistré, assistant pas encore activé : il reste à l’activer.'
+        : adapter === 'fake'
+          ? 'L’assistant fictif de démonstration est actif : branchez votre serveur Ollama sur site.'
+          : 'Assistant désactivé : indiquez l’adresse de votre serveur Ollama et le modèle.',
+    to: adapter !== 'ollama' && ollamaReady ? '/admin/assistant#activation' : '/admin/assistant',
+    action: adapter === 'ollama' ? 'Modifier' : ollamaReady ? 'Activer l’assistant' : 'Configurer Ollama',
     state: adapter === 'ollama' ? 'done' : adapter === 'fake' ? 'sim' : 'todo',
     optional: true,
   })
@@ -86,13 +89,25 @@ const steps = computed<Step[]>(() => {
     action: withRole.length ? 'Gérer' : 'Ajouter un utilisateur',
     state: withRole.length ? 'done' : 'todo',
   })
+  const ident = s.identity || null
+  const ldaps = ident?.ldaps || {}
+  const ldapsSynced = ident?.source === 'ldaps' && ldaps.last_sync_state === 'succeeded'
+  const ssoAuto = ident?.source !== 'ldaps' && Boolean(ident?.sso_enabled)
   list.push({
-    id: 'sso',
-    title: 'Brancher le SSO de l’entreprise',
-    detail: 'Connexion par votre fournisseur d’identité OIDC et mapping des groupes vers les rôles.',
-    to: '/admin/sso',
-    action: 'Configurer le SSO',
-    state: 'todo',
+    id: 'source',
+    title: 'Importer les utilisateurs (SSO ou annuaire)',
+    detail: ldapsSynced
+      ? `Annuaire LDAPS synchronisé${ldaps.last_sync_counts ? ` (${ldaps.last_sync_counts.entries} entrées lues)` : ''}${ident?.sso_enabled ? ', connexion par le SSO.' : ' : configurez le SSO pour que ces comptes puissent se connecter.'}`
+      : ident?.source === 'ldaps'
+        ? ldaps.last_sync_state === 'failed'
+          ? 'La dernière synchronisation de l’annuaire a échoué : ouvrez le détail.'
+          : 'Annuaire LDAPS choisi, première synchronisation en attente.'
+        : ssoAuto
+          ? 'SSO actif : les comptes se créent à la première connexion, rôles d’après les groupes.'
+          : 'Par le SSO de l’entreprise (automatique) ou par un annuaire LDAPS synchronisé, avec groupes → rôles.',
+    to: '/admin/source-utilisateurs',
+    action: ldapsSynced || ssoAuto ? 'Gérer' : 'Choisir la source',
+    state: ldapsSynced || ssoAuto ? 'done' : 'todo',
     optional: true,
   })
   return list
@@ -149,7 +164,7 @@ const STATE_LABEL: Record<State, string> = { done: 'Fait', todo: 'À faire', sim
 .setup-steps { list-style: none; margin: 1rem 0 0; padding: 0; }
 .step { display: grid; grid-template-columns: 1.75rem minmax(0, 1fr) auto; gap: 0.85rem; align-items: center; padding: 0.85rem 0; border-top: 1px solid var(--border); }
 .num {
-  width: 1.6rem; height: 1.6rem; border-radius: 999px; display: grid; place-items: center; font-size: 0.8rem; font-weight: 600;
+  width: 1.6rem; height: 1.6rem; border-radius: 999px; display: grid; place-items: center; font-size: 0.64rem; font-weight: 600;
   border: 1px solid var(--border-strong); color: var(--muted);
 }
 .step.done .num { background: var(--ok-soft); border-color: var(--ok-line); color: var(--ok); }

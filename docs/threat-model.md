@@ -98,6 +98,7 @@ Statut : lot 0. Les frontières de confiance TB1 à TB10 sont définies dans `do
 | K4 | Écriture concurrente vCenter et Terraform | aucune action native vCenter sur une propriété gérée par Terraform ; dérive détectée en lecture (F09) | lot 2, F09 |
 | K5 | Connecteur simulé utilisé en production | refus au démarrage en profil `production`, règle d'admission 10, badge « Simulé » | E2 |
 | K6 | Capacité annoncée mais absente | matrice de capacités explicite, « non disponible » affiché, tests de contrat | E2, F30 |
+| K7 | Vol du jeton d'accès de l'Ollama externe | jeton facultatif en écriture seule, chiffré par la clé `model-token` hors base (ADR-0015), relisible par l'API seule qui appelle le modèle ; envoyé en https uniquement, effacé si l'adresse change, absent de l'UI, de l'audit, des journaux et du contexte du modèle ; une compromission de l'API le révèle (accès au seul serveur de modèles) | `test_ollama_api_token` |
 | K7 | Résolution sur un inventaire périmé | fraîcheur enregistrée dans la révision ; instantané de plus de 24 h bloquant (`inventory_stale`) | T33 |
 
 ### 3.6 Invités
@@ -176,7 +177,7 @@ Frontière ajoutée : l'API dépose des demandes à schéma fermé pour `rackloo
 | MU3 | Archive hors ligne piégée (chemins, liens, fichiers inattendus) | copie dans un dossier root avant lecture ; entrées régulières à nom plat et motif attendu ; vérification complète avant de rejoindre `/opt/rackloom/releases` | tests d'import |
 | MU4 | Payload qui écrit hors de son périmètre | extraction limitée à `opt/rackloom/`, `usr/lib/systemd/`, `usr/local/sbin/`, `usr/local/lib/rackloom/`, `usr/share/rackloom/` ; refus sinon, avec retour arrière | test « payload hors périmètre » |
 | MU5 | Mise à jour ratée qui laisse l'appliance hors service ou une base migrée illisible | instantané de `pgdata` pile arrêtée, retour arrière automatique (fichiers, étiquette d'images, base) sur échec de migration ou de santé ; état « retour arrière en échec » explicite, jamais de faux succès ; refus si des jobs tournent | tests d'application et de retour arrière (hôte simulé) ; test QEMU N-1 → N : **non vérifié** |
-| MU6 | Clé de release volée | clé privée dans l'environnement GitHub `release` avec approbation de Vincent ; rotation par release signée ; chaque publication visible dans l'historique des releases | procédure `deploy/release-keys/README.md` |
+| MU6 | Clé de release volée | clé privée dans l'environnement GitHub `release`, réservé à `main` et aux tags `v*` (ADR-0016, sans approbation manuelle) ; toute release passe par une PR qui incrémente la version ; rotation par release signée ; chaque publication visible dans l'historique des releases | procédure `deploy/release-keys/README.md` |
 
 ## 4. Risques résiduels acceptés au lot 1
 

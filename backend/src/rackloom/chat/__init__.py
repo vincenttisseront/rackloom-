@@ -22,7 +22,7 @@ from uuid import UUID
 
 import httpx
 
-from .. import audit, events, projects, registry
+from .. import audit, events, model_token, projects, registry
 from ..changes import need as need_schema
 from ..config import get_settings
 from ..db import Conn, Jsonb
@@ -437,13 +437,15 @@ def ollama_turn(
 def ollama_target(conn: Conn) -> dict[str, Any] | None:
     """Ollama configuré dans l'administration (connecteur `ollama`), sinon par l'environnement de la pile."""
     settings = get_settings()
-    row = conn.execute(
-        "SELECT id, config FROM connectors WHERE slug = 'ollama' AND kind = 'model'"
-    ).fetchone()
+    row = conn.execute("SELECT id, config FROM connectors WHERE slug = 'ollama' AND kind = 'model'").fetchone()
     cfg = (row or {}).get("config") or {}
     if cfg.get("url"):
-        return {"url": str(cfg["url"]), "model": str(cfg.get("model") or settings.ollama_model),
-                "verify_certificate": cfg.get("verify_certificate") is not False}
+        return {
+            "url": str(cfg["url"]),
+            "model": str(cfg.get("model") or settings.ollama_model),
+            "verify_certificate": cfg.get("verify_certificate") is not False,
+            "connector_id": (row or {}).get("id"),
+        }
     if settings.ollama_url:
         return {"url": settings.ollama_url, "model": settings.ollama_model}
     return None
@@ -476,6 +478,12 @@ def model_call(
         verify = False  # ADR-0014 : désactivation explicite par l'administrateur, auditée et signalée.
     elif url.scheme == "https" and approved["ca_bundle_pem"]:
         verify = ssl.create_default_context(cadata=approved["ca_bundle_pem"])
+    token = None
+    if target.get("connector_id") is not None:
+        try:
+            token = model_token.reveal(conn, target["connector_id"])  # ADR-0015, jamais transmis au modèle
+        except Exception as exc:  # noqa: BLE001 — clé absente ou chiffré corrompu
+            raise AdapterUnavailable("jeton d'accès du modèle illisible : enregistrez-le de nouveau") from exc
     model_name = (route or {}).get("model") or target["model"]
     timeout = float((route or {}).get("timeout_seconds") or settings.ollama_timeout_seconds)
     try:
@@ -483,6 +491,7 @@ def model_call(
             str(url.join("/api/chat")),
             timeout=timeout,
             verify=verify,
+            headers=model_token.auth_headers(token),
             json={
                 "model": model_name,
                 "stream": False,
@@ -498,6 +507,8 @@ def model_call(
         raise AdapterUnavailable("délai de réponse du modèle dépassé") from exc
     except httpx.HTTPError as exc:
         raise AdapterUnavailable("modèle injoignable") from exc
+    if resp.status_code == 401:
+        raise AdapterUnavailable("modèle refusé : jeton d'accès absent ou invalide (HTTP 401)")
     if resp.status_code != 200:
         raise AdapterUnavailable(f"modèle indisponible ou incompatible (HTTP {resp.status_code})")
     return resp.json().get("message", {}).get("content", "")
