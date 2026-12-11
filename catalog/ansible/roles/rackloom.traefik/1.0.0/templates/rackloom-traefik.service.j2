@@ -1,0 +1,23 @@
+# Géré par Rackloom : ne pas modifier à la main.
+[Unit]
+Description=Rackloom - point d'entrée Traefik
+Requires=docker.service
+After=docker.service network-online.target
+
+[Service]
+ExecStartPre=-/usr/bin/docker rm -f rackloom-traefik
+ExecStart=/usr/bin/docker run --rm --name rackloom-traefik \
+  --network rl-edge \
+  --publish 80:80 --publish 443:443 \
+  --read-only --cap-drop ALL --cap-add NET_BIND_SERVICE \
+  --security-opt no-new-privileges:true --pids-limit 256 --memory 256m \
+  --volume /etc/rackloom/traefik/traefik.yml:/etc/traefik/traefik.yml:ro \
+  --volume /etc/rackloom/traefik/dynamic:/etc/traefik/dynamic:ro \
+  --volume /var/log/rackloom/traefik:/var/log/traefik \
+  {{ rackloom_traefik_image }}
+ExecStop=/usr/bin/docker stop rackloom-traefik
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

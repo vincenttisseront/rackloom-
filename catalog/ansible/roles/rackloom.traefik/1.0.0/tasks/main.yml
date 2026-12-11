@@ -1,0 +1,52 @@
+---
+- name: Contrôler les paramètres reçus
+  ansible.builtin.assert:
+    that:
+      - rackloom_params.http_redirect in [true, false]
+      - rackloom_params.access_log in [true, false]
+      - "'@sha256:' in rackloom_traefik_image"
+    quiet: true
+
+- name: Répertoires de Traefik
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+  loop:
+    - /etc/rackloom/traefik
+    - /etc/rackloom/traefik/dynamic
+    - /var/log/rackloom/traefik
+
+- name: Configuration statique (fournisseur fichier, tableau de bord désactivé)
+  ansible.builtin.template:
+    src: traefik.yml.j2
+    dest: /etc/rackloom/traefik/traefik.yml
+    owner: root
+    group: root
+    mode: "0640"
+  notify: Redémarrer rackloom-traefik
+
+- name: Réseau des points d'entrée partagé avec les applications
+  ansible.builtin.command:
+    argv: [docker, network, create, --driver, bridge, rl-edge]
+  register: rl_edge
+  changed_when: rl_edge.rc == 0
+  failed_when: rl_edge.rc != 0 and 'already exists' not in rl_edge.stderr
+
+- name: Unité systemd rackloom-traefik
+  ansible.builtin.template:
+    src: rackloom-traefik.service.j2
+    dest: /etc/systemd/system/rackloom-traefik.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Redémarrer rackloom-traefik
+
+- name: Démarrer et activer rackloom-traefik
+  ansible.builtin.systemd:
+    name: rackloom-traefik
+    state: started
+    enabled: true
+    daemon_reload: true

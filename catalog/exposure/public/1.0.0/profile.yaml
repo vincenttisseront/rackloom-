@@ -1,0 +1,21 @@
+schema: rackloom.exposure-profile/v1
+slug: public
+version: 1.0.0
+title: "Internet"
+description: >-
+  Accessible depuis Internet. Exige que la fiche du projet déclare une exposition Internet et
+  que la politique de l'environnement l'autorise explicitement. HTTPS, en-têtes stricts,
+  limitation de débit.
+exposure: public
+entrypoint: websecure
+tls: {issuer: appliance_ca}
+hostname: "{app}.{project}.{domain}"
+domains:
+  dev: dev.apps.demo.invalid
+  test: test.apps.demo.invalid
+  preprod: preprod.apps.demo.invalid
+  prod: apps.demo.invalid
+source_ranges: []
+requires_policy: public_exposure
+headers: {sts_seconds: 31536000, frame_deny: true, content_type_nosniff: true, referrer_policy: no-referrer}
+rate_limit: {average: 100, burst: 200}

@@ -51,6 +51,38 @@ présenté en tableaux, listes et assistants guidés, avec un instantané avant 
    - AWX : **voie A** retenue par défaut (rôles importés dans `catalog/ansible/`, AWX ne configure plus les
      hôtes gérés par Rackloom). La voie B (connecteur AWX) exigerait un nouvel ADR.
 
+## Vague 2 : applications conteneurisées (DP07, DP09, DP17, DP18, DP20)
+
+- **Hôte d'applications** : template `docker-host` 1.0.0 (composants `docker` et `traefik` 1.0.0, rôles
+  `rackloom.docker` et `rackloom.traefik`). Traefik tourne en conteneur, image épinglée par empreinte,
+  fournisseur *file* seul : aucune lecture des étiquettes Docker, aucun accès au socket, tableau de bord
+  désactivé. Chargé au statut `validated` : la publication reste un acte du publicateur.
+- **Définition d'application** (besoin seulement, versionnée, instantané avant modification) : nom, image
+  `registre/chemin[:étiquette]@sha256:…`, port d'écoute dans le conteneur, chemin de santé, exposition
+  (aucune, interne, partenaires, Internet), taille, variables non secrètes, noms des secrets, données à
+  conserver. Refus `locked_field` pour tout champ technique (`host_port`, `labels`, `privileged`,
+  `network`…), pour un registre désigné par une adresse IP et pour une adresse IP dans une variable ;
+  `secret_in_env` pour une variable dont le nom ressemble à un secret ; `image_not_pinned` sans empreinte.
+- **Secrets d'application** : référence dérivée `secret://projects/<projet>/apps/<app>/<nom>`, valeur scellée
+  par l'API (jamais relue ni réaffichée), remise au conteneur sous forme de fichier (`<NOM>_FILE`).
+- **Rendu** (`resolver/containers.py`, fonction pure) : Compose (réseau du projet, réseau d'entrée `rl-edge`
+  si exposée, volumes nommés, limites par taille, `cap_drop: ALL`, `no-new-privileges`, aucun port publié sur
+  l'hôte) et route Traefik (hôte `{app}.{projet}.{domaine}`, sources autorisées, en-têtes, limitation de
+  débit). Chaque valeur porte sa provenance. Blocages lisibles : registre non approuvé, exposition au-delà
+  de la fiche, Internet non autorisé par la politique, réseaux partenaires absents, secret non scellé, hôte
+  absent ou non prêt.
+- **Profils d'exposition** : `catalog/exposure/<slug>/<version>/profile.yaml`, immuables une fois chargés ;
+  le profil Internet exige l'autorisation explicite de la politique (`rules.exposure.public_allowed`).
+- **Politique d'environnement** : `rules.containers.allowed_registries` et `rules.exposure` (Internet,
+  réseaux partenaires, domaine), modifiés par l'administrateur réauthentifié avec motif (nouvelle version).
+- **Livraison** : une demande `app_deploy` sur l'hôte. Le plan est le rendu canonique : son SHA-256 est
+  l'empreinte approuvée ; le worker refuse d'exécuter si l'empreinte de la livraison, celle du job et celle
+  du plan diffèrent (`render_mismatch`, invariant 16). La livraison fige l'instantané de ce qui tournait.
+- **Retour N-1** : nouvelle livraison préremplie (`rollback_of`), même plan et même approbation.
+- **Exécution simulée** (badge « Simulé ») tant qu'aucun hôte Docker de laboratoire n'est validé ; la
+  production la refuse (`simulated_in_production`). **DNS : non disponible** tant que l'ADR-0018 n'est pas
+  accepté.
+
 ## Choix pris par défaut, à confirmer par Vincent
 
 | Question | Choix par défaut | Pourquoi |
@@ -68,6 +100,10 @@ présenté en tableaux, listes et assistants guidés, avec un instantané avant 
   charge aussi `catalog/prompts`.
 - Niveau de preuve de la vague 1 : **testé localement** (PostgreSQL éphémère, assistant fictif SIMULÉ,
   parcours Playwright). Aucun modèle réel ni aucun déploiement externe.
+- Vague 2 : quatre tables (`exposure_profiles`, `project_apps`, `app_versions` en ajout seul ;
+  `app_releases`), un type de demande (`app_deploy`) et de job (`app_deploy`). Niveau de preuve : rendu,
+  validation, plan, approbation et retour **testés localement** ; exécution sur l'hôte **simulée** ; rôles
+  Docker et Traefik **non vérifiés** en laboratoire (paquets absents du dépôt local des nœuds de labo).
 
 ## Alternatives écartées
 

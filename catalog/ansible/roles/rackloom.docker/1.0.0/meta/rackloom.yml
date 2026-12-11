@@ -1,0 +1,16 @@
+schema: rackloom.role-contract/v1
+name: rackloom.docker
+version: 1.0.0
+# Seuls ces paramètres sont transmis au rôle (configuration déclarée du composant).
+parameters: [log_max_size_mb, log_max_files, live_restore]
+packages: [docker.io, docker-compose-v2]
+services: [{name: docker, state: started, enabled: true}]
+privilege_escalation: required
+identity: rackloom-config
+check_mode:
+  covered:
+    - "présence des paquets docker.io et docker-compose-v2 (installation simulée)"
+    - "contenu de /etc/docker/daemon.json"
+    - "état démarré et activé du service docker"
+  not_covered:
+    - "démarrage effectif du démon (vérifié après exécution par le contrôle service_active)"

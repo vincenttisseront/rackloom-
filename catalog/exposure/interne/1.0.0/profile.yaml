@@ -1,0 +1,19 @@
+schema: rackloom.exposure-profile/v1
+slug: interne
+version: 1.0.0
+title: "Interne"
+description: >-
+  Accessible depuis les réseaux privés de l'entreprise uniquement, en HTTPS avec un certificat
+  de l'AC interne. Aucune ouverture vers Internet.
+exposure: internal
+entrypoint: websecure
+tls: {issuer: appliance_ca}
+hostname: "{app}.{project}.{domain}"
+domains:
+  dev: dev.apps.demo.invalid
+  test: test.apps.demo.invalid
+  preprod: preprod.apps.demo.invalid
+  prod: apps.demo.invalid
+source_ranges: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16]
+headers: {sts_seconds: 0, frame_deny: true, content_type_nosniff: true, referrer_policy: same-origin}
+rate_limit: null

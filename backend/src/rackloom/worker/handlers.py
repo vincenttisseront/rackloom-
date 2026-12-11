@@ -2840,6 +2840,123 @@ def handle_patch_check(r: JobContext) -> None:
         )
 
 
+def handle_app_deploy(r: JobContext) -> None:
+    """ADR-0022 : livraison d'application conteneurisée — rendu approuvé contrôlé, exécution simulée."""
+    from ..apps import releases as app_releases
+
+    with r.tx() as conn:
+        ctx = _load(conn, r.job)
+        _admit(r, conn, ctx)
+        change = ctx["change"]
+        payload = r.job["payload"] or {}
+        release = conn.execute(
+            "SELECT * FROM app_releases WHERE id = %s FOR UPDATE", (UUID(str(payload["release_id"])),)
+        ).fetchone()
+        plan = ctx["plan"]
+        expected = {
+            release["rendered_digest"] if release else None,
+            payload.get("rendered_digest"),
+            plan["plan_sha256"] if plan else None,
+        }
+        # On n'exécute que le rendu approuvé (invariant 16) : trois empreintes identiques ou rien.
+        if release is None or len(expected) != 1 or None in expected or release["change_id"] != change["id"]:
+            r.fenced(
+                conn,
+                "state = 'blocked', blocked_reason = %s, finished_at = now(), lease_owner = NULL",
+                ("render_mismatch",),
+            )
+            r.step(
+                conn,
+                "Contrôle de l'empreinte du rendu",
+                "failed",
+                summary={"reason": "le rendu à appliquer ne correspond pas au plan approuvé"},
+            )
+            if release is not None:
+                app_releases.mark_failed(conn, release["id"])
+            if change["state"] == "approved":
+                transition(
+                    conn,
+                    change,
+                    "blocked",
+                    reason_code="admission_render_mismatch",
+                    actor_type="worker",
+                    actor_id=r.worker_id,
+                    detail={"message": "rendu différent du plan approuvé"},
+                    severity="error",
+                )
+            raise Refused("render_mismatch")
+        rendered = release["rendered"]
+        r.step(
+            conn,
+            "Contrôle de l'empreinte du rendu",
+            "succeeded",
+            summary={"sha256": release["rendered_digest"], "files": [f["path"] for f in rendered["files"]]},
+        )
+        if change["state"] == "approved":
+            change = transition(
+                conn,
+                change,
+                "executing",
+                reason_code="app_deploy_started",
+                actor_type="worker",
+                actor_id=r.worker_id,
+                detail={"simulated": True, "release_id": str(release["id"])},
+            )
+        r.step(
+            conn,
+            "Dépôt des fichiers sur l'hôte (simulé)",
+            "succeeded",
+            simulated=True,
+            summary={"files": [{"path": f["path"], "sha256": f["sha256"]} for f in rendered["files"]]},
+        )
+        r.step(
+            conn,
+            "Démarrage du conteneur (simulé)",
+            "succeeded",
+            simulated=True,
+            summary={"app": rendered["app"], "version": rendered["app_version"], "notice": "Aucun hôte Docker réel."},
+        )
+        if rendered.get("hostname"):
+            r.step(
+                conn,
+                "Route Traefik (simulé)",
+                "succeeded",
+                simulated=True,
+                summary={"hostname": rendered["hostname"], "profile": (rendered.get("exposure") or {}).get("profile")},
+            )
+            r.step(
+                conn,
+                "Enregistrement DNS",
+                "skipped",
+                summary={"reason": "non disponible : Ipnoria (ADR-0018) en attente"},
+            )
+        app_releases.mark_deployed(conn, release)
+        r.fenced(
+            conn,
+            "state = 'succeeded', finished_at = now(), result = %s",
+            (Jsonb({"simulated": True, "release_id": str(release["id"]), "hostname": rendered.get("hostname")}),),
+        )
+        if change["state"] == "executing":
+            change = transition(
+                conn,
+                change,
+                "verifying",
+                reason_code="app_deploy_verify",
+                actor_type="worker",
+                actor_id=r.worker_id,
+                detail={"simulated": True},
+            )
+        transition(
+            conn,
+            change,
+            "succeeded",
+            reason_code="app_deploy_simulated",
+            actor_type="worker",
+            actor_id=r.worker_id,
+            detail={"simulated": True, "release_id": str(release["id"]), "app_version": rendered["app_version"]},
+        )
+
+
 HANDLERS = {
     "preflight": handle_preflight,
     "tf_plan": handle_tf_plan,
@@ -2859,6 +2976,7 @@ HANDLERS = {
     "tf_import": handle_tf_import,
     "host_patch": handle_host_patch,
     "patch_check": handle_patch_check,
+    "app_deploy": handle_app_deploy,
 }
 
 

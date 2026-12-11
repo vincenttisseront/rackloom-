@@ -52,6 +52,7 @@ CAPABILITIES = frozenset(
         "tf_import",
         "host_patch",
         "patch_check",
+        "app_deploy",
         # Alias de famille pour l'enrôlement (étendus aux kinds concrets).
         "terraform",
         "ansible",

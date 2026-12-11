@@ -1,0 +1,40 @@
+---
+- name: Contrôler les paramètres reçus
+  ansible.builtin.assert:
+    that:
+      - rackloom_params.log_max_size_mb | int >= 5
+      - rackloom_params.log_max_size_mb | int <= 100
+      - rackloom_params.log_max_files | int >= 1
+      - rackloom_params.log_max_files | int <= 10
+      - rackloom_params.live_restore in [true, false]
+    quiet: true
+
+- name: Installer Docker et Compose depuis le dépôt approuvé et signé
+  ansible.builtin.apt:
+    name: [docker.io, docker-compose-v2]
+    state: present
+    update_cache: true
+    install_recommends: false
+
+- name: Répertoire de configuration du démon
+  ansible.builtin.file:
+    path: /etc/docker
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Configuration du démon (journaux bornés, pas d'API réseau)
+  ansible.builtin.template:
+    src: daemon.json.j2
+    dest: /etc/docker/daemon.json
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Redémarrer docker
+
+- name: Démarrer et activer docker
+  ansible.builtin.service:
+    name: docker
+    state: started
+    enabled: true

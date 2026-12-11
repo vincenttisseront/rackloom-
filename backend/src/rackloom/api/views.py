@@ -201,7 +201,16 @@ def plan_view(conn: Conn, plan: dict[str, Any], revision: dict[str, Any]) -> dic
                 ),
             }
         )
-    if summary.get("interruption") and not summary.get("retirement"):
+    if summary.get("app_deploy"):
+        risks.append(
+            {
+                "code": "interruption",
+                "level": "warning",
+                "text": "Livraison d'application : brève interruption pendant le remplacement du conteneur "
+                "(exécution simulée).",
+            }
+        )
+    elif summary.get("interruption") and not summary.get("retirement"):
         risks.append(
             {
                 "code": "interruption",
@@ -255,6 +264,16 @@ def plan_view(conn: Conn, plan: dict[str, Any], revision: dict[str, Any]) -> dic
         "ansible": ansible_contract(resolution),
         "verifications": [resolver.CHECK_LABELS[c["type"]].format(**c) for c in resolution["health_checks"]],
         "waves": (plan["bundle"].get("targets") or {}).get("waves") or [],
+        "plan_sha256": plan["plan_sha256"],
+        "app_deploy": (
+            {
+                "hostname": summary.get("hostname"),
+                "rendered_digest": summary.get("rendered_digest"),
+                "files": summary.get("files") or [],
+            }
+            if summary.get("app_deploy")
+            else None
+        ),
         "bundle": {
             "template": plan["bundle"]["template"],
             "components": [

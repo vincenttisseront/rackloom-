@@ -102,6 +102,9 @@ def cmd_catalog_load(args: argparse.Namespace) -> int:
         from .intake import suites as prompt_suites
 
         counts["prompt_suites"] = prompt_suites.load_catalog(conn, catalog_dir)["loaded"]
+        from .apps import exposure as exposure_profiles
+
+        counts["exposure_profiles"] = exposure_profiles.load_catalog(conn, catalog_dir)["loaded"]
         conn.commit()
     print(json.dumps(counts))
     return 0

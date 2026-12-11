@@ -1,0 +1,27 @@
+schema: rackloom.component/v1
+slug: traefik
+version: 1.0.0
+title: "Point d'entrée Traefik (fournisseur fichier)"
+description: >-
+  Traefik en conteneur, piloté par des fichiers de routes que seul Rackloom écrit (fournisseur file).
+  Aucune lecture des étiquettes Docker, aucun accès au socket Docker, tableau de bord désactivé.
+supports: {os: [ubuntu-24.04], prerequisites: [apt_signed_repository]}
+parameters:
+  http_redirect: {type: boolean, default: true, label: "Rediriger HTTP vers HTTPS"}
+  access_log: {type: boolean, default: true, label: "Journal d'accès"}
+secret_refs: {}
+depends_on: [docker]
+incompatible_with: [nginx]
+effects:
+  packages: []
+  services: [{unit: rackloom-traefik, enabled: true, state: started, process: traefik}]
+  ports: [{port: "80", proto: tcp}, {port: "443", proto: tcp}]
+  files: [/etc/rackloom/traefik/traefik.yml, /etc/rackloom/traefik/dynamic, /etc/systemd/system/rackloom-traefik.service]
+  logs: [{name: traefik, path: /var/log/rackloom/traefik/access.log}]
+  reboot: never
+checks:
+  - {type: service_active, unit: rackloom-traefik, process: traefik}
+not_covered:
+  - "téléchargement de l'image Traefik épinglée par empreinte : exige l'accès au registre ou un miroir local (non vérifié)"
+  - "certificats : AC interne de l'appliance ; aucun certificat public automatique (ACME) au lot 1"
+implementation: {ansible_role: rackloom.traefik, version: 1.0.0}
