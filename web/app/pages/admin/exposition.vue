@@ -38,8 +38,14 @@ function edit(row: any) {
     partner_ranges: row.policy.partner_ranges.join('\n'),
     domain: row.policy.domain || '',
     linux_admin_allowed: !!row.policy.linux_admin_allowed,
+    gate: { ...(row.policy.quality_gate || { required: false, max_critical: 0, max_high: 0, max_age_days: 7 }) },
     reason: '',
   }
+}
+
+function gateText(g: any): string {
+  if (!g?.required) return 'Non exigée'
+  return `Exigée : ${g.max_critical} critique(s), ${g.max_high} haute(s) au plus, analyse de moins de ${g.max_age_days} jour(s)`
 }
 
 function lines(text: string): string[] {
@@ -56,6 +62,7 @@ const compareRows = computed(() => {
     ['partners', 'Réseaux partenaires', join(e.before.partner_ranges), join(lines(e.partner_ranges))],
     ['domain', 'Domaine (remplace celui du profil)', e.before.domain || '—', e.domain.trim() || '—'],
     ['linux_admin', 'Accès Linux « Administration »', e.before.linux_admin_allowed ? 'Autorisé' : 'Refusé', e.linux_admin_allowed ? 'Autorisé' : 'Refusé'],
+    ['quality', 'Porte de qualité des images', gateText(e.before.quality_gate), gateText(e.gate)],
   ]
   return pairs.map(([field, label, before, after]) => ({
     field, label, before, after, change: before === after ? 'unchanged' : before === '—' ? 'added' : after === '—' ? 'removed' : 'modified',
@@ -75,6 +82,12 @@ async function save() {
         partner_ranges: lines(e.partner_ranges),
         domain: e.domain.trim() || null,
         linux_admin_allowed: e.linux_admin_allowed,
+        quality_gate: {
+          required: !!e.gate.required,
+          max_critical: Number(e.gate.max_critical),
+          max_high: Number(e.gate.max_high),
+          max_age_days: Number(e.gate.max_age_days),
+        },
         reason: e.reason,
       }))
     notice.value = `Politique de ${e.env.project?.name || ''} / ${e.env.name} : version ${r.policy_version}.`
@@ -92,7 +105,7 @@ async function save() {
   <div>
     <div class="page-head">
       <div>
-        <h1>Conteneurs, exposition et accès Linux</h1>
+        <h1>Conteneurs, exposition, accès Linux et qualité</h1>
         <p class="small muted">
           Les profils traduisent l’exposition demandée (interne, partenaires, Internet) en règles Traefik ; la politique de
           chaque environnement dit quels registres d’images sont admis et si Internet est autorisé.
@@ -136,7 +149,7 @@ async function save() {
         <thead>
           <tr>
             <th scope="col">Projet / environnement</th><th scope="col">Registres approuvés</th><th scope="col">Internet</th>
-            <th scope="col">Réseaux partenaires</th><th scope="col">Domaine</th><th scope="col">Linux « Administration »</th><th scope="col">Politique</th><th scope="col"><span class="sr-only">Modifier</span></th>
+            <th scope="col">Réseaux partenaires</th><th scope="col">Domaine</th><th scope="col">Linux « Administration »</th><th scope="col">Porte de qualité</th><th scope="col">Politique</th><th scope="col"><span class="sr-only">Modifier</span></th>
           </tr>
         </thead>
         <tbody>
@@ -147,6 +160,10 @@ async function save() {
             <td class="mono small">{{ r.policy.partner_ranges.join(', ') || '—' }}</td>
             <td class="mono small">{{ r.policy.domain || 'du profil' }}</td>
             <td><span class="badge" :class="r.policy.linux_admin_allowed ? 'warn' : 'neutral'">{{ r.policy.linux_admin_allowed ? 'Autorisé' : 'Refusé' }}</span></td>
+            <td class="small" :data-testid="`quality-gate-${r.env.project?.slug}-${r.env.slug}`">
+              <span class="badge" :class="r.policy.quality_gate?.required ? 'info' : 'neutral'">{{ r.policy.quality_gate?.required ? 'Exigée' : 'Non exigée' }}</span>
+              <span v-if="r.policy.quality_gate?.required" class="muted"> ≤ {{ r.policy.quality_gate.max_critical }} crit. · {{ r.policy.quality_gate.max_high }} hautes · {{ r.policy.quality_gate.max_age_days }} j</span>
+            </td>
             <td class="small">v{{ r.policy.policy_version }}</td>
             <td><button type="button" :data-testid="`container-policy-edit-${r.env.project?.slug}-${r.env.slug}`" @click="edit(r)">Modifier</button></td>
           </tr>
@@ -164,6 +181,19 @@ async function save() {
           <input id="cp-domain" v-model="editing.domain" type="text" class="mono" data-testid="cp-domain">
           <label class="check"><input v-model="editing.public_exposure" type="checkbox" data-testid="cp-public"> Autoriser l’exposition Internet</label>
           <label class="check"><input v-model="editing.linux_admin_allowed" type="checkbox" data-testid="cp-linux-admin"> Autoriser le niveau d’accès Linux « Administration » (sudo complet)</label>
+          <fieldset class="gate">
+            <legend>Porte de qualité des images (verdict de la source d’analyse)</legend>
+            <label class="check"><input v-model="editing.gate.required" type="checkbox" data-testid="cp-gate-required"> Exiger un verdict récent et conforme avant chaque livraison</label>
+            <div class="gate-grid">
+              <label for="cp-gate-crit">Critiques admises</label>
+              <input id="cp-gate-crit" v-model.number="editing.gate.max_critical" type="number" min="0" max="1000" :disabled="!editing.gate.required" data-testid="cp-gate-critical">
+              <label for="cp-gate-high">Hautes admises</label>
+              <input id="cp-gate-high" v-model.number="editing.gate.max_high" type="number" min="0" max="1000" :disabled="!editing.gate.required" data-testid="cp-gate-high">
+              <label for="cp-gate-age">Âge maximal de l’analyse (jours)</label>
+              <input id="cp-gate-age" v-model.number="editing.gate.max_age_days" type="number" min="1" max="90" :disabled="!editing.gate.required" data-testid="cp-gate-age">
+            </div>
+            <p class="small muted">Revérifiée au démarrage effectif de chaque livraison (règle d’admission R150).</p>
+          </fieldset>
         </div>
         <h4>Instantané avant modification</h4>
         <CompareTable :rows="compareRows" testid="cp-compare" />
@@ -175,6 +205,7 @@ async function save() {
         </div>
       </div>
     </section>
+    <StepUpDialog />
   </div>
 </template>
 
@@ -185,5 +216,7 @@ async function save() {
 .check { display: inline-flex; align-items: center; gap: 0.4rem; margin-top: 0.4rem; }
 .check input { width: auto; }
 .reason { display: block; margin-top: 0.8rem; font-weight: 500; }
+.gate { border: 1px solid var(--border); border-radius: var(--radius); padding: 0.6rem 0.8rem; margin-top: 0.6rem; }
+.gate-grid { display: grid; grid-template-columns: max-content 8rem; gap: 0.4rem 0.8rem; align-items: center; margin-top: 0.4rem; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 </style>

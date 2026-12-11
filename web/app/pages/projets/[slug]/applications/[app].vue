@@ -90,6 +90,7 @@ async function load() {
     return
   }
   data.value = await api.get(`/projects/${slug.value}/apps/${appSlug.value}`)
+  quality.value = await api.get(`/projects/${slug.value}/apps/${appSlug.value}/quality`).catch(() => null)
   fill(data.value.current?.definition || null)
   if (!rel.environment) rel.environment = environments.value.find((e: any) => e.hosts)?.slug || environments.value[0]?.slug || ''
 }
@@ -302,6 +303,10 @@ function resetRelease() {
 // --- Observation (lecture seule) ---------------------------------------------------------------
 const obsTone: Record<string, string> = { conform: 'ok', drift: 'bad', stale: 'warn', never: 'neutral', not_deployed: 'neutral' }
 const openObs = ref<string | null>(null)
+// DP16 : porte de qualité (verdict de la source d'analyse par empreinte d'image).
+const quality = ref<any | null>(null)
+const gateTone: Record<string, string> = { pass: 'ok', missing: 'warn', stale: 'warn', failed: 'bad', simulated: 'bad' }
+const verdictTone: Record<string, string> = { pass: 'ok', warn: 'warn', fail: 'bad' }
 async function observe(env: string) {
   busy.value = true
   error.value = null
@@ -577,6 +582,13 @@ const stateTone: Record<string, string> = { planned: 'info', approved: 'info', d
             · <SimBadge :label="'Exécution simulée'" :title="relPreview.execution.label" />
             · <span class="badge neutral" :title="relPreview.dns.label">DNS non disponible</span>
           </p>
+          <p v-if="relPreview.quality" class="small" data-testid="release-quality">
+            Porte de qualité :
+            <span class="badge" :class="relPreview.quality.required ? gateTone[relPreview.quality.status] : 'neutral'">{{ relPreview.quality.label }}</span>
+            <span v-if="relPreview.quality.verdict" class="muted">
+              · {{ relPreview.quality.verdict.source_title }}, analyse du {{ dateTime(relPreview.quality.verdict.scanned_at) }}
+            </span>
+          </p>
 
           <h3>Ce qui change dans la définition</h3>
           <CompareTable :rows="relPreview.definition_rows" only-changed testid="release-def-compare" />
@@ -687,6 +699,50 @@ const stateTone: Record<string, string> = { planned: 'info', approved: 'info', d
             </table>
           </div>
         </template>
+      </section>
+
+      <section v-if="quality" class="card" aria-labelledby="q-title" data-testid="app-quality">
+        <h2 id="q-title">Porte de qualité</h2>
+        <p class="small muted">
+          Verdict de la source d’analyse pour l’empreinte de chaque version. Quand la politique l’exige, une livraison sans
+          verdict récent et conforme est bloquée, et la règle d’admission R150 le revérifie au démarrage du job.
+        </p>
+        <h3>Par environnement (version {{ quality.current_version }})</h3>
+        <table data-testid="quality-gates">
+          <thead><tr><th scope="col">Environnement</th><th scope="col">Exigée</th><th scope="col">Statut</th><th scope="col">Seuils</th></tr></thead>
+          <tbody>
+            <tr v-for="g in quality.gates" :key="g.environment" :data-testid="`quality-gate-${g.environment}`">
+              <th scope="row">{{ g.name }}</th>
+              <td>{{ g.gate?.required ? 'Oui' : 'Non' }}</td>
+              <td><span v-if="g.gate" class="badge" :class="g.gate.required ? gateTone[g.gate.status] : 'neutral'">{{ g.gate.label }}</span></td>
+              <td class="small">{{ g.gate?.required ? `${g.gate.gate.max_critical} critique(s), ${g.gate.gate.max_high} haute(s), ${g.gate.gate.max_age_days} j` : '—' }}</td>
+            </tr>
+          </tbody>
+        </table>
+        <h3>Par version</h3>
+        <div class="table-scroll">
+          <table data-testid="quality-versions">
+            <thead>
+              <tr>
+                <th scope="col">Version</th><th scope="col">Image</th><th scope="col">Verdict</th><th scope="col">Critiques</th>
+                <th scope="col">Hautes</th><th scope="col">Moyennes</th><th scope="col">Basses</th><th scope="col">Source</th><th scope="col">Reçu le</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="v in quality.versions" :key="v.version" :data-testid="`quality-version-${v.version}`">
+                <th scope="row">v{{ v.version }}</th>
+                <td class="mono small">{{ v.image }}</td>
+                <template v-if="v.verdict">
+                  <td><span class="badge" :class="verdictTone[v.verdict.verdict]">{{ v.verdict.verdict_label }}</span> <SimBadge v-if="v.verdict.simulated" /></td>
+                  <td>{{ v.verdict.counts.critical }}</td><td>{{ v.verdict.counts.high }}</td><td>{{ v.verdict.counts.medium }}</td><td>{{ v.verdict.counts.low }}</td>
+                  <td class="small">{{ v.verdict.source_title }}<span v-if="v.verdict.report_ref" class="mono muted"> · {{ v.verdict.report_ref }}</span></td>
+                  <td class="small">{{ dateTime(v.verdict.received_at) }}</td>
+                </template>
+                <td v-else colspan="7" class="muted small">Aucune analyse reçue pour cette empreinte.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </section>
 
       <section class="card" aria-labelledby="rel-hist-title" data-testid="releases-history">

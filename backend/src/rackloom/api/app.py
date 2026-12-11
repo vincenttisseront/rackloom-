@@ -26,6 +26,7 @@ from . import (
     routes_changes,
     routes_chat,
     routes_ci,
+    routes_ci_oidc,
     routes_directory,
     routes_environments,
     routes_follow,
@@ -164,11 +165,13 @@ def create_app() -> FastAPI:
         routes_intake,
         routes_apps,
         routes_access,
+        routes_ci_oidc,
     ):
         app.include_router(module.router, prefix=PREFIX)
     app.include_router(routes_identity_audit.scim_router, prefix=PREFIX)
     app.include_router(routes_runners.runner_router, prefix=PREFIX)
     app.include_router(routes_itsm.webhook_router, prefix=PREFIX)
+    app.include_router(routes_ci_oidc.machine_router, prefix=PREFIX)
     app.include_router(routes_telemetry.agent_router, prefix=PREFIX)
     app.include_router(routes_admin.health, prefix=PREFIX)
     return app

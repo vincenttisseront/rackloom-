@@ -8,7 +8,8 @@ une version antérieure est refusé à l'admission (`policy_changed`) et doit ê
 Historique : `builtin@1` (lot 1), `builtin@2` (F28 : R080), `builtin@3` (F27 : R090 ;
 R065 AT01), `builtin@4` (F37 : R095), `builtin@5` (F05 : R110), `builtin@6` (F03 : R120 IPAM),
 `builtin@7` (F34 : R125 licences), `builtin@8` (Lot C : R100 F11, R140 F10),
-`builtin@9` (F36 file ; F38 R135 ; F39 R115), `builtin@10` (F16 : R130 zone runner).
+`builtin@9` (F36 file ; F38 R135 ; F39 R115), `builtin@10` (F16 : R130 zone runner),
+`builtin@11` (DP16 : R150 porte de qualité).
 """
 
 from __future__ import annotations
@@ -18,7 +19,7 @@ from typing import Any
 from ..canonical import digest
 from ..db import Conn, Jsonb
 
-BUILTIN_VERSION = "builtin@10"
+BUILTIN_VERSION = "builtin@11"
 
 BUILTIN_RULES: dict[str, Any] = {
     "admission": [
@@ -111,6 +112,13 @@ BUILTIN_RULES: dict[str, Any] = {
             "class": "write",
             "stages": ["start", "dispatch"],
             "title": "contraintes d'organisation et exceptions (F10)",
+        },
+        {
+            "id": "R150",
+            "order": 150,
+            "class": "write",
+            "stages": ["start", "dispatch"],
+            "title": "verdict d'analyse récent et conforme pour l'image livrée (DP16)",
         },
         {"id": "R900", "order": 900, "class": "write", "title": "verrou de stack acquis"},
     ],

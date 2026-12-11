@@ -3,7 +3,7 @@ const props = defineProps<{ plan: any }>()
 const ACTIONS: Record<string, string> = { create: 'Création', update: 'Modification', delete: 'Suppression', replace: 'Remplacement', 'no-op': 'Inchangé' }
 // Livraison d'application et accès Linux : aucun Terraform ni VM, le détail du rendu vit dans le panneau dédié.
 const rendered = computed(() => props.plan.access_apply || props.plan.app_deploy || null)
-const renderedLabel = computed(() => (props.plan.access_apply ? 'Accès Linux' : 'Livraison de l’application'))
+const renderedLabel = computed(() => (props.plan.access_apply ? 'Accès Linux' : 'Livraison d’application'))
 </script>
 
 <template>

@@ -420,7 +420,12 @@ def publish(
     expected_version: int | None,
     restored_from: int | None = None,
 ) -> dict[str, Any]:
-    require_editor(principal, project)
+    # DP13 : une session CI (échange OIDC) ne propose qu'une nouvelle image d'une application définie.
+    from_ci = principal.auth_method == "ci_oidc"
+    if from_ci:
+        require_project(principal, project["id"])
+    else:
+        require_editor(principal, project)
     slug = _slug(slug)
     reason = (reason or "").strip()
     if not reason or len(reason) > 500:
@@ -438,6 +443,12 @@ def publish(
             f"l'application a changé depuis l'aperçu (version {cur_no}) : relisez la comparaison avant de publier",
             details={"current_version": cur_no},
         )
+    if from_ci and (
+        cur is None
+        or {k: v for k, v in definition.items() if k != "image"}
+        != {k: v for k, v in cur["definition"].items() if k != "image"}
+    ):
+        raise forbidden("la CI ne change que l'image d'une application déjà définie", "ci_scope_refused")
     new_digest = digest(definition)
     if cur is not None and cur["digest"] == new_digest:
         raise ApiError(422, "no_change", "aucune différence avec la version courante")
@@ -469,9 +480,15 @@ def publish(
     assert row is not None
     audit.record(
         conn,
-        actor_type="user",
+        actor_type="service" if from_ci else "user",
         actor_id=str(principal.user_id),
-        action="app.version.restore" if restored_from else "app.version.publish",
+        action=(
+            "app.version.ci_propose"
+            if from_ci
+            else "app.version.restore"
+            if restored_from
+            else "app.version.publish"
+        ),
         outcome="ok",
         project_id=project["id"],
         targets={

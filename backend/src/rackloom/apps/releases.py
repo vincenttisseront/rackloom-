@@ -14,7 +14,7 @@ from datetime import date, timedelta
 from typing import Any
 from uuid import UUID
 
-from .. import audit, events, intake, projects, registry
+from .. import audit, events, intake, projects, quality, registry
 from .. import secrets as secrets_mod
 from ..canonical import canonical_json
 from ..changes import service
@@ -149,6 +149,11 @@ def _render(
                 "field": "/environment",
             }
         )
+    # DP16 : porte de qualité de l'image (revérifiée par R150 au démarrage du job).
+    gate = quality.evaluate(conn, rules, definition["image"], production=env["kind"] == "prod")
+    if gate["blocking"]:
+        result["blocked"].append({"code": gate["code"], "message": gate["label"], "field": "/image"})
+    result["quality"] = gate
     return result, candidates, host
 
 
@@ -202,6 +207,7 @@ def preview(
         "definition_rows": compare_definition(before_def, version_row["definition"]),
         "value_rows": containers.compare_values(snapshot, result["rendered"]),
         "file_rows": containers.compare_files(snapshot, result["rendered"]),
+        "quality": result.get("quality"),
         "dns": {
             "status": "unavailable",
             "label": "Enregistrement DNS : non disponible (Ipnoria, ADR-0018 en attente)",
@@ -601,6 +607,7 @@ def registry_status(conn: Conn, environment_id: UUID) -> dict[str, Any]:
         "partner_ranges": list(exposure.get("partner_ranges") or []),
         "domain": exposure.get("domain"),
         "linux_admin_allowed": bool((rules.get("linux_access") or {}).get("admin_allowed")),
+        "quality_gate": quality.gate_rules(rules),
         "policy_version": policy["version"] if policy else None,
     }
 

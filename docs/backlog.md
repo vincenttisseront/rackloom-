@@ -248,10 +248,10 @@ assistants guidés, avec un instantané avant chaque modification. Numérotation
 | DP10 | Observation des conteneurs en lecture seule | 3 | testé localement ; lecture simulée |
 | DP11 | Accès Linux tirés de l'annuaire | 3 | testé localement ; pose simulée ; certificats SSH personnels non disponibles |
 | DP12 | Comptes de service déclarés | 3 | testé localement ; pose simulée |
-| DP13 | Pipeline CI sans secret long (OIDC) | 4 | à faire |
+| DP13 | Pipeline CI sans secret long (OIDC) | 4 | testé localement (émetteur de test) ; aucun fournisseur réel |
 | DP14 | Création de dépôt GitHub standardisée | 4 | à faire |
 | DP15 | AWX, voie A (rôles importés dans le catalogue) | 5 | à faire |
-| DP16 | Scanoria comme porte de qualité | 4 | à faire |
+| DP16 | Scanoria comme porte de qualité | 4 | testé localement ; adaptateur Scanoria non vérifié |
 | DP17 | Routes Traefik déclarées par besoin | 2 | rendu testé localement ; pose simulée |
 | DP18 | Profils d'exposition avec middlewares imposés | 2 | testé localement |
 | DP19 | Traçabilité de la conversation jusqu'au changement | 1 | testé localement |
