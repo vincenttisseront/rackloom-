@@ -7,7 +7,9 @@ const password = ref('')
 const error = ref<string | null>(null)
 const busy = ref(false)
 const oidc = ref<{ enabled: boolean; sso_available: boolean; login_path: string } | null>(null)
-const setup = ref<{ profile: string; bootstrap_required: boolean } | null>(null)
+const setup = ref<{ profile: string; bootstrap_required: boolean; directory_login?: boolean } | null>(null)
+// ADR-0021 : avec l'annuaire comme source, l'identifiant de l'annuaire (sAMAccountName, uid) est accepté.
+const directoryLogin = computed(() => Boolean(setup.value?.directory_login))
 
 onMounted(async () => {
   try {
@@ -33,7 +35,9 @@ async function login() {
     const next = typeof route.query.suite === 'string' && route.query.suite.startsWith('/') && !route.query.suite.startsWith('//') ? route.query.suite : '/'
     await navigateTo(next)
   } catch (e) {
-    error.value = e instanceof ApiError && e.status === 401 ? 'Identifiants incorrects.' : errorText(e)
+    error.value = e instanceof ApiError && e.status === 401
+      ? (directoryLogin.value ? 'Identifiant ou mot de passe incorrect.' : 'Identifiants incorrects.')
+      : errorText(e)
   } finally {
     busy.value = false
     password.value = ''
@@ -78,8 +82,21 @@ function ssoLogin() {
         </button>
       </div>
       <div class="field">
-        <label for="email">Adresse e-mail</label>
-        <input id="email" v-model="email" type="email" autocomplete="username" required />
+        <label for="email">{{ directoryLogin ? 'Identifiant ou adresse e-mail' : 'Adresse e-mail' }}</label>
+        <input
+          id="email"
+          v-model="email"
+          :type="directoryLogin ? 'text' : 'email'"
+          autocomplete="username"
+          autocapitalize="none"
+          spellcheck="false"
+          required
+          :aria-describedby="directoryLogin ? 'directory-hint' : undefined"
+        />
+        <p v-if="directoryLogin" id="directory-hint" class="small muted" data-testid="directory-login-hint">
+          Compte de l’annuaire : votre identifiant habituel (par exemple celui de votre session Windows) et son mot de
+          passe. Compte local : adresse e-mail et mot de passe Rackloom.
+        </p>
       </div>
       <div class="field">
         <label for="password">Mot de passe</label>

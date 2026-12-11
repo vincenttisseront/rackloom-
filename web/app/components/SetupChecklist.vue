@@ -97,7 +97,7 @@ const steps = computed<Step[]>(() => {
     id: 'source',
     title: 'Importer les utilisateurs (SSO ou annuaire)',
     detail: ldapsSynced
-      ? `Annuaire LDAPS synchronisé${ldaps.last_sync_counts ? ` (${ldaps.last_sync_counts.entries} entrées lues)` : ''}${ident?.sso_enabled ? ', connexion par le SSO.' : ' : configurez le SSO pour que ces comptes puissent se connecter.'}`
+      ? `Annuaire LDAPS synchronisé${ldaps.last_sync_counts ? ` (${ldaps.last_sync_counts.entries} entrées lues)` : ''}${ident?.sso_enabled ? ', connexion par le mot de passe de l’annuaire ou le SSO.' : ', connexion par le mot de passe de l’annuaire.'}`
       : ident?.source === 'ldaps'
         ? ldaps.last_sync_state === 'failed'
           ? 'La dernière synchronisation de l’annuaire a échoué : ouvrez le détail.'

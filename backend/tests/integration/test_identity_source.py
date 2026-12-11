@@ -165,7 +165,8 @@ def test_apercu_sans_ecriture_puis_bascule_et_synchronisation(api, conn, demo, w
     assert done["state"] == "succeeded", done["result"]
     assert done["class"] == "read"
     res = done["result"]
-    assert res["counts"]["create"] == 2 and res["counts"]["update"] == 1  # alice : compte local rattaché
+    assert res["counts"]["create"] == 2 and res["counts"]["update"] == 1  # alice : compte local repris
+    assert res["counts"]["takeover"] == 1 and res["samples"]["takeover"] == ["alice@demo.invalid"]
     assert res["skipped"] == {"no_email": 1, "disabled_in_directory": 1}
     assert {"name": "rackloom admins", "members": 1, "mapped": True} in res["groups"]
     assert conn.execute("SELECT count(*) AS n FROM users").fetchone()["n"] == users_before
@@ -184,21 +185,23 @@ def test_apercu_sans_ecriture_puis_bascule_et_synchronisation(api, conn, demo, w
     roles = {(r["role"], r["binding_source"]) for r in conn.execute(
         "SELECT role, binding_source FROM role_bindings WHERE user_id = %s AND revoked_at IS NULL", (zoe["id"],))}
     assert roles == {("platform_admin", "ldap")}
+    # ADR-0021 : le compte local de même e-mail est repris par l'annuaire.
     alice = demo.user("alice")
-    assert alice["provisioned_by"] == "local"
+    assert alice["provisioned_by"] == "ldap" and alice["external_id"] == "ldap:guid-alice"
+    assert alice["directory_dn"] == "uid=alice,ou=people,dc=demo,dc=invalid" and alice["directory_login"] == "alice"
     assert conn.execute(
         "SELECT 1 FROM role_bindings WHERE user_id = %s AND role = 'auditor' AND binding_source = 'ldap' "
         "AND revoked_at IS NULL", (alice["id"],)).fetchone()
     actions = {r["action"] for r in conn.execute("SELECT action FROM audit_log").fetchall()}
     assert {"identity_source.change", "directory.configure", "directory.sync_queued", "directory.sync",
-            "directory.user.create"} <= actions
+            "directory.user.create", "directory.user.takeover"} <= actions
     view = admin.get(f"{API}/admin/identity-source").json()
     assert view["last_sync"]["counts"]["create"] == 2
-    assert view["users_by_source"]["ldap"] == 2
+    assert view["users_by_source"]["ldap"] == 3
     users = {u["email"]: u for u in admin.get(f"{API}/users").json()}
     assert users["zoe@corp.demo.invalid"]["provisioned_by"] == "ldap"
 
-    # Départ de Yann, Zoe quitte les admins, Alice désactivée dans l'annuaire (compte local : intouchable).
+    # Départ de Yann, Zoe quitte les admins, Alice désactivée dans l'annuaire (compte repris : l'annuaire prévaut).
     fake_dir.entries = [_entry("zoe", "zoe@corp.demo.invalid", []),
                         _entry("alice", "alice@demo.invalid", [], disabled=True)]
     assert admin.post(f"{API}/admin/directory/sync").status_code == 200
@@ -207,7 +210,7 @@ def test_apercu_sans_ecriture_puis_bascule_et_synchronisation(api, conn, demo, w
     assert yann["status"] == "disabled" and yann["privilege_epoch"] == 1
     assert not conn.execute("SELECT 1 FROM role_bindings WHERE user_id = %s AND revoked_at IS NULL",
                             (zoe["id"],)).fetchone()
-    assert demo.user("alice")["status"] == "active"
+    assert demo.user("alice")["status"] == "disabled"
     assert "directory.user.deactivate" in {r["action"] for r in conn.execute("SELECT action FROM audit_log")}
 
     # Retour de Yann : réactivé.
@@ -542,3 +545,120 @@ def test_correspondance_des_groupes():
     assert directory.group_keys("CN=Rackloom Admins,OU=G,DC=x") == {"cn=rackloom admins,ou=g,dc=x", "rackloom admins"}
     assert directory.group_keys(r"cn=a\,b,ou=g") == {r"cn=a\,b,ou=g", "a,b"}
     assert directory.group_keys("rackloom") == {"rackloom"}
+
+
+# --- ADR-0021 : reprise des comptes locaux et connexion par le mot de passe de l'annuaire -------------------
+
+
+LDAP_PASSWORD = "mdp-annuaire-alice-42"  # noqa: S105 — annuaire jetable
+
+
+def _login(client: TestClient, ident: str, password: str):
+    return client.post(f"{API}/auth/login", json={"email": ident, "password": password})
+
+
+def test_compte_local_repris_par_l_annuaire(api, conn, demo, worker_env, worker, fake_dir):
+    """Même e-mail (casse comprise) : l'annuaire prévaut, sans doublon ni échec ; rôles manuels conservés ;
+    l'ancien mot de passe Rackloom ne sert plus qu'en accès d'urgence (F14)."""
+    from conftest import DEMO_PASSWORD
+    from rackloom.identity import emergency
+
+    admin = api("admin")
+    _configure(admin)
+    alice = demo.user("alice")
+    manual = conn.execute(
+        "SELECT count(*) AS n FROM role_bindings WHERE user_id = %s AND revoked_at IS NULL "
+        "AND binding_source = 'manual'",
+        (alice["id"],),
+    ).fetchone()["n"]
+    fake_dir.entries = [_entry("adupont", "ALICE@demo.invalid"), _entry("zoe", "zoe@corp.demo.invalid")]
+    users_before = conn.execute("SELECT count(*) AS n FROM users").fetchone()["n"]
+    assert admin.put(f"{API}/admin/identity-source", json={"source": "ldaps"}).status_code == 200
+    assert worker.drain(kinds=["directory_sync"]) == ["directory_sync"]
+    job = conn.execute("SELECT * FROM jobs WHERE kind = 'directory_sync' ORDER BY created_at DESC LIMIT 1").fetchone()
+    assert job["state"] == "succeeded", job["result"]
+    assert job["result"]["counts"]["takeover"] == 1 and job["result"]["counts"]["create"] == 1
+    assert conn.execute("SELECT count(*) AS n FROM users").fetchone()["n"] == users_before + 1  # zoe seulement
+    after = demo.user("alice")
+    assert after["id"] == alice["id"] and after["provisioned_by"] == "ldap"
+    assert after["directory_login"] == "adupont" and after["display_name"] == "Adupont"
+    assert conn.execute(
+        "SELECT count(*) AS n FROM role_bindings WHERE user_id = %s AND revoked_at IS NULL "
+        "AND binding_source = 'manual'",
+        (alice["id"],),
+    ).fetchone()["n"] == manual
+
+    # Ancien mot de passe local : refusé en temps normal (l'annuaire est injoignable ici : pas de bind réel).
+    anon = api()
+    r = _login(anon, "alice@demo.invalid", DEMO_PASSWORD)
+    assert r.status_code == 503 and r.json()["code"] == "directory_unavailable"
+    conn.execute("UPDATE identity_source_settings SET source = 'sso'")
+    conn.commit()
+    assert _login(api(), "alice@demo.invalid", DEMO_PASSWORD).status_code == 401
+    # Accès d'urgence : l'ancien mot de passe Rackloom reste la porte de secours.
+    emergency.activate(conn, reason="annuaire en panne (test ADR-0021)", minutes=30, user_ids=[alice["id"]],
+                       actor="console", simulate_idp_down=True)
+    conn.commit()
+    r = _login(api(), "alice@demo.invalid", DEMO_PASSWORD)
+    assert r.status_code == 200, r.text
+    assert r.json()["auth_method"] == "emergency"
+
+
+@pytest.mark.skipif(not ldap_server.AVAILABLE, reason="slapd et ldap-utils absents")
+def test_connexion_par_mot_de_passe_de_l_annuaire(api, conn, demo, worker_env, worker, fake_dir, tmp_path: Path):
+    """Bind LDAPS réel (OpenLDAP) sur le DN recopié par la synchronisation : identifiant ou e-mail, mauvais mot
+    de passe, mot de passe vide (bind anonyme), compte désactivé, réauthentification (F12)."""
+    from conftest import DEMO_PASSWORD
+
+    ldif = ldap_server.person("adupont", "Alice Dupont", "alice@demo.invalid", LDAP_PASSWORD)
+    with ldap_server.ldaps_server(tmp_path, ldif) as srv:
+        admin = api("admin")
+        _configure(admin, url=srv["url"], ca_pem=srv["ca_pem"], preset="openldap")
+        anon = api()
+        assert anon.get(f"{API}/auth/setup").json()["directory_login"] is False
+        fake_dir.entries = [_entry("adupont", "alice@demo.invalid"), _entry("zoe", "zoe@corp.demo.invalid")]
+        assert admin.put(f"{API}/admin/identity-source", json={"source": "ldaps"}).status_code == 200
+        worker.drain(kinds=["directory_sync"])
+        assert demo.user("alice")["directory_dn"] == "uid=adupont,ou=people,dc=demo,dc=invalid"
+        assert anon.get(f"{API}/auth/setup").json()["directory_login"] is True
+
+        # Identifiant de l'annuaire, casse indifférente.
+        alice = api()
+        r = _login(alice, "ADupont", LDAP_PASSWORD)
+        assert r.status_code == 200, r.text
+        assert r.json()["auth_method"] == "ldap" and r.json()["user"]["email"] == "alice@demo.invalid"
+        alice.headers["X-CSRF-Token"] = r.json()["csrf_token"]
+        # F12 : la réauthentification passe aussi par l'annuaire ; l'ancien mot de passe Rackloom ne vaut rien.
+        assert alice.post(f"{API}/auth/reauth", json={"password": DEMO_PASSWORD}).status_code == 401
+        up = alice.post(f"{API}/auth/reauth", json={"password": LDAP_PASSWORD})
+        assert up.status_code == 200, up.text
+        assert up.json()["acr"] == "urn:rackloom:step-up"
+
+        # Adresse e-mail.
+        assert _login(api(), "alice@demo.invalid", LDAP_PASSWORD).status_code == 200
+        # Mauvais mot de passe, mot de passe vide (bind anonyme), ancien mot de passe local.
+        for password in ("faux", "", DEMO_PASSWORD):
+            r = _login(api(), "adupont", password)
+            assert r.status_code == 401 and r.json()["code"] == "invalid_credentials", password
+        # Zoe n'a pas de DN réel dans l'annuaire : refusée, sans erreur.
+        assert _login(api(), "zoe", LDAP_PASSWORD).status_code == 401
+        # Inconnu : chemin local habituel.
+        assert _login(api(), "personne", LDAP_PASSWORD).status_code == 401
+
+        # Compte désactivé dans Rackloom : refusé même si l'annuaire accepte.
+        conn.execute("UPDATE users SET status = 'disabled' WHERE email = 'alice@demo.invalid'")
+        conn.commit()
+        assert _login(api(), "adupont", LDAP_PASSWORD).status_code == 401
+        conn.execute("UPDATE users SET status = 'active' WHERE email = 'alice@demo.invalid'")
+        conn.commit()
+
+        # Limitation de débit : comptée sur le compte, quel que soit l'identifiant saisi.
+        from rackloom.config import get_settings
+
+        for _ in range(get_settings().login_max_failures):
+            _login(api(), "alice@demo.invalid", "faux")
+        assert _login(api(), "adupont", LDAP_PASSWORD).status_code == 429
+
+        dump = json.dumps([r["targets"] for r in conn.execute("SELECT targets FROM audit_log").fetchall()],
+                          default=str)
+        assert LDAP_PASSWORD not in dump

@@ -145,7 +145,8 @@ def test_e1_etat_amorcage_public_sans_secret(api, conn):
     r = anon.get(f"{API}/auth/setup")
     assert r.status_code == 200
     body = r.json()
-    assert set(body) == {"profile", "bootstrap_required"}
+    assert set(body) == {"profile", "bootstrap_required", "directory_login"}
+    assert body["directory_login"] is False
     admin = conn.execute(
         "SELECT 1 FROM role_bindings WHERE role = 'platform_admin' AND revoked_at IS NULL LIMIT 1"
     ).fetchone()

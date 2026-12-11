@@ -2,7 +2,9 @@
 
 `sso` : le compte naît à la première connexion SSO, ses rôles suivent les groupes du jeton (lot 4).
 `ldaps` : le job `directory_sync` du worker crée, met à jour et désactive les comptes ; les groupes de
-l'annuaire donnent les rôles. Le SSO reste utilisable pour se connecter, sans créer de compte.
+l'annuaire donnent les rôles. Le SSO reste utilisable pour se connecter, sans créer de compte. Un compte local
+de même e-mail est repris par l'annuaire (ADR-0021) : il devient un compte de l'annuaire, son mot de passe
+Rackloom ne sert plus qu'en accès d'urgence, et la connexion se fait par le mot de passe de l'annuaire.
 
 Ce module ne parle jamais à l'annuaire : il planifie et applique à partir d'entrées déjà lues
 (`connectors.ldaps`), pour que l'appel réseau reste hors transaction (invariant 15).
@@ -229,6 +231,7 @@ class Plan:
     unchanged: list[dict[str, Any]] = field(default_factory=list)
     deactivate: list[dict[str, Any]] = field(default_factory=list)
     reactivate: list[dict[str, Any]] = field(default_factory=list)
+    takeover: list[dict[str, Any]] = field(default_factory=list)
     skipped: Counter[str] = field(default_factory=Counter)
     groups_seen: Counter[str] = field(default_factory=Counter)
     mapped_groups: set[str] = field(default_factory=set)
@@ -243,6 +246,7 @@ class Plan:
             "unchanged": len(self.unchanged),
             "deactivate": len(self.deactivate),
             "reactivate": len(self.reactivate),
+            "takeover": len(self.takeover),
             "skipped": sum(self.skipped.values()),
         }
 
@@ -258,7 +262,7 @@ def plan(conn: Conn, entries: list[Any]) -> Plan:
     result.individuals = {label: None for label in named.values()}
     users = [dict(u) for u in conn.execute("SELECT * FROM users").fetchall()]
     by_external = {u["external_id"]: u for u in users if u.get("external_id")}
-    by_email = {u["email"]: u for u in users}
+    by_email = {str(u["email"]).lower(): u for u in users}
     seen_ids: set[UUID] = set()
     seen_emails: set[str] = set()
 
@@ -292,7 +296,8 @@ def plan(conn: Conn, entries: list[Any]) -> Plan:
             "email": email,
             "display_name": display,
             "external_id": external,
-            "dn": entry.dn,
+            "dn": (entry.dn or "").strip()[:1024] or None,
+            "login": (entry.login or "").strip()[:256] or None,
             "disabled": entry.disabled,
             "roles": desired_roles(entry.groups, mappings, user_keys),
         }
@@ -310,9 +315,14 @@ def plan(conn: Conn, entries: list[Any]) -> Plan:
         item["managed"] = user.get("provisioned_by") in MANAGED
         item["provisioned_by"] = user.get("provisioned_by")
         item["current"] = {"email": user["email"], "display_name": user["display_name"]}
-        if email != user["email"] and email in by_email and by_email[email]["id"] != user["id"]:
+        if email != str(user["email"]).lower() and email in by_email and by_email[email]["id"] != user["id"]:
             result.skipped["email_conflict"] += 1
             continue
+        # ADR-0021 : l'annuaire prévaut sur un compte local de même e-mail, qui devient un compte de l'annuaire.
+        if user.get("provisioned_by") == "local":
+            item["takeover"] = True
+            item["managed"] = True
+            result.takeover.append(item)
         if item["managed"] and entry.disabled and user["status"] == "active":
             result.deactivate.append({**item, "reason": "disabled_in_directory"})
             continue
@@ -323,7 +333,9 @@ def plan(conn: Conn, entries: list[Any]) -> Plan:
             email != user["email"]
             or display != user["display_name"]
             or (external is not None and external != user.get("external_id"))
-            or (user.get("provisioned_by") == "sso")
+            or user.get("provisioned_by") in ("sso", "local")
+            or item["dn"] != user.get("directory_dn")
+            or item["login"] != user.get("directory_login")
         )
         (result.update if changed else result.unchanged).append(item)
 
@@ -377,6 +389,7 @@ def preview(result: Plan) -> dict[str, Any]:
             "update": [i["email"] for i in result.update[:SAMPLE]],
             "deactivate": [i["email"] for i in result.deactivate[:SAMPLE]],
             "reactivate": [i["email"] for i in result.reactivate[:SAMPLE]],
+            "takeover": [i["email"] for i in result.takeover[:SAMPLE]],
         },
         "groups": [
             {"name": name, "members": n, "mapped": name in result.mapped_groups}
@@ -436,6 +449,16 @@ def _deactivate(conn: Conn, user_id: UUID, actor: str, reason: str) -> int:
     return blocked
 
 
+def _write_profile(conn: Conn, item: dict[str, Any]) -> None:
+    """Profil lu dans l'annuaire ; un compte créé par le SSO ou à la main devient un compte de l'annuaire."""
+    conn.execute(
+        "UPDATE users SET email = %s, display_name = %s, external_id = COALESCE(%s, external_id), "
+        "provisioned_by = CASE WHEN provisioned_by IN ('sso', 'local') THEN 'ldap' ELSE provisioned_by END, "
+        "directory_dn = %s, directory_login = %s WHERE id = %s",
+        (item["email"], item["display_name"], item["external_id"], item["dn"], item["login"], item["user_id"]),
+    )
+
+
 def apply(conn: Conn, result: Plan, *, actor: str) -> dict[str, int]:
     """Écrit le plan dans une transaction. Les sessions des comptes désactivés deviennent invalides."""
     roles_changed = 0
@@ -444,9 +467,10 @@ def apply(conn: Conn, result: Plan, *, actor: str) -> dict[str, int]:
         # vérification qu'un vrai compte, sans payer argon2 pour chaque entrée importée).
         user_id = uuid7()
         conn.execute(
-            "INSERT INTO users (id, email, display_name, password_hash, external_id, provisioned_by) "
-            "VALUES (%s, %s, %s, %s, %s, 'ldap')",
-            (user_id, item["email"], item["display_name"], DUMMY_PASSWORD_HASH, item["external_id"]),
+            "INSERT INTO users (id, email, display_name, password_hash, external_id, provisioned_by, "
+            "directory_dn, directory_login) VALUES (%s, %s, %s, %s, %s, 'ldap', %s, %s)",
+            (user_id, item["email"], item["display_name"], DUMMY_PASSWORD_HASH, item["external_id"], item["dn"],
+             item["login"]),
         )
         roles_changed += _sync_bindings(conn, user_id, item["roles"])
         audit.record(
@@ -457,6 +481,15 @@ def apply(conn: Conn, result: Plan, *, actor: str) -> dict[str, int]:
             outcome="ok",
             targets={"user_id": str(user_id), "email": item["email"], "roles": len(item["roles"])},
         )
+    for item in result.takeover:
+        audit.record(
+            conn,
+            actor_type="worker",
+            actor_id=actor,
+            action="directory.user.takeover",
+            outcome="ok",
+            targets={"user_id": str(item["user_id"]), "email": item["email"]},
+        )
     tagged = (
         [(i, True, False) for i in result.update]
         + [(i, False, False) for i in result.unchanged]
@@ -465,12 +498,7 @@ def apply(conn: Conn, result: Plan, *, actor: str) -> dict[str, int]:
     for item, write, reactivate in tagged:
         uid = item["user_id"]
         if write:
-            conn.execute(
-                "UPDATE users SET email = %s, display_name = %s, external_id = COALESCE(%s, external_id), "
-                "provisioned_by = CASE WHEN provisioned_by = 'sso' THEN 'ldap' ELSE provisioned_by END "
-                "WHERE id = %s",
-                (item["email"], item["display_name"], item["external_id"], uid),
-            )
+            _write_profile(conn, item)
         if reactivate:
             conn.execute(
                 "UPDATE users SET status = 'active', privilege_epoch = privilege_epoch + 1 WHERE id = %s", (uid,)
@@ -485,6 +513,8 @@ def apply(conn: Conn, result: Plan, *, actor: str) -> dict[str, int]:
             )
         roles_changed += _sync_bindings(conn, uid, item["roles"])
     for item in result.deactivate:
+        if item.get("takeover"):
+            _write_profile(conn, item)
         _deactivate(conn, item["user_id"], actor, item["reason"])
         conn.execute(
             "UPDATE role_bindings SET revoked_at = now() WHERE user_id = %s AND revoked_at IS NULL "

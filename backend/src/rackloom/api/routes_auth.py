@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from ..config import get_settings
 from ..errors import ApiError
-from ..identity import emergency, oidc, reauth
+from ..identity import directory_login, emergency, oidc, reauth
 from ..identity import service as identity
 from .deps import authenticate, check_origin, csrf_guard, session_token, unit_of_work
 
@@ -87,19 +87,45 @@ def bootstrap(body: BootstrapBody, request: Request) -> dict[str, Any]:
 def login(body: LoginBody, request: Request, response: Response) -> dict[str, Any]:
     check_origin(request)
     client = request.client.host if request.client else "inconnu"
+    previous = session_token(request)
     with unit_of_work(request, anonymous=True) as u:
-        result = identity.login(u.conn, body.email, body.password, client, previous_token=session_token(request))
-        if isinstance(result, ApiError):
-            result.commit = True
-            raise result
-        principal = identity.resolve_session(u.conn, result.token, touch=False)
+        # ADR-0021 : un compte de l'annuaire se vérifie par bind LDAPS, hors transaction (invariant 15).
+        target = directory_login.prepare(u.conn, body.email)
+        if isinstance(target, ApiError):
+            target.commit = True
+            raise target
+        if target is None:
+            result = identity.login(u.conn, body.email, body.password, client, previous_token=previous)
+            if isinstance(result, ApiError):
+                result.commit = True
+                raise result
+            principal = identity.resolve_session(u.conn, result.token, touch=False)
+    if target is not None:
+        outcome = directory_login.check(target, body.password)
+        with unit_of_work(request, anonymous=True) as u:
+            result = directory_login.finish(u.conn, target, outcome, client, previous)
+            if isinstance(result, ApiError):
+                result.commit = True
+                raise result
+            principal = identity.resolve_session(u.conn, result.token, touch=False)
     _set_cookie(response, result.token)
     return _session_body(principal)
 
 
 @router.post("/auth/reauth", dependencies=[Depends(csrf_guard)])
 def reauthenticate(body: ReauthBody, request: Request) -> dict[str, Any]:
-    """F12 : preuve fraîche (mot de passe local ou IdP de test) pour actions sensibles."""
+    """F12 : preuve fraîche (mot de passe local, de l'annuaire, ou IdP de test) pour actions sensibles."""
+    verified: bool | None = None
+    with unit_of_work(request, write=True) as u:
+        target = None
+        if body.password and body.idp_proof is None and u.p.auth_method != "emergency":
+            target = directory_login.prepare_for_user(u.conn, u.p.user_id)
+    if target is not None:
+        # ADR-0021 : bind LDAPS hors transaction (invariant 15).
+        outcome = directory_login.check(target, body.password or "")
+        if outcome.failure:
+            raise directory_login.unavailable(outcome.failure)
+        verified = outcome.ok
     with unit_of_work(request, write=True) as u:
         proof = reauth.step_up(
             u.conn,
@@ -107,6 +133,7 @@ def reauthenticate(body: ReauthBody, request: Request) -> dict[str, Any]:
             password=body.password,
             idp_proof=body.idp_proof,
             request_id=u.request_id,
+            directory_verified=verified,
         )
         token = session_token(request)
         assert token is not None
@@ -122,7 +149,8 @@ def setup_status(request: Request) -> dict[str, Any]:
         admin = u.conn.execute(
             "SELECT 1 FROM role_bindings WHERE role = 'platform_admin' AND revoked_at IS NULL LIMIT 1"
         ).fetchone()
-    return {"profile": get_settings().profile, "bootstrap_required": admin is None}
+        directory = directory_login.available(u.conn)
+    return {"profile": get_settings().profile, "bootstrap_required": admin is None, "directory_login": directory}
 
 
 @router.get("/auth/oidc")
