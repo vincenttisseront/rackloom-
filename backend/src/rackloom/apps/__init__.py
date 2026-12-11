@@ -432,8 +432,8 @@ def publish(
         raise _bad("/reason", "motif requis (500 caractères au plus)", "invalid_reason")
     definition = validate(raw)
     app = get_app(conn, project["id"], slug)
-    if app is not None:
-        conn.execute("SELECT id FROM project_apps WHERE id = %s FOR UPDATE", (app["id"],))
+    # Verrou consultatif : le rôle de l'API n'a pas le droit UPDATE exigé par SELECT … FOR UPDATE.
+    conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (f"project_app:{project['id']}:{slug}",))
     cur = current(conn, app["id"]) if app else None
     cur_no = cur["version"] if cur else 0
     if expected_version is None or expected_version != cur_no:

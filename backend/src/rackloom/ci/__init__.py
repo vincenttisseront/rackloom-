@@ -301,7 +301,9 @@ def publish_issuer(
     if not reason_s or len(reason_s) > 500:
         raise _bad("/reason", "motif requis (500 caractères au plus)", "invalid_reason")
     definition = validate_issuer(raw)
-    issuer = conn.execute("SELECT * FROM ci_issuers WHERE slug = %s FOR UPDATE", (slug,)).fetchone()
+    # Verrou consultatif : le rôle de l'API n'a pas le droit UPDATE exigé par SELECT … FOR UPDATE.
+    conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (f"ci_issuer:{slug}",))
+    issuer = conn.execute("SELECT * FROM ci_issuers WHERE slug = %s", (slug,)).fetchone()
     cur = _issuer_current(conn, slug) if issuer else None
     cur_no = cur["version"] if cur else 0
     if expected_version != cur_no:

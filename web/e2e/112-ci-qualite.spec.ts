@@ -7,7 +7,7 @@
  */
 import { createPrivateKey, generateKeyPairSync, randomUUID, sign } from 'node:crypto'
 import { expect, test } from '@playwright/test'
-import { api, expectAccessible, login, press } from './helpers'
+import { api, expectAccessible, login, logout, press } from './helpers'
 
 const ISSUER = 'https://ci-e2e.demo.invalid'
 const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
@@ -55,6 +55,7 @@ test('CI sans secret long : émetteur, confiance du projet, échange et refus co
   await expect(page.getByTestId('quality-token')).toContainText('rlq_')
 
   // Chloé : une application à proposer, puis la confiance CI dans l'assistant.
+  await logout(page)
   await login(page, 'chloe')
   await page.goto('/projets/compta')
   const app = await api(page, 'POST', '/projects/compta/apps', {
