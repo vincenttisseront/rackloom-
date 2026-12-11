@@ -206,7 +206,7 @@ table { width: 100%; border-collapse: collapse; font-size: 0.72rem; }
 th, td { text-align: left; padding: 0.55rem 0.6rem; border-bottom: 1px solid var(--border); vertical-align: top; }
 th { color: var(--faint); font-weight: 500; font-size: 0.64rem; }
 tbody tr:hover td { background: rgba(255, 255, 255, 0.02); }
-tr:last-child td { border-bottom: none; }
+tr:last-child td, tbody tr:last-child th { border-bottom: none; }
 
 /* ---------- Étapes ---------- */
 .steps { display: flex; gap: 0; list-style: none; padding: 0; margin: 0 0 1.25rem; counter-reset: step; }

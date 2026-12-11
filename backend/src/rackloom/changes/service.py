@@ -305,7 +305,7 @@ def submit(conn: Conn, principal: Principal, change_id: UUID, revision_no: int,
     env_row = projects.get_environment(conn, change["environment_id"]) if change.get("environment_id") else None
     if env_row is not None:
         project_row = _project(conn, change["project_id"])
-        if change["kind"] in ("create", "modify", "app_deploy"):
+        if change["kind"] in ("create", "modify", "app_deploy", "access_apply"):
             readiness_view = intake_readiness.enforce(conn, project_row, env_row)
         else:
             readiness_view = intake_readiness.grid(conn, project_row, env_row)
@@ -318,7 +318,7 @@ def submit(conn: Conn, principal: Principal, change_id: UUID, revision_no: int,
                             request_id=request_id)
     # F40 / F58 / F06 / F19 / ADR-0022 : restauration, redémarrage, retrait, patch ou livraison
     # d'application — plan simulé prêt.
-    if change["kind"] in ("restore", "restart", "retire", "patch", "app_deploy"):
+    if change["kind"] in ("restore", "restart", "retire", "patch", "app_deploy", "access_apply"):
         from datetime import UTC, datetime, timedelta
 
         from .. import artifacts
@@ -373,6 +373,18 @@ def submit(conn: Conn, principal: Principal, change_id: UUID, revision_no: int,
             if sha256_hex(plan_bytes) != release["rendered_digest"]:
                 raise ApiError(409, "render_mismatch", "le rendu figé ne correspond plus à son empreinte")
             summary = app_releases.plan_summary(release)
+        elif change["kind"] == "access_apply":
+            from ..accounts import applies as access_applies
+            from ..canonical import sha256_hex
+
+            access_row = access_applies.for_change(conn, change["id"])
+            if access_row is None:
+                raise ApiError(409, "access_apply_missing", "aucune application d'accès liée")
+            reason_plan, reason_ready = "access_apply_plan", "access_apply_plan_ready"
+            plan_bytes = access_applies.plan_bytes(access_row)
+            if sha256_hex(plan_bytes) != access_row["rendered_digest"]:
+                raise ApiError(409, "render_mismatch", "le rendu figé ne correspond plus à son empreinte")
+            summary = access_applies.plan_summary(access_row)
         elif change["kind"] == "patch":
             from .. import patching
 

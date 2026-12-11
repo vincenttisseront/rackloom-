@@ -234,7 +234,7 @@ async function syncItsm() {
         <div class="crumbs"><NuxtLink :to="`/projets/${change.project.slug}`">{{ change.project.name }}</NuxtLink> › {{ change.ref }}</div>
         <h1>{{ change.title }} <StatePill :state="change.state" :label="change.state_label" :service-status="service?.service_status" /></h1>
         <p class="small muted">
-          {{ change.kind === 'modify' ? 'Modification de déploiement' : change.kind === 'app_deploy' ? 'Livraison d’application' : 'Création' }} ·
+          {{ change.kind === 'modify' ? 'Modification de déploiement' : change.kind === 'app_deploy' ? 'Livraison d’application' : change.kind === 'access_apply' ? 'Accès Linux' : 'Création' }} ·
           {{ change.environment ? `${change.project.name} / ${change.environment.name}` : '' }}
           <span v-if="change.environment?.is_production" class="badge warn">Production</span>
           · demandé par {{ change.created_by }} le {{ dateTime(change.created_at) }}
@@ -324,6 +324,9 @@ async function syncItsm() {
           </p>
         </PlanPanel>
 
+        <AppReleasePanel v-if="change.kind === 'app_deploy'" :change-id="id" />
+        <AccessApplyPanel v-if="change.kind === 'access_apply'" :change-id="id" />
+
         <section v-if="change.pending_retry" class="card" data-testid="pending-retry">
           <h2>Reprise de la configuration demandée</h2>
           <p class="small">Hôtes concernés : {{ change.pending_retry.host_ids.length }} · demandée le {{ dateTime(change.pending_retry.requested_at) }}</p>
@@ -384,7 +387,6 @@ async function syncItsm() {
       <div>
         <DeliveryEstimate :estimate="estimate" />
         <HandoffPanel :change-id="id" />
-        <AppReleasePanel v-if="change.kind === 'app_deploy'" :change-id="id" />
         <IntakeTrace :change-id="id" />
         <EventTimeline :events="events" :live="stream.connected.value && !finished" />
         <section class="card" data-testid="diagnostic-pack" aria-labelledby="diag-title">

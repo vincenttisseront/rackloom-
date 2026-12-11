@@ -50,6 +50,6 @@ const tone: Record<string, string> = { added: 'ok', removed: 'bad', modified: 'w
 </template>
 
 <style scoped>
-.file-view { max-height: 18rem; overflow: auto; background: var(--surface-2); padding: 0.6rem; border-radius: var(--radius); font-size: 0.8em; }
+.file-view { max-height: 18rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--surface-2); padding: 0.6rem; border-radius: var(--radius); font-size: 0.8em; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 </style>

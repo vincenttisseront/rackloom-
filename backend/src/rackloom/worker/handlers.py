@@ -2957,6 +2957,166 @@ def handle_app_deploy(r: JobContext) -> None:
         )
 
 
+def handle_access_apply(r: JobContext) -> None:
+    """ADR-0022 : pose des accès Linux — rendu approuvé contrôlé, pose simulée, aucun compte supprimé."""
+    from ..accounts import applies as access_applies
+
+    with r.tx() as conn:
+        ctx = _load(conn, r.job)
+        _admit(r, conn, ctx)
+        change = ctx["change"]
+        payload = r.job["payload"] or {}
+        row = conn.execute(
+            "SELECT * FROM access_applies WHERE id = %s FOR UPDATE", (UUID(str(payload["apply_id"])),)
+        ).fetchone()
+        plan = ctx["plan"]
+        expected = {
+            row["rendered_digest"] if row else None,
+            payload.get("rendered_digest"),
+            plan["plan_sha256"] if plan else None,
+        }
+        # On n'applique que le rendu approuvé (invariant 16) : trois empreintes identiques ou rien.
+        if row is None or len(expected) != 1 or None in expected or row["change_id"] != change["id"]:
+            r.fenced(
+                conn,
+                "state = 'blocked', blocked_reason = %s, finished_at = now(), lease_owner = NULL",
+                ("render_mismatch",),
+            )
+            r.step(
+                conn,
+                "Contrôle de l'empreinte du rendu",
+                "failed",
+                summary={"reason": "le rendu à appliquer ne correspond pas au plan approuvé"},
+            )
+            if row is not None:
+                access_applies.mark_failed(conn, row["id"])
+            if change["state"] == "approved":
+                transition(
+                    conn,
+                    change,
+                    "blocked",
+                    reason_code="admission_render_mismatch",
+                    actor_type="worker",
+                    actor_id=r.worker_id,
+                    detail={"message": "rendu différent du plan approuvé"},
+                    severity="error",
+                )
+            raise Refused("render_mismatch")
+        rendered = row["rendered"]
+        accounts = rendered.get("accounts") or []
+        r.step(
+            conn,
+            "Contrôle de l'empreinte du rendu",
+            "succeeded",
+            summary={"sha256": row["rendered_digest"], "files": [f["path"] for f in rendered["files"]]},
+        )
+        if change["state"] == "approved":
+            change = transition(
+                conn,
+                change,
+                "executing",
+                reason_code="access_apply_started",
+                actor_type="worker",
+                actor_id=r.worker_id,
+                detail={"simulated": True, "apply_id": str(row["id"])},
+            )
+        r.step(
+            conn,
+            "Groupes et comptes (simulé)",
+            "succeeded",
+            simulated=True,
+            summary={
+                "groups": [g["name"] for g in rendered.get("groups") or []],
+                "active": [a["login"] for a in accounts if not a["locked"]],
+                "locked": [a["login"] for a in accounts if a["locked"]],
+                "notice": "Aucun compte supprimé : un compte sans accès est verrouillé, ses données restent.",
+            },
+        )
+        r.step(
+            conn,
+            "Règles sudo et principaux SSH (simulé)",
+            "succeeded",
+            simulated=True,
+            summary={"files": [{"path": f["path"], "sha256": f["sha256"]} for f in rendered["files"]]},
+        )
+        credentialed = [a["login"] for a in accounts if a.get("credential") and not a["locked"]]
+        if credentialed:
+            r.step(
+                conn,
+                "Secrets des comptes de service (simulé)",
+                "succeeded",
+                simulated=True,
+                summary={"accounts": credentialed, "notice": "Valeurs jamais journalisées ni transmises au runner."},
+            )
+        r.step(
+            conn,
+            "Certificats SSH des personnes",
+            "skipped",
+            summary={"reason": "non disponible : autorité de certification d'entreprise à choisir"},
+        )
+        access_applies.mark_applied(conn, row)
+        r.fenced(
+            conn,
+            "state = 'succeeded', finished_at = now(), result = %s",
+            (Jsonb({"simulated": True, "apply_id": str(row["id"]), "accounts": len(accounts)}),),
+        )
+        if change["state"] == "executing":
+            change = transition(
+                conn,
+                change,
+                "verifying",
+                reason_code="access_apply_verify",
+                actor_type="worker",
+                actor_id=r.worker_id,
+                detail={"simulated": True},
+            )
+        transition(
+            conn,
+            change,
+            "succeeded",
+            reason_code="access_apply_simulated",
+            actor_type="worker",
+            actor_id=r.worker_id,
+            detail={"simulated": True, "apply_id": str(row["id"]), "access_version": rendered["access_version"]},
+        )
+
+
+def handle_app_observe(r: JobContext) -> None:
+    """ADR-0022, DP10 : lecture de l'état d'une application livrée (simulée), aucune correction."""
+    from ..apps import observe
+
+    with r.tx() as conn:
+        ctx = _load(conn, r.job)
+        _admit(r, conn, ctx)
+        payload = r.job["payload"] or {}
+        release = conn.execute(
+            "SELECT * FROM app_releases WHERE id = %s", (UUID(str(payload["release_id"])),)
+        ).fetchone()
+        if release is None or str(release["project_id"]) != str(r.job["project_id"]):
+            raise Refused("livraison introuvable pour l'observation", "observe_target_missing")
+        observed = observe.simulate(conn, release)
+        row = observe.record(
+            conn, release=release, observed=observed, simulated=True, source="simulated", job_id=r.job["id"]
+        )
+        r.step(
+            conn,
+            "Lecture de l'état des conteneurs (simulé)",
+            "succeeded",
+            simulated=True,
+            summary={"container": observed.get("container"), "state": observed.get("state")},
+        )
+        r.fenced(
+            conn,
+            "state = 'succeeded', finished_at = now(), result = %s",
+            (Jsonb({"simulated": True, "observation_id": str(row["id"]), "correction": False}),),
+        )
+        r.event(
+            conn,
+            "app.observed",
+            {"message": "Observation des conteneurs (simulée) : état lu, aucune correction", "correction": False},
+        )
+
+
 HANDLERS = {
     "preflight": handle_preflight,
     "tf_plan": handle_tf_plan,
@@ -2977,6 +3137,8 @@ HANDLERS = {
     "host_patch": handle_host_patch,
     "patch_check": handle_patch_check,
     "app_deploy": handle_app_deploy,
+    "access_apply": handle_access_apply,
+    "app_observe": handle_app_observe,
 }
 
 

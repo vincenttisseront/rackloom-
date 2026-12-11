@@ -437,6 +437,51 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/access-applies/{apply_id}": {
+      "get": {
+        "operationId": "get_apply_api_v1_access_applies__apply_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "apply_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Apply Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Apply Api V1 Access Applies  Apply Id  Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Apply",
+        "tags": [
+          "accès linux"
+        ]
+      }
+    },
     "/api/v1/access-requests/{request_id}": {
       "get": {
         "operationId": "get_access_request_api_v1_access_requests__request_id__get",
@@ -5563,6 +5608,51 @@
         ]
       }
     },
+    "/api/v1/changes/{change_id}/access-apply": {
+      "get": {
+        "operationId": "get_change_apply_api_v1_changes__change_id__access_apply_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "change_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Change Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Change Apply Api V1 Changes  Change Id  Access Apply Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Change Apply",
+        "tags": [
+          "accès linux"
+        ]
+      }
+    },
     "/api/v1/changes/{change_id}/app-release": {
       "get": {
         "operationId": "get_change_release_api_v1_changes__change_id__app_release_get",
@@ -10634,6 +10724,72 @@
         ]
       }
     },
+    "/api/v1/projects/{project}/apps/{slug}/observe": {
+      "post": {
+        "description": "Lecture de l'état des conteneurs (job en lecture seule) : rien n'est corrigé.",
+        "operationId": "observe_app_api_v1_projects__project__apps__slug__observe_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Observe App Api V1 Projects  Project  Apps  Slug  Observe Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Observe App",
+        "tags": [
+          "applications"
+        ]
+      }
+    },
     "/api/v1/projects/{project}/apps/{slug}/release-preview": {
       "post": {
         "description": "Rendu technique, blocages, instantané de ce qui tourne et comparaison : rien n'est écrit.",
@@ -11791,6 +11947,451 @@
         "summary": "List Hosts",
         "tags": [
           "projets"
+        ]
+      }
+    },
+    "/api/v1/projects/{project}/linux-access": {
+      "get": {
+        "operationId": "get_access_api_v1_projects__project__linux_access_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Access Api V1 Projects  Project  Linux Access Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Access",
+        "tags": [
+          "accès linux"
+        ]
+      },
+      "post": {
+        "operationId": "publish_access_api_v1_projects__project__linux_access_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Publish Access Api V1 Projects  Project  Linux Access Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Publish Access",
+        "tags": [
+          "accès linux"
+        ]
+      }
+    },
+    "/api/v1/projects/{project}/linux-access/applies": {
+      "post": {
+        "description": "Ouvre la demande d'application des accès sur une machine (plan, approbation, exécution).",
+        "operationId": "create_apply_api_v1_projects__project__linux_access_applies_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Create Apply Api V1 Projects  Project  Linux Access Applies Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Apply",
+        "tags": [
+          "accès linux"
+        ]
+      }
+    },
+    "/api/v1/projects/{project}/linux-access/apply-preview": {
+      "post": {
+        "description": "Comptes rendus, blocages, instantané de ce qui est appliqué et comparaison : rien n'est écrit.",
+        "operationId": "preview_apply_api_v1_projects__project__linux_access_apply_preview_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Preview Apply Api V1 Projects  Project  Linux Access Apply Preview Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Apply",
+        "tags": [
+          "accès linux"
+        ]
+      }
+    },
+    "/api/v1/projects/{project}/linux-access/credentials/{name}": {
+      "put": {
+        "description": "Scelle le secret d'un compte de service : jamais relu, jamais réaffiché.",
+        "operationId": "set_credential_api_v1_projects__project__linux_access_credentials__name__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Set Credential Api V1 Projects  Project  Linux Access Credentials  Name  Put",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Credential",
+        "tags": [
+          "accès linux"
+        ]
+      }
+    },
+    "/api/v1/projects/{project}/linux-access/preview": {
+      "post": {
+        "description": "Instantané avant modification : déclaration en service figée et comparaison, sans rien écrire.",
+        "operationId": "preview_access_api_v1_projects__project__linux_access_preview_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Preview Access Api V1 Projects  Project  Linux Access Preview Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Access",
+        "tags": [
+          "accès linux"
+        ]
+      }
+    },
+    "/api/v1/projects/{project}/linux-access/restore": {
+      "post": {
+        "description": "Revenir à une version : crée une nouvelle version au contenu de l'ancienne.",
+        "operationId": "restore_access_api_v1_projects__project__linux_access_restore_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Restore Access Api V1 Projects  Project  Linux Access Restore Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Restore Access",
+        "tags": [
+          "accès linux"
+        ]
+      }
+    },
+    "/api/v1/projects/{project}/linux-access/versions/{version}": {
+      "get": {
+        "operationId": "get_access_version_api_v1_projects__project__linux_access_versions__version__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "title": "Version",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Access Version Api V1 Projects  Project  Linux Access Versions  Version  Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Access Version",
+        "tags": [
+          "accès linux"
         ]
       }
     },

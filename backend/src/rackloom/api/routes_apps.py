@@ -11,7 +11,7 @@ from uuid import UUID
 from fastapi import APIRouter, Body, Depends, Request
 
 from .. import apps, projects
-from ..apps import exposure, releases
+from ..apps import exposure, observe, releases
 from ..changes import service
 from ..errors import ApiError, not_found
 from ..identity import reauth
@@ -106,6 +106,7 @@ def get_app(project: str, slug: str, request: Request) -> dict[str, Any]:
             "releases": [releases.view(u.conn, r, full=False) for r in releases.list_for_app(u.conn, app["id"])],
             "secrets": releases.secrets_status(u.conn, p, app),
             "rollbacks": rollbacks,
+            "observations": observe.for_app(u.conn, p, app),
             "can_edit": apps.can_edit(u.p, p),
             "schema": apps.fields_view(),
         }
@@ -206,6 +207,19 @@ def create_release(project: str, slug: str, request: Request, body: dict[str, An
         return idempotent(u, request, body, act)
 
 
+@router.post("/projects/{project}/apps/{slug}/observe")
+def observe_app(project: str, slug: str, request: Request, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    """Lecture de l'état des conteneurs (job en lecture seule) : rien n'est corrigé."""
+    _only(body, {"environment"})
+    with unit_of_work(request, write=True) as u:
+        p = projects.get_project(u.conn, u.p, project)
+
+        def act() -> dict[str, Any]:
+            return observe.request(u.conn, u.p, p, slug, body.get("environment"))
+
+        return idempotent(u, request, body, act)
+
+
 @router.get("/app-releases/{release_id}")
 def get_release(release_id: UUID, request: Request) -> dict[str, Any]:
     with unit_of_work(request) as u:
@@ -252,7 +266,7 @@ def get_container_policy(environment_id: UUID, request: Request) -> dict[str, An
 @router.post("/admin/environments/{environment_id}/containers")
 def set_container_policy(environment_id: UUID, request: Request, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
     """Registres d'images approuvés et règles d'exposition : nouvelle version de la politique."""
-    _only(body, {"allowed_registries", "public_exposure", "partner_ranges", "domain", "reason"})
+    _only(body, {"allowed_registries", "public_exposure", "partner_ranges", "domain", "linux_admin_allowed", "reason"})
     registries = body.get("allowed_registries") or []
     if not isinstance(registries, list) or len(registries) > 10:
         raise ApiError(422, "invalid_value", "10 registres au plus", field="/allowed_registries")
@@ -271,6 +285,9 @@ def set_container_policy(environment_id: UUID, request: Request, body: dict[str,
         ranges = containers.check_ranges(ranges_raw)
     except ValueError as exc:
         raise ApiError(422, "invalid_value", "plage CIDR invalide", field="/partner_ranges") from exc
+    linux_admin = body.get("linux_admin_allowed", False)
+    if not isinstance(linux_admin, bool):
+        raise ApiError(422, "invalid_value", "« linux_admin_allowed » : vrai ou faux", field="/linux_admin_allowed")
     domain = body.get("domain") or None
     if domain is not None and (not isinstance(domain, str) or not exposure.DOMAIN_RE.match(domain)):
         raise ApiError(422, "invalid_value", "nom de domaine attendu", field="/domain")
@@ -292,6 +309,7 @@ def set_container_policy(environment_id: UUID, request: Request, body: dict[str,
             if domain:
                 exposure_rules["domain"] = domain
             rules["exposure"] = exposure_rules
+            rules["linux_access"] = {"admin_allowed": linux_admin}
             row = projects.add_policy_version(u.conn, env["id"], rules, u.p.user_id, reason)
             return {
                 "environment": env["slug"],

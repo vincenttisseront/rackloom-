@@ -189,10 +189,15 @@ def decide(conn: Conn, principal: Principal, change_id: UUID, body: dict[str, An
             ),
         )
         job = conn.execute("SELECT * FROM jobs WHERE id = %s", (job["id"],)).fetchone()
-    elif change["kind"] == "app_deploy":
-        from ..apps import releases as app_releases
+    elif change["kind"] in ("app_deploy", "access_apply"):
+        if change["kind"] == "app_deploy":
+            from ..apps import releases as app_releases
 
-        job = app_releases.enqueue(conn, change, approval_id=approval_id)
+            job = app_releases.enqueue(conn, change, approval_id=approval_id)
+        else:
+            from ..accounts import applies as access_applies
+
+            job = access_applies.enqueue(conn, change, approval_id=approval_id)
         conn.execute(
             "UPDATE jobs SET execution_id = %s, stack_id = %s, run_after = %s, "
             "payload = payload || %s::jsonb WHERE id = %s",

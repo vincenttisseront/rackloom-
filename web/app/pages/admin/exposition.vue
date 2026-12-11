@@ -37,6 +37,7 @@ function edit(row: any) {
     public_exposure: row.policy.public_exposure,
     partner_ranges: row.policy.partner_ranges.join('\n'),
     domain: row.policy.domain || '',
+    linux_admin_allowed: !!row.policy.linux_admin_allowed,
     reason: '',
   }
 }
@@ -54,6 +55,7 @@ const compareRows = computed(() => {
     ['public', 'Exposition Internet', e.before.public_exposure ? 'Autorisée' : 'Refusée', e.public_exposure ? 'Autorisée' : 'Refusée'],
     ['partners', 'Réseaux partenaires', join(e.before.partner_ranges), join(lines(e.partner_ranges))],
     ['domain', 'Domaine (remplace celui du profil)', e.before.domain || '—', e.domain.trim() || '—'],
+    ['linux_admin', 'Accès Linux « Administration »', e.before.linux_admin_allowed ? 'Autorisé' : 'Refusé', e.linux_admin_allowed ? 'Autorisé' : 'Refusé'],
   ]
   return pairs.map(([field, label, before, after]) => ({
     field, label, before, after, change: before === after ? 'unchanged' : before === '—' ? 'added' : after === '—' ? 'removed' : 'modified',
@@ -72,6 +74,7 @@ async function save() {
         public_exposure: e.public_exposure,
         partner_ranges: lines(e.partner_ranges),
         domain: e.domain.trim() || null,
+        linux_admin_allowed: e.linux_admin_allowed,
         reason: e.reason,
       }))
     notice.value = `Politique de ${e.env.project?.name || ''} / ${e.env.name} : version ${r.policy_version}.`
@@ -89,7 +92,7 @@ async function save() {
   <div>
     <div class="page-head">
       <div>
-        <h1>Conteneurs et exposition</h1>
+        <h1>Conteneurs, exposition et accès Linux</h1>
         <p class="small muted">
           Les profils traduisent l’exposition demandée (interne, partenaires, Internet) en règles Traefik ; la politique de
           chaque environnement dit quels registres d’images sont admis et si Internet est autorisé.
@@ -133,7 +136,7 @@ async function save() {
         <thead>
           <tr>
             <th scope="col">Projet / environnement</th><th scope="col">Registres approuvés</th><th scope="col">Internet</th>
-            <th scope="col">Réseaux partenaires</th><th scope="col">Domaine</th><th scope="col">Politique</th><th scope="col"><span class="sr-only">Modifier</span></th>
+            <th scope="col">Réseaux partenaires</th><th scope="col">Domaine</th><th scope="col">Linux « Administration »</th><th scope="col">Politique</th><th scope="col"><span class="sr-only">Modifier</span></th>
           </tr>
         </thead>
         <tbody>
@@ -143,6 +146,7 @@ async function save() {
             <td><span class="badge" :class="r.policy.public_exposure ? 'warn' : 'neutral'">{{ r.policy.public_exposure ? 'Autorisée' : 'Refusée' }}</span></td>
             <td class="mono small">{{ r.policy.partner_ranges.join(', ') || '—' }}</td>
             <td class="mono small">{{ r.policy.domain || 'du profil' }}</td>
+            <td><span class="badge" :class="r.policy.linux_admin_allowed ? 'warn' : 'neutral'">{{ r.policy.linux_admin_allowed ? 'Autorisé' : 'Refusé' }}</span></td>
             <td class="small">v{{ r.policy.policy_version }}</td>
             <td><button type="button" :data-testid="`container-policy-edit-${r.env.project?.slug}-${r.env.slug}`" @click="edit(r)">Modifier</button></td>
           </tr>
@@ -159,6 +163,7 @@ async function save() {
           <label for="cp-domain">Domaine des applications (laisser vide : domaine du profil)</label>
           <input id="cp-domain" v-model="editing.domain" type="text" class="mono" data-testid="cp-domain">
           <label class="check"><input v-model="editing.public_exposure" type="checkbox" data-testid="cp-public"> Autoriser l’exposition Internet</label>
+          <label class="check"><input v-model="editing.linux_admin_allowed" type="checkbox" data-testid="cp-linux-admin"> Autoriser le niveau d’accès Linux « Administration » (sudo complet)</label>
         </div>
         <h4>Instantané avant modification</h4>
         <CompareTable :rows="compareRows" testid="cp-compare" />
