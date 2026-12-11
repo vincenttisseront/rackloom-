@@ -71,8 +71,12 @@ def step_up(
     password: str | None = None,
     idp_proof: dict[str, Any] | None = None,
     request_id: str | None = None,
+    directory_verified: bool | None = None,
 ) -> dict[str, Any]:
-    """Rafraîchit auth_time et élève l'acr de la session courante."""
+    """Rafraîchit auth_time et élève l'acr de la session courante.
+
+    `directory_verified` : résultat du bind LDAPS déjà fait par l'appelant, hors transaction (ADR-0021).
+    """
     settings = get_settings()
     acr = "urn:rackloom:step-up"
     amr = ["pwd"]
@@ -114,8 +118,19 @@ def step_up(
     else:
         if not password:
             raise ApiError(422, "password_required", "mot de passe requis pour le step-up", field="/password")
-        user = conn.execute("SELECT password_hash FROM users WHERE id = %s", (principal.user_id,)).fetchone()
-        if user is None or not verify_password(user["password_hash"], password):
+        user = conn.execute(
+            "SELECT password_hash, provisioned_by FROM users WHERE id = %s", (principal.user_id,)
+        ).fetchone()
+        if directory_verified is not None:
+            ok = directory_verified and user is not None and user["provisioned_by"] == "ldap"
+        else:
+            # ADR-0021 : l'ancien mot de passe Rackloom d'un compte repris par l'annuaire ne vaut qu'en urgence.
+            ok = (
+                user is not None
+                and (user["provisioned_by"] != "ldap" or principal.auth_method == "emergency")
+                and verify_password(user["password_hash"], password)
+            )
+        if not ok:
             audit.record(
                 conn,
                 actor_type="user",

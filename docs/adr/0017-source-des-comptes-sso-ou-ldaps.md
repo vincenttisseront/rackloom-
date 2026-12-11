@@ -81,6 +81,6 @@ poussés par un IdP. Rien ne lit un annuaire. Deux limites gênent la demande :
 ## Rejeté
 
 - Connexion par mot de passe LDAP : l'API devrait relire le mot de passe du compte de service ou manier les
-  mots de passe des utilisateurs ; hors demande.
+  mots de passe des utilisateurs ; hors demande. Repris par l'ADR-0021 (bind de l'utilisateur sur son DN, sans compte de service).
 - LDAP en clair ou StartTLS : le mot de passe du compte de service circulerait en clair ou dépendrait d'une
   négociation rétrogradable.

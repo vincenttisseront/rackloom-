@@ -1981,7 +1981,7 @@ export interface paths {
         put?: never;
         /**
          * Reauthenticate
-         * @description F12 : preuve fraîche (mot de passe local ou IdP de test) pour actions sensibles.
+         * @description F12 : preuve fraîche (mot de passe local, de l'annuaire, ou IdP de test) pour actions sensibles.
          */
         post: operations["reauthenticate_api_v1_auth_reauth_post"];
         delete?: never;

@@ -57,7 +57,7 @@ const SKIP_LABELS: Record<string, string> = {
   service_identity: 'identités de service', invalid_domain: 'domaine .invalid (production)', email_conflict: 'e-mail déjà pris par un autre compte',
 }
 const COUNT_LABELS: [string, string][] = [['entries', 'Entrées lues'], ['create', 'À créer'], ['update', 'À mettre à jour'],
-  ['unchanged', 'Inchangés'], ['deactivate', 'À désactiver'], ['reactivate', 'À réactiver']]
+  ['unchanged', 'Inchangés'], ['takeover', 'Comptes locaux repris'], ['deactivate', 'À désactiver'], ['reactivate', 'À réactiver']]
 
 const running = computed(() => Boolean(view.value?.running))
 const unverified = computed(() => view.value?.ldaps.configured && view.value?.ldaps.verify_certificate === false)
@@ -188,7 +188,8 @@ function intervalLabel(m: number) {
       <p>
         D’où viennent les comptes et leurs rôles : du SSO de l’entreprise à la première connexion, ou d’un annuaire
         LDAPS synchronisé. Dans les deux cas, la connexion peut passer par le
-        <NuxtLink to="/admin/sso">SSO OIDC</NuxtLink>, et les comptes locaux restent pour l’accès d’urgence.
+        <NuxtLink to="/admin/sso">SSO OIDC</NuxtLink>. Avec l’annuaire, on peut aussi se connecter sur la page de
+        connexion avec son identifiant et son mot de passe de l’annuaire.
       </p>
     </header>
 
@@ -196,11 +197,14 @@ function intervalLabel(m: number) {
     <p v-if="notice" class="banner ok" role="status" data-testid="source-notice">{{ notice }}</p>
     <p v-if="unverified" class="banner warn" role="status" data-testid="annuaire-tls-disabled">
       <strong>Vérification du certificat de l’annuaire désactivée.</strong> L’identité du serveur LDAPS n’est pas
-      garantie. Importez son autorité puis réactivez la vérification.
+      garantie, et les mots de passe saisis à la connexion lui sont envoyés. Importez son autorité puis réactivez
+      la vérification.
     </p>
-    <p v-if="view && ldapsActive && !view.sso.enabled" class="banner warn" role="status" data-testid="source-no-sso">
-      Les comptes importés de l’annuaire n’ont pas de mot de passe Rackloom : sans SSO, ils ne peuvent pas se connecter.
-      <NuxtLink to="/admin/sso">Configurer le SSO OIDC</NuxtLink>
+    <p v-if="view && ldapsActive" class="banner info" role="status" data-testid="source-login-ldap">
+      Connexion : identifiant de l’annuaire (ou adresse e-mail) et mot de passe de l’annuaire, vérifié par
+      l’annuaire lui-même<template v-if="view.sso.enabled">, ou bouton SSO</template>. Un compte local qui a la même
+      adresse e-mail qu’un compte de l’annuaire est repris par l’annuaire à la synchronisation : son ancien mot de
+      passe Rackloom ne sert plus qu’en accès d’urgence.
     </p>
 
     <section v-if="view" class="card" aria-labelledby="source-title" data-testid="source-choice">
@@ -231,8 +235,9 @@ function intervalLabel(m: number) {
           </header>
           <p class="small">
             Les comptes sont importés de l’annuaire (Active Directory, OpenLDAP), mis à jour et désactivés quand ils
-            quittent l’annuaire. Les rôles suivent ses groupes, ou sont donnés utilisateur par utilisateur. La connexion passe toujours par le SSO, qui ne crée
-            alors plus de compte.
+            quittent l’annuaire. Les rôles suivent ses groupes, ou sont donnés utilisateur par utilisateur. On se connecte
+            avec son identifiant et son mot de passe de l’annuaire, ou par le SSO, qui ne crée alors plus de compte.
+            Un compte local de même adresse e-mail est repris par l’annuaire.
           </p>
           <p class="small muted">
             Annuaire : <strong>{{ view.ldaps.ready ? 'prêt' : view.ldaps.configured ? 'mot de passe manquant' : 'non configuré' }}</strong>

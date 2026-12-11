@@ -6,6 +6,8 @@ désactivation explicite par l'administrateur (exception de l'ADR-0014 étendue 
 La connexion passe par le relais de sortie de l'appliance (tunnel CONNECT, ADR-0013) quand il est
 configuré : ldap3 ne sait pas emprunter un proxy, on lui fournit donc la socket TLS déjà ouverte.
 Le mot de passe n'est ni journalisé ni renvoyé ; seul le worker l'a en clair, le temps du bind.
+`verify_user` (ADR-0021) vérifie le mot de passe d'un utilisateur par un bind sur son DN, pour la connexion :
+l'API ne manie alors que ce mot de passe saisi, jamais celui du compte de service.
 """
 
 from __future__ import annotations
@@ -282,6 +284,24 @@ def _connect(
         conn.unbind()
         raise LdapsError("bind_failed")
     return conn
+
+
+def verify_user(
+    url: str, dn: str, password: str, ca_pem: str | None, *, verify: bool = True, timeout: float = TIMEOUT
+) -> bool:
+    """Bind simple de l'utilisateur sur son DN. Faux si l'annuaire refuse ; `LdapsError` si l'annuaire est
+    injoignable ou le certificat refusé. Un mot de passe vide est refusé avant tout appel : en LDAP, un bind
+    simple sans mot de passe est une connexion anonyme qui « réussit » (RFC 4513, 5.1.2)."""
+    if not password or not dn or "\x00" in password:
+        return False
+    try:
+        conn = _connect(url, dn, password, ca_pem, timeout, verify)
+    except LdapsError as exc:
+        if exc.code == "bind_failed":
+            return False
+        raise
+    conn.unbind()
+    return True
 
 
 def _first(values: Any) -> Any:

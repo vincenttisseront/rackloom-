@@ -56,7 +56,7 @@ def create_user(conn: Conn, email: str, display_name: str, password: str,
     return user_id
 
 
-def _rate_limited(conn: Conn, email: str) -> bool:
+def rate_limited(conn: Conn, email: str) -> bool:
     settings = get_settings()
     row = conn.execute(
         "SELECT count(*) AS n FROM login_attempts WHERE email = %s AND NOT succeeded "
@@ -71,7 +71,7 @@ def login(conn: Conn, email: str, password: str, client: str,
     """Renvoie l'erreur au lieu de la lever : l'échec doit être enregistré (limitation de débit)."""
     settings = get_settings()
     email = email.strip().lower()
-    if _rate_limited(conn, email):
+    if rate_limited(conn, email):
         audit.record(conn, actor_type="anonymous", actor_id=None, action="auth.login",
                      outcome="rate_limited", targets={"email": email})
         return ApiError(429, "rate_limited", "trop de tentatives, réessayez plus tard")
@@ -83,15 +83,29 @@ def login(conn: Conn, email: str, password: str, client: str,
     if user and user["kind"] == "service":
         ok = False
     if not user or not ok or user["status"] != "active":
-        conn.execute("INSERT INTO login_attempts (email, client, succeeded) VALUES (%s, %s, false)",
-                     (email, client))
-        audit.record(conn, actor_type="anonymous", actor_id=None, action="auth.login", outcome="denied",
-                     targets={"email": email})
-        return ApiError(401, "invalid_credentials", "identifiants invalides")
+        return login_denied(conn, email, client)
+    return complete_login(conn, user, email, client, previous_token, method="password")
+
+
+def login_denied(conn: Conn, email: str, client: str) -> ApiError:
+    conn.execute("INSERT INTO login_attempts (email, client, succeeded) VALUES (%s, %s, false)", (email, client))
+    audit.record(conn, actor_type="anonymous", actor_id=None, action="auth.login", outcome="denied",
+                 targets={"email": email})
+    return ApiError(401, "invalid_credentials", "identifiants invalides")
+
+
+def complete_login(conn: Conn, user: dict, email: str, client: str, previous_token: str | None,
+                   *, method: str) -> NewSession | ApiError:
+    """Identifiants vérifiés (mot de passe local ou annuaire) : contrôle F14 puis ouverture de session."""
     # F14 : si le SSO est marqué indisponible, seule une intervention d'urgence active autorise le login.
     from . import emergency as emergency_mod
 
     permitted, permit_code = emergency_mod.login_permitted(conn, user["id"])
+    # ADR-0021 : un compte repris par l'annuaire garde son ancien mot de passe Rackloom pour l'accès d'urgence
+    # seulement ; en temps normal, c'est le mot de passe de l'annuaire qui compte.
+    taken_over = method == "password" and user.get("provisioned_by") == "ldap"
+    if permitted and taken_over and permit_code != "emergency_active":
+        return login_denied(conn, email, client)
     if not permitted:
         conn.execute("INSERT INTO login_attempts (email, client, succeeded) VALUES (%s, %s, false)",
                      (email, client))
@@ -107,10 +121,11 @@ def login(conn: Conn, email: str, password: str, client: str,
             "WHERE id_hash = %s AND revoked_at IS NULL",
             (token_hash(previous_token),),
         )
-    method = "emergency" if permit_code == "emergency_active" else "password"
+    if permit_code == "emergency_active":
+        method = "emergency"
     session = _create_session(conn, user["id"], user["privilege_epoch"], method)
     audit.record(conn, actor_type="user", actor_id=str(user["id"]), action="auth.login", outcome="ok",
-                 targets={"session_id": str(session.session_id), "via": permit_code})
+                 targets={"session_id": str(session.session_id), "via": permit_code, "method": method})
     return session
 
 

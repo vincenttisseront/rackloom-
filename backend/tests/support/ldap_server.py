@@ -75,11 +75,13 @@ def _certs(directory: Path, hostname: str) -> str:
     return _pem(ca).decode()
 
 
-def person(uid: str, name: str, mail: str | None) -> str:
+def person(uid: str, name: str, mail: str | None, password: str | None = None) -> str:
     lines = [f"dn: uid={uid},ou=people,{SUFFIX}", "objectClass: inetOrgPerson", f"uid: {uid}", f"cn: {name}",
              f"sn: {name.split()[-1]}"]
     if mail:
         lines.append(f"mail: {mail}")
+    if password:
+        lines.append(f"userPassword: {password}")
     return "\n".join(lines) + "\n"
 
 
