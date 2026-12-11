@@ -600,6 +600,7 @@ def registry_status(conn: Conn, environment_id: UUID) -> dict[str, Any]:
         "public_exposure": bool(exposure.get("public_allowed")),
         "partner_ranges": list(exposure.get("partner_ranges") or []),
         "domain": exposure.get("domain"),
+        "linux_admin_allowed": bool((rules.get("linux_access") or {}).get("admin_allowed")),
         "policy_version": policy["version"] if policy else None,
     }
 

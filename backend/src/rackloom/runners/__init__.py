@@ -53,6 +53,8 @@ CAPABILITIES = frozenset(
         "host_patch",
         "patch_check",
         "app_deploy",
+        "access_apply",
+        "app_observe",
         # Alias de famille pour l'enrôlement (étendus aux kinds concrets).
         "terraform",
         "ansible",

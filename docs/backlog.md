@@ -245,9 +245,9 @@ assistants guidés, avec un instantané avant chaque modification. Numérotation
 | DP07 | Template hôte d'applications (Docker + Traefik) | 2 | catalogue testé localement ; rôles non vérifiés en labo |
 | DP08 | VM complète : adresse, DNS et inventaire | 2 | à faire (ADR-0018 à accepter) |
 | DP09 | Application conteneurisée (définition, rendu, livraison) | 2 | testé localement ; exécution simulée |
-| DP10 | Observation des conteneurs en lecture seule | 3 | à faire |
-| DP11 | Accès Linux tirés de l'annuaire | 3 | à faire |
-| DP12 | Comptes de service déclarés | 3 | à faire |
+| DP10 | Observation des conteneurs en lecture seule | 3 | testé localement ; lecture simulée |
+| DP11 | Accès Linux tirés de l'annuaire | 3 | testé localement ; pose simulée ; certificats SSH personnels non disponibles |
+| DP12 | Comptes de service déclarés | 3 | testé localement ; pose simulée |
 | DP13 | Pipeline CI sans secret long (OIDC) | 4 | à faire |
 | DP14 | Création de dépôt GitHub standardisée | 4 | à faire |
 | DP15 | AWX, voie A (rôles importés dans le catalogue) | 5 | à faire |
@@ -255,4 +255,4 @@ assistants guidés, avec un instantané avant chaque modification. Numérotation
 | DP17 | Routes Traefik déclarées par besoin | 2 | rendu testé localement ; pose simulée |
 | DP18 | Profils d'exposition avec middlewares imposés | 2 | testé localement |
 | DP19 | Traçabilité de la conversation jusqu'au changement | 1 | testé localement |
-| DP20 | Revenir à la version précédente par une demande approuvée | 1 (fiche) puis 2 | fiche et applications : testé localement (exécution simulée) |
+| DP20 | Revenir à la version précédente par une demande approuvée | 1 (fiche) puis 2, 3 | fiche, applications et accès Linux : testé localement (exécution simulée) |

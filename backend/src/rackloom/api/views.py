@@ -92,6 +92,20 @@ def environment_view(conn: Conn, principal: Principal, env: dict[str, Any], *,
     return out
 
 
+def _rendered_headline(summary: dict[str, Any]) -> str | None:
+    """Livraison et accès Linux : aucun Terraform, le titre décrit le rendu approuvé."""
+    if summary.get("access_apply"):
+        accounts = summary.get("accounts") or []
+        n = {c: sum(1 for a in accounts if a.get("change") == c) for c in ("added", "modified", "locked")}
+        return (
+            f"Accès Linux : {n['added']} compte(s) ajouté(s), {n['modified']} modifié(s), "
+            f"{n['locked']} verrouillé(s), aucune VM"
+        )
+    if summary.get("app_deploy"):
+        return f"Livraison d'application sur {summary.get('hostname') or 'l’hôte Docker'}, aucune VM"
+    return None
+
+
 def plan_headline(counts: dict[str, int]) -> str:
     """« 1 VM de labo à créer, 0 modification, 0 suppression, 0 remplacement » (§1.1, étape 8)."""
     def n(count: int, word: str) -> str:
@@ -210,6 +224,16 @@ def plan_view(conn: Conn, plan: dict[str, Any], revision: dict[str, Any]) -> dic
                 "(exécution simulée).",
             }
         )
+    elif summary.get("access_apply"):
+        locked = sum(1 for a in summary.get("accounts") or [] if a.get("change") == "locked")
+        risks.append(
+            {
+                "code": "access",
+                "level": "warning" if locked else "info",
+                "text": "Accès Linux : comptes et droits sudo posés sur la machine (pose simulée)"
+                + (f" ; {locked} compte(s) verrouillé(s), données conservées." if locked else "."),
+            }
+        )
     elif summary.get("interruption") and not summary.get("retirement"):
         risks.append(
             {
@@ -245,7 +269,7 @@ def plan_view(conn: Conn, plan: dict[str, Any], revision: dict[str, Any]) -> dic
         "valid_until": iso(plan["valid_until"]),
         "created_at": iso(plan["created_at"]),
         "bundle_digest": plan["bundle_digest"],
-        "headline": plan_headline(counts),
+        "headline": _rendered_headline(summary) or plan_headline(counts),
         "counts": counts,
         "terraform_version": summary.get("terraform_version"),
         "vms": [
@@ -272,6 +296,15 @@ def plan_view(conn: Conn, plan: dict[str, Any], revision: dict[str, Any]) -> dic
                 "files": summary.get("files") or [],
             }
             if summary.get("app_deploy")
+            else None
+        ),
+        "access_apply": (
+            {
+                "rendered_digest": summary.get("rendered_digest"),
+                "accounts": summary.get("accounts") or [],
+                "files": summary.get("files") or [],
+            }
+            if summary.get("access_apply")
             else None
         ),
         "bundle": {

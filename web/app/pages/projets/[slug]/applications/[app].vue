@@ -299,6 +299,28 @@ function resetRelease() {
   rel.reason = ''
 }
 
+// --- Observation (lecture seule) ---------------------------------------------------------------
+const obsTone: Record<string, string> = { conform: 'ok', drift: 'bad', stale: 'warn', never: 'neutral', not_deployed: 'neutral' }
+const openObs = ref<string | null>(null)
+async function observe(env: string) {
+  busy.value = true
+  error.value = null
+  try {
+    await api.post(`/projects/${slug.value}/apps/${appSlug.value}/observe`, { environment: env })
+    notice.value = `Lecture de l’état demandée pour ${env} : aucune correction, le résultat s’affiche ici.`
+    openObs.value = env
+    for (let i = 0; i < 10; i++) {
+      await new Promise(r => setTimeout(r, 1500))
+      await load()
+      if (!data.value?.observations?.find((o: any) => o.environment === env)?.observing) break
+    }
+  } catch (e) {
+    error.value = errorText(e)
+  } finally {
+    busy.value = false
+  }
+}
+
 const changeLabels: Record<string, string> = { added: 'Ajouté', removed: 'Retiré', modified: 'Modifié', unchanged: 'Inchangé' }
 const changeTone: Record<string, string> = { added: 'ok', removed: 'bad', modified: 'warn', unchanged: 'neutral' }
 const stateTone: Record<string, string> = { planned: 'info', approved: 'info', deployed: 'ok', failed: 'bad', cancelled: 'neutral', superseded: 'neutral' }
@@ -614,6 +636,59 @@ const stateTone: Record<string, string> = { planned: 'info', approved: 'info', d
         </div>
       </section>
 
+      <section class="card" aria-labelledby="obs-title" data-testid="app-observations">
+        <h2 id="obs-title">Conteneurs observés</h2>
+        <p class="small muted">
+          Ce qui tourne comparé à la livraison en service. Une lecture ne corrige rien : un écart se règle par une
+          nouvelle livraison approuvée.
+        </p>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Environnement</th><th scope="col">Version livrée</th><th scope="col">État</th>
+              <th scope="col">Observé le</th><th scope="col">Écarts</th><th scope="col"><span class="sr-only">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="o in data.observations" :key="o.environment" :data-testid="`obs-${o.environment}`">
+              <th scope="row">{{ o.environment_name }}</th>
+              <td>{{ o.deployed_version ? `v${o.deployed_version}` : '—' }}</td>
+              <td>
+                <span class="badge" :class="obsTone[o.status]" :data-testid="`obs-status-${o.environment}`">{{ o.status_label }}</span>
+                <SimBadge v-if="o.simulated" :label="'Lecture simulée'" />
+                <span v-if="o.observing" class="badge info">Lecture en cours</span>
+              </td>
+              <td class="small">{{ o.observed_at ? dateTime(o.observed_at) : '—' }}</td>
+              <td class="small">{{ o.drifts?.length ? o.drifts.join(' ; ') : '—' }}</td>
+              <td class="actions">
+                <button v-if="o.rows?.length" type="button" :data-testid="`obs-open-${o.environment}`" @click="openObs = openObs === o.environment ? null : o.environment">
+                  {{ openObs === o.environment ? 'Masquer' : 'Détail' }}
+                </button>
+                <button
+                  v-if="o.deployed_version && data.can_edit" type="button" :disabled="busy || o.observing"
+                  :data-testid="`obs-read-${o.environment}`" @click="observe(o.environment)"
+                >Lire l’état</button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <template v-for="o in data.observations" :key="`d-${o.environment}`">
+          <div v-if="openObs === o.environment && o.rows?.length" class="sub" :data-testid="`obs-detail-${o.environment}`">
+            <h3>{{ o.environment_name }} : attendu et observé</h3>
+            <table>
+              <thead><tr><th scope="col">Point</th><th scope="col">Attendu (livraison en service)</th><th scope="col">Observé</th></tr></thead>
+              <tbody>
+                <tr v-for="r in o.rows" :key="r.label" :class="{ drift: r.drift }">
+                  <th scope="row">{{ r.label }}</th>
+                  <td class="mono small">{{ r.expected }}</td>
+                  <td class="mono small">{{ r.observed }} <span v-if="r.drift" class="badge bad">Écart</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </template>
+      </section>
+
       <section class="card" aria-labelledby="rel-hist-title" data-testid="releases-history">
         <h2 id="rel-hist-title">Livraisons</h2>
         <div v-if="data.rollbacks?.length" class="rollbacks">
@@ -718,6 +793,7 @@ tr.changed th, tr.changed td { background: var(--surface-2); }
 .secret-cell { display: flex; gap: 0.4rem; }
 .secret-cell input { flex: 1; min-width: 0; }
 .file-view { max-height: 22rem; overflow: auto; background: var(--surface-2); padding: 0.75rem; border-radius: var(--radius); font-size: 0.85em; }
+tr.drift th, tr.drift td { background: var(--bad-soft); }
 .rollbacks .banner { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 @media (max-width: 760px) { .question { grid-template-columns: minmax(0, 1fr); } .edit-table input { min-width: 7rem; } }

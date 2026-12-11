@@ -18,6 +18,7 @@ from ..config import get_settings
 from ..db import get_pool
 from ..errors import ApiError
 from . import (
+    routes_access,
     routes_admin,
     routes_appliance_update,
     routes_apps,
@@ -162,6 +163,7 @@ def create_app() -> FastAPI:
         routes_appliance_update,
         routes_intake,
         routes_apps,
+        routes_access,
     ):
         app.include_router(module.router, prefix=PREFIX)
     app.include_router(routes_identity_audit.scim_router, prefix=PREFIX)

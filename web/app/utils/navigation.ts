@@ -66,7 +66,7 @@ export function navGroups(c: Capabilities): NavGroup[] {
   if (c.connectors) config.push({ to: '/admin/vcenter', label: 'vCenter', icon: 'server', blurb: 'Adresse, compte de service, autorité de certification, test et collecte d’inventaire.' })
   if (c.admin) config.push({ to: '/admin/assistant', label: 'Assistant IA', icon: 'spark', blurb: 'Serveur Ollama (local ou externe), modèle, test et activation.' })
   if (c.admin) config.push({ to: '/admin/environnements', label: 'Environnements', icon: 'stack', blurb: 'Politiques et gel d’urgence par environnement.' })
-  if (c.admin) config.push({ to: '/admin/exposition', label: 'Conteneurs et exposition', icon: 'globe', blurb: 'Profils d’exposition, registres d’images approuvés et autorisation Internet par environnement.' })
+  if (c.admin) config.push({ to: '/admin/exposition', label: 'Conteneurs et exposition', icon: 'globe', blurb: 'Profils d’exposition, registres d’images approuvés, autorisation Internet et accès Linux « Administration » par environnement.' })
   if (c.connectors) config.push({ to: '/admin/connecteurs', label: 'Autres connecteurs', icon: 'plug', blurb: 'Matrice de capacités, Rudder, banc d’évaluation de l’assistant.' })
   if (config.length) groups.push({ id: 'configuration', title: 'Configuration', items: config })
 

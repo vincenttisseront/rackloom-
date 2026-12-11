@@ -1,16 +1,20 @@
 <script setup lang="ts">
 const props = defineProps<{ plan: any }>()
 const ACTIONS: Record<string, string> = { create: 'Création', update: 'Modification', delete: 'Suppression', replace: 'Remplacement', 'no-op': 'Inchangé' }
+// Livraison d'application et accès Linux : aucun Terraform ni VM, le détail du rendu vit dans le panneau dédié.
+const rendered = computed(() => props.plan.access_apply || props.plan.app_deploy || null)
+const renderedLabel = computed(() => (props.plan.access_apply ? 'Accès Linux' : 'Livraison de l’application'))
 </script>
 
 <template>
   <section class="card" aria-labelledby="plan-title" data-testid="plan-panel">
     <div class="field-head">
       <h2 id="plan-title">Plan et approbation</h2>
-      <span class="badge info">Plan Terraform {{ props.plan.terraform_version }}</span>
+      <span v-if="rendered" class="badge info">Rendu Rackloom, sans Terraform</span>
+      <span v-else class="badge info">Plan Terraform {{ props.plan.terraform_version }}</span>
     </div>
     <p class="big" data-testid="plan-headline"><strong>{{ props.plan.headline }}</strong></p>
-    <p class="small muted">
+    <p v-if="!rendered" class="small muted">
       Ressources de labo locales et jetables, <strong>pas des VM</strong> <span class="badge neutral">Ressource de labo</span>
       <span class="badge neutral">State de démo</span>
     </p>
@@ -26,6 +30,12 @@ const ACTIONS: Record<string, string> = { create: 'Création', update: 'Modifica
       Vagues approuvées : {{ props.plan.waves.map((w: string[], i: number) => `${i === 0 ? 'pilote' : 'vague ' + (i + 1)} (${w.join(', ')})`).join(' ; ') }}.
       Un échec arrête les vagues suivantes.
     </p>
+    <p v-if="rendered" class="small" data-testid="plan-rendered">
+      Aucune VM ni ressource Terraform. L’approbation engage le rendu
+      <span class="mono">{{ String(rendered.rendered_digest || '').slice(0, 12) }}</span>, détaillé dans le panneau
+      « {{ renderedLabel }} » ; le worker refuse toute exécution si le rendu recalculé diffère.
+    </p>
+    <template v-else>
     <h3>Machines</h3>
     <table>
       <thead><tr><th scope="col">Nom</th><th scope="col">Action</th></tr></thead>
@@ -69,6 +79,7 @@ const ACTIONS: Record<string, string> = { create: 'Création', update: 'Modifica
     </details>
     <h3>Vérifications après configuration</h3>
     <p class="small">{{ props.plan.verifications.join(' · ') }}</p>
+    </template>
     <dl class="kv small">
       <dt>Empreinte du dossier</dt><dd class="mono" data-testid="bundle-digest">{{ props.plan.bundle_digest }}</dd>
       <dt>Valide jusqu'au</dt><dd>{{ dateTime(props.plan.valid_until) }} (heure de Paris)</dd>

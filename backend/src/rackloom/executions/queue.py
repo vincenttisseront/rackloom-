@@ -36,6 +36,8 @@ JOB_CLASS = {
     "host_patch": "write",
     "patch_check": "read",
     "app_deploy": "write",
+    "access_apply": "write",
+    "app_observe": "read",
 }
 
 JOB_LABELS = {
@@ -59,6 +61,8 @@ JOB_LABELS = {
     "host_patch": "Patch hôte (vague, simulé)",
     "patch_check": "Contrôle de sonde (patch)",
     "app_deploy": "Livraison d'application conteneurisée (simulée)",
+    "access_apply": "Pose des accès Linux (simulée)",
+    "app_observe": "Observation des conteneurs (lecture seule)",
 }
 
 

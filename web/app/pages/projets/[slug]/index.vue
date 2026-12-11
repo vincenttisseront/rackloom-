@@ -132,6 +132,7 @@ function envChanged(updated: any) {
       <div class="actions">
         <NuxtLink class="button" :to="`/projets/${slug}/cadrage`" data-testid="open-cadrage">Cadrage du projet</NuxtLink>
         <NuxtLink class="button" :to="`/projets/${slug}/applications`" data-testid="open-apps">Applications</NuxtLink>
+        <NuxtLink class="button" :to="`/projets/${slug}/acces`" data-testid="open-access">Accès Linux</NuxtLink>
         <NuxtLink
           v-if="project?.roles.includes('operator')"
           class="button"

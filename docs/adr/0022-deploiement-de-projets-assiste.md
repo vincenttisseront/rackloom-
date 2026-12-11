@@ -83,6 +83,37 @@ présenté en tableaux, listes et assistants guidés, avec un instantané avant 
   production la refuse (`simulated_in_production`). **DNS : non disponible** tant que l'ADR-0018 n'est pas
   accepté.
 
+## Vague 3 : accès Linux, comptes de service, conteneurs observés (DP10, DP11, DP12)
+
+- **Déclaration d'accès par projet** (besoin seulement, versionnée, instantané avant modification, retour à
+  une version antérieure par une nouvelle version) : qui (rôle du projet ou personne déjà membre), niveau
+  (lecture, exploitation, administration) et environnements ; comptes de service par nom, usage, besoin d'un
+  répertoire de données et d'un secret. Tout identifiant, UID, groupe, shell, règle sudo ou clé fourni est
+  refusé (`locked_field`) ; une personne hors projet est refusée (`subject_unknown`). Sans environnement
+  coché, un accès vaut partout **sauf en production**, qui se demande explicitement (invariant 4).
+- **Rendu** (`resolver/accounts.py`, fonction pure) : l'identifiant vient de l'annuaire (`directory_login`)
+  ou de la partie locale de l'e-mail ; UID déterministes (personnes 200000+, comptes de service 300000+) ;
+  groupes `rl-<code>-read|operate|admin|svc` ; comptes de service `svc-<code>-<nom>` sans shell ni SSH ni
+  sudo. Le niveau « exploitation » donne des commandes **exactes** (état, redémarrage et journal des services
+  du template), jamais de joker ; « administration » exige `rules.linux_access.admin_allowed` dans la
+  politique de l'environnement. Fichiers rendus : sudoers, configuration `sshd` par groupe (mot de passe et
+  clés désactivés, principaux SSH seulement), un fichier de principaux par personne. Blocages lisibles :
+  machine absente, identifiant invalide, réservé ou en collision, UID en collision, administration non
+  autorisée, secret de compte de service non scellé.
+- **Aucune suppression** (invariant 17) : une personne qui n'a plus d'accès voit son compte **verrouillé**
+  (groupes, sudo et principaux retirés, données conservées).
+- **Secrets des comptes de service** : référence `secret://projects/<projet>/service-accounts/<nom>`, valeur
+  scellée par l'API, jamais relue ni réaffichée.
+- **Application** : une demande `access_apply` par machine, qui fige l'instantané de ce qui y est posé et le
+  rendu. Le plan est le rendu canonique ; le worker refuse d'exécuter si les empreintes de l'application, du
+  job et du plan diffèrent (`render_mismatch`). Exécution **simulée** (badge « Simulé ») ; la production la
+  refuse (`simulated_in_production`). **Certificats SSH des personnes : non disponibles** tant qu'une
+  autorité de certification d'entreprise n'est pas choisie.
+- **Conteneurs observés** (DP10) : un job de lecture `app_observe` compare ce qui tourne (conteneur, image,
+  nom d'hôte, redémarrages, santé) à la livraison en service : conforme, écart, ancien, jamais lu. Une
+  lecture ne corrige rien ; un écart se règle par une nouvelle livraison approuvée. Lecture **simulée** tant
+  qu'aucun hôte Docker de laboratoire n'est validé.
+
 ## Choix pris par défaut, à confirmer par Vincent
 
 | Question | Choix par défaut | Pourquoi |
@@ -104,6 +135,11 @@ présenté en tableaux, listes et assistants guidés, avec un instantané avant 
   `app_releases`), un type de demande (`app_deploy`) et de job (`app_deploy`). Niveau de preuve : rendu,
   validation, plan, approbation et retour **testés localement** ; exécution sur l'hôte **simulée** ; rôles
   Docker et Traefik **non vérifiés** en laboratoire (paquets absents du dépôt local des nœuds de labo).
+- Vague 3 : trois tables (`project_access_versions` et `app_observations` en ajout seul ; `access_applies`),
+  un type de demande (`access_apply`) et deux types de job (`access_apply`, `app_observe`). Niveau de
+  preuve : déclaration, rendu, blocages, plan, approbation, verrouillage et observation **testés
+  localement** ; pose sur la machine et lecture des conteneurs **simulées** ; certificats SSH des personnes
+  **non disponibles**.
 
 ## Alternatives écartées
 
