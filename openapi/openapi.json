@@ -1716,6 +1716,228 @@
         ]
       }
     },
+    "/api/v1/admin/awx-imports": {
+      "get": {
+        "operationId": "awx_imports_api_v1_admin_awx_imports_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Awx Imports Api V1 Admin Awx Imports Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Awx Imports",
+        "tags": [
+          "assemblage"
+        ]
+      },
+      "post": {
+        "operationId": "awx_record_api_v1_admin_awx_imports_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Awx Record Api V1 Admin Awx Imports Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Awx Record",
+        "tags": [
+          "assemblage"
+        ]
+      }
+    },
+    "/api/v1/admin/awx-imports/analyze": {
+      "post": {
+        "description": "Lecture seule : constats, modules, variables ; aucun contenu n'est conservé.",
+        "operationId": "awx_analyze_api_v1_admin_awx_imports_analyze_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Awx Analyze Api V1 Admin Awx Imports Analyze Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Awx Analyze",
+        "tags": [
+          "assemblage"
+        ]
+      }
+    },
+    "/api/v1/admin/awx-imports/archive": {
+      "post": {
+        "description": "Dossier d'import en tar.gz reproductible, refusé tant qu'un constat bloque.",
+        "operationId": "awx_archive_api_v1_admin_awx_imports_archive_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Awx Archive",
+        "tags": [
+          "assemblage"
+        ]
+      }
+    },
+    "/api/v1/admin/awx-imports/preview": {
+      "post": {
+        "operationId": "awx_preview_api_v1_admin_awx_imports_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Awx Preview Api V1 Admin Awx Imports Preview Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Awx Preview",
+        "tags": [
+          "assemblage"
+        ]
+      }
+    },
+    "/api/v1/admin/awx-perimeter": {
+      "get": {
+        "operationId": "awx_perimeter_api_v1_admin_awx_perimeter_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Awx Perimeter Api V1 Admin Awx Perimeter Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Awx Perimeter",
+        "tags": [
+          "assemblage"
+        ]
+      }
+    },
     "/api/v1/admin/catalog/pins/{pin_id}/review": {
       "post": {
         "description": "F01 : marque une épingle Git/artefact comme revue (préalable à la publication).",
@@ -11607,6 +11829,326 @@
         "summary": "Get App Version",
         "tags": [
           "applications"
+        ]
+      }
+    },
+    "/api/v1/projects/{project}/assembly": {
+      "get": {
+        "operationId": "get_assembly_api_v1_projects__project__assembly_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Assembly Api V1 Projects  Project  Assembly Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Assembly",
+        "tags": [
+          "assemblage"
+        ]
+      },
+      "post": {
+        "operationId": "publish_assembly_api_v1_projects__project__assembly_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Publish Assembly Api V1 Projects  Project  Assembly Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Publish Assembly",
+        "tags": [
+          "assemblage"
+        ]
+      }
+    },
+    "/api/v1/projects/{project}/assembly/preview": {
+      "post": {
+        "operationId": "preview_assembly_api_v1_projects__project__assembly_preview_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Preview Assembly Api V1 Projects  Project  Assembly Preview Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Assembly",
+        "tags": [
+          "assemblage"
+        ]
+      }
+    },
+    "/api/v1/projects/{project}/assembly/propose": {
+      "post": {
+        "description": "Brouillon de l'assistant, revalidé par le serveur et consigné ; rien n'est créé.",
+        "operationId": "propose_assembly_api_v1_projects__project__assembly_propose_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Propose Assembly Api V1 Projects  Project  Assembly Propose Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Propose Assembly",
+        "tags": [
+          "assemblage"
+        ]
+      }
+    },
+    "/api/v1/projects/{project}/assembly/restore": {
+      "post": {
+        "operationId": "restore_assembly_api_v1_projects__project__assembly_restore_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Restore Assembly Api V1 Projects  Project  Assembly Restore Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Restore Assembly",
+        "tags": [
+          "assemblage"
+        ]
+      }
+    },
+    "/api/v1/projects/{project}/assembly/versions/{version}": {
+      "get": {
+        "operationId": "assembly_version_api_v1_projects__project__assembly_versions__version__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "title": "Version",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Assembly Version Api V1 Projects  Project  Assembly Versions  Version  Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Assembly Version",
+        "tags": [
+          "assemblage"
         ]
       }
     },

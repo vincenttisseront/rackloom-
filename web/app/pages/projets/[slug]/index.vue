@@ -131,6 +131,7 @@ function envChanged(updated: any) {
       </div>
       <div class="actions">
         <NuxtLink class="button" :to="`/projets/${slug}/cadrage`" data-testid="open-cadrage">Cadrage du projet</NuxtLink>
+        <NuxtLink class="button" :to="`/projets/${slug}/assemblage`" data-testid="open-assembly">Plan d’assemblage</NuxtLink>
         <NuxtLink class="button" :to="`/projets/${slug}/applications`" data-testid="open-apps">Applications</NuxtLink>
         <NuxtLink class="button" :to="`/projets/${slug}/acces`" data-testid="open-access">Accès Linux</NuxtLink>
         <NuxtLink class="button" :to="`/projets/${slug}/depot`" data-testid="open-repo-profile">Lecture du dépôt</NuxtLink>

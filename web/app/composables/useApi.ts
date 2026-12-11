@@ -63,9 +63,18 @@ export function useApi() {
     return data as T
   }
 
-  async function download(path: string): Promise<Blob> {
+  async function download(path: string, body?: unknown): Promise<Blob> {
     const headers: Record<string, string> = { Accept: 'application/json, application/octet-stream' }
-    const res = await fetch(`/api/v1${path}`, { method: 'GET', headers, credentials: 'same-origin' })
+    if (body !== undefined) {
+      headers['Content-Type'] = 'application/json'
+      if (session.value?.csrf_token) headers['X-CSRF-Token'] = session.value.csrf_token
+    }
+    const res = await fetch(`/api/v1${path}`, {
+      method: body === undefined ? 'GET' : 'POST',
+      headers,
+      credentials: 'same-origin',
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
     if (!res.ok) {
       const data = await res.json().catch(() => null)
       if (res.status === 401) {

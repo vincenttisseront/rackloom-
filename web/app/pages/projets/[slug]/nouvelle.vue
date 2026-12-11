@@ -183,6 +183,14 @@ async function load() {
     } else if (route.query.template && svc.some((s: any) => s.slug === route.query.template)) {
       // Lien depuis une autre page (ex. « Hôte d’applications ») : le service est choisi par l’humain.
       form.template = { value: String(route.query.template), source: 'user' }
+    } else {
+      // Depuis le plan d’assemblage : une suggestion à confirmer, jamais la production.
+      const v = takePrefill('demande', slug.value)?.values
+      const s = svc.find((x: any) => x.slug === v?.template)
+      if (s) {
+        form.template = { value: s.slug, source: 'suggestion' }
+        if (s.environments.some((e: any) => e.slug === v.environment)) form.environment = { value: v.environment, source: 'suggestion' }
+      }
     }
     await refreshCompareAndSimilar()
   } catch (e) {
