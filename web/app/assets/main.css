@@ -148,6 +148,9 @@ main { max-width: 1180px; padding: 2.25rem 2.5rem 5rem; outline: none; }
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.25rem 1.35rem; margin-bottom: 1rem; }
 .card > h2:first-child { margin-top: 0; }
 .grid-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; }
+.grid-2 > * { min-width: 0; }
+/* Un texte réservé aux lecteurs d'écran, positionné en absolu, ne doit pas élargir la page. */
+.table-scroll { position: relative; }
 .grid-main { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
 @media (max-width: 900px) { .grid-2, .grid-main { grid-template-columns: 1fr; } }
 

@@ -141,6 +141,35 @@ présenté en tableaux, listes et assistants guidés, avec un instantané avant 
   **R150** (`builtin@11`) le revérifie au démarrage du job (invariant 10). Un verdict simulé est refusé en
   production. Adaptateur Scanoria : **non vérifié** (contrat Rackloom documenté sur l'écran).
 
+## Vague 4b : lecture du dépôt et dépôts GitHub standardisés (DP03, DP14)
+
+- **Lecture du dépôt** (`/projets/<slug>/depot`) : des analyseurs déterministes (`repoprofile/analyzers.py`,
+  aucun modèle) lisent au plus dix fichiers collés de la liste fermée (Dockerfile, Compose, `.env.example`,
+  `package.json`, `pyproject.toml`, `requirements.txt`, `go.mod`) et en tirent des faits avec leur source
+  (fichier et ligne) : port, sonde de santé, variables, secrets attendus (par le nom), volumes, nature de
+  l'application, dépendances. Un fichier de valeurs (`.env`, `*.pem`) est refusé
+  (`secret_file_refused`) ; aucune valeur de variable n'est lue ; seul le nom, la taille et l'empreinte de
+  chaque fichier sont conservés. Un port publié, le mode privilégié, `network_mode: host`, des capacités
+  ajoutées ou le socket du moteur sont montrés comme refusés, jamais repris. La personne coche les faits ;
+  la reprise préremplit l'assistant habituel de l'application ou de la fiche, qui garde l'instantané et
+  la comparaison avant publication. La lecture directe sur GitHub est **non disponible**.
+- **Organisations GitHub autorisées** (administrateur réauthentifié, motif, versions immuables,
+  instantané) et **gabarits de dépôt** versionnés dans `catalog/repos/` (immuables, visibilité privée ou
+  interne seulement, branche protégée, revue obligatoire, contrôles requis, ni poussée forcée ni
+  suppression). Gabarit livré : `app-conteneur` 1.0.0 (pipeline GitHub Actions sans secret long qui
+  construit l'image, l'analyse et la propose par l'échange OIDC de la vague 4a).
+- **Dossier de dépôts du projet** (`/projets/<slug>/depots`, besoin seulement : nom, organisation
+  autorisée, gabarit, application, environnement de livraison ; tout réglage technique est refusé par
+  `locked_field`) : assistant en trois étapes, instantané avant modification, comparaison et retour à une
+  version. Le rendu (`resolver/repos.py`, fonction pure) donne les réglages, les fichiers et chaque valeur
+  avec sa provenance (gabarit, fiche projet, politique de l'environnement, émetteur OIDC, réglages de
+  l'appliance), ou des blocages lisibles (organisation retirée, fiche absente, registre ou émetteur
+  manquant). La confiance CI manquante se déclare en un clic, préremplie dans l'assistant de la vague 4a.
+  Le dossier rendu se télécharge en archive reproductible.
+- **Création et réglage sur GitHub : non disponibles.** Ils attendent la définition de l'accès de
+  l'appliance à GitHub (GitHub App limitée à la création et au réglage des dépôts, choix à confirmer par
+  Vincent) ; ils passeront alors par une demande approuvée.
+
 ## Choix pris par défaut, à confirmer par Vincent
 
 | Question | Choix par défaut | Pourquoi |
@@ -171,6 +200,11 @@ présenté en tableaux, listes et assistants guidés, avec un instantané avant 
   `quality_verdicts` en ajout seul ; `ci_sessions`, `quality_sources`), une règle d'admission (R150,
   `builtin@11`). Niveau de preuve : **testé localement** avec un émetteur OIDC de test (clé générée à la
   volée) ; aucun fournisseur de CI ni aucune source d'analyse réels.
+- Vague 4b : quatre tables en ajout seul (`repo_profiles`, `repo_templates`, `github_settings_versions`,
+  `project_repo_versions`) ; `catalog load` charge aussi `catalog/repos`. Niveau de preuve : analyseurs,
+  suggestions, dossier, rendu, archive et confiance préremplie **testés localement** ; lecture et création
+  sur GitHub **non disponibles** ; actions du pipeline référencées par étiquette de version, non épinglées
+  par empreinte et **non vérifiées** sur un vrai dépôt.
 
 ## Alternatives écartées
 

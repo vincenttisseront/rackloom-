@@ -105,6 +105,9 @@ def cmd_catalog_load(args: argparse.Namespace) -> int:
         from .apps import exposure as exposure_profiles
 
         counts["exposure_profiles"] = exposure_profiles.load_catalog(conn, catalog_dir)["loaded"]
+        from . import repos as repo_templates
+
+        counts["repo_templates"] = repo_templates.load_catalog(conn, catalog_dir)["loaded"]
         conn.commit()
     print(json.dumps(counts))
     return 0

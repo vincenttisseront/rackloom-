@@ -1,0 +1,124 @@
+# Gabarit de dépôt GitHub standardisé (ADR-0022, DP14). Une version chargée est immuable : toute
+# modification passe par une nouvelle version. Les [[repères]] sont remplis par le résolveur
+# (`resolver/repos.py`) depuis la fiche, le dossier de dépôts et la politique ; aucun n'est saisi.
+schema: rackloom.repo-template/v1
+slug: app-conteneur
+version: 1.0.0
+title: Application conteneurisée livrée par Rackloom
+description: >-
+  Construit l'image à chaque fusion sur main, la fait analyser, puis propose la livraison à Rackloom
+  par un jeton OIDC de courte durée. Aucun secret Rackloom dans la CI ; l'approbation reste humaine.
+settings:
+  visibility: private
+  default_branch: main
+  merge_methods: [squash]
+  delete_branch_on_merge: true
+  protection:
+    required_reviews: 1
+    dismiss_stale_reviews: true
+    required_checks: [build, analyse]
+    enforce_admins: true
+    allow_force_pushes: false
+    allow_deletions: false
+files:
+  - path: .github/workflows/rackloom.yml
+    title: Pipeline de construction et de livraison
+    content: |
+      # Généré par Rackloom depuis le gabarit [[template]]@[[template_version]] pour le projet [[project]].
+      # Ne pas modifier à la main : une nouvelle version du dossier de dépôts le régénère.
+      name: rackloom
+      on:
+        push:
+          branches: [main]
+        pull_request:
+      permissions:
+        contents: read
+      jobs:
+        build:
+          runs-on: ubuntu-latest
+          permissions:
+            contents: read
+          outputs:
+            image: ${{ steps.image.outputs.image }}
+          steps:
+            - uses: actions/checkout@v4
+            - uses: docker/setup-buildx-action@v3
+            - uses: docker/login-action@v3
+              if: github.event_name == 'push'
+              with:
+                registry: [[registry_host]]
+                username: ${{ secrets.REGISTRY_USERNAME }}
+                password: ${{ secrets.REGISTRY_PASSWORD }}
+            - id: build
+              uses: docker/build-push-action@v6
+              with:
+                context: .
+                push: ${{ github.event_name == 'push' }}
+                tags: [[registry]]/[[project]]/[[app]]:${{ github.sha }}
+            - id: image
+              if: github.event_name == 'push'
+              run: echo "image=[[registry]]/[[project]]/[[app]]:${{ github.sha }}@${{ steps.build.outputs.digest }}" >> "$GITHUB_OUTPUT"
+        analyse:
+          needs: build
+          runs-on: ubuntu-latest
+          steps:
+            - name: Analyse de l'image
+              run: |
+                echo "Étape à brancher : l'adaptateur Scanoria n'est pas vérifié."
+                echo "Scanoria dépose son verdict sur Rackloom pour l'empreinte de l'image."
+        livrer:
+          needs: [build, analyse]
+          if: github.event_name == 'push'
+          runs-on: ubuntu-latest
+          permissions:
+            id-token: write
+            contents: read
+          steps:
+            - name: Proposer la livraison à Rackloom
+              env:
+                IMAGE: ${{ needs.build.outputs.image }}
+              run: |
+                OIDC=$(curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+                  "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=[[audience]]" | jq -r .value)
+                ACCESS=$(curl -sSf -X POST [[origin]]/api/v1/ci/oidc/exchange \
+                  -H 'Content-Type: application/json' \
+                  -d "{\"project\":\"[[project]]\",\"token\":\"$OIDC\"}" | jq -r .access_token)
+                curl -sSf -X POST [[origin]]/api/v1/ci/apps/[[app]]/deliveries \
+                  -H "Authorization: Bearer $ACCESS" -H 'Content-Type: application/json' \
+                  -d "{\"environment\":\"[[environment]]\",\"image\":\"$IMAGE\"}"
+                # La demande attend l'approbation d'une personne habilitée dans Rackloom.
+  - path: rackloom.yaml
+    title: Rappel de la fiche projet
+    content: |
+      # Généré par Rackloom : reprend la fiche du projet (version [[context_version]]).
+      # Ne pas modifier à la main : la fiche se modifie dans Rackloom.
+      schema: rackloom.repository/v1
+      project: [[project]]
+      application: [[app]]
+      environment: [[environment]]
+      app_kind: [[app_kind]]
+      owner: [[owner_email]]
+      purpose: [[purpose_json]]
+      template: [[template]]@[[template_version]]
+  - path: SECURITY.md
+    title: Signalement des vulnérabilités
+    content: |
+      # Sécurité
+
+      Signalez une vulnérabilité à [[owner_email]], responsable du projet « [[project]] » dans Rackloom.
+
+      Ce dépôt est livré par Rackloom : la CI ne détient aucun secret Rackloom, chaque livraison est une
+      demande approuvée par une personne habilitée, et une image refusée par la porte de qualité ne part pas.
+  - path: .github/dependabot.yml
+    title: Mises à jour des dépendances
+    content: |
+      version: 2
+      updates:
+        - package-ecosystem: github-actions
+          directory: /
+          schedule:
+            interval: weekly
+        - package-ecosystem: docker
+          directory: /
+          schedule:
+            interval: weekly
