@@ -38,7 +38,8 @@ test('D5 — version épinglée, publication puis retrait (T35)', async ({ page 
       await login(page, 'pub')
       await templateAction(page, '1.1.0', 'publish', 'D5 : nouvelle version de démonstration')
       await expectAccessible(page, 'D5 administration des templates')
-      expect(await versionStatus(pub, '1.1.0')).toBe('published')
+      // L'action part en arrière-plan de la page : attendre l'état serveur plutôt que le lire une seule fois.
+      await expect.poll(() => versionStatus(pub, '1.1.0'), { timeout: 15_000 }).toBe('published')
     } finally {
       compose('start', 'worker')
     }
@@ -61,7 +62,7 @@ test('D5 — version épinglée, publication puis retrait (T35)', async ({ page 
       await logout(page)
       await login(page, 'pub')
       await templateAction(page, '1.0.0', 'withdraw', 'D5 : retrait de démonstration')
-      expect(await versionStatus(pub, '1.0.0')).toBe('withdrawn')
+      await expect.poll(() => versionStatus(pub, '1.0.0'), { timeout: 15_000 }).toBe('withdrawn')
     } finally {
       compose('start', 'worker')
     }
