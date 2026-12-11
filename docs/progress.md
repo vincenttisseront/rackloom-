@@ -658,6 +658,13 @@ Les décisions marquées « décidé » sont tranchées ; les autres restent ouv
 - Niveaux de preuve : connecteur, idempotence, erreurs et résultat incertain : **testé localement** (faux Ipnoria). Ipnoria réel, publication DNS réelle : **non vérifié**.
 - Limites : pas de job worker ni de règle d'admission ; la zone et le profil d'alias ne sont pas encore produits par le résolveur (le connecteur refuse d'en inventer) ; pas de mode « Ipnoria alloue l'adresse » ; pas de décommissionnement ; aucune interface dédiée.
 
+### Collecte d'inventaire cyclique, ADR-0019 (2026-12-11, heure de Paris)
+
+- Demande de Vincent : une collecte d'inventaire cyclique, sans action manuelle. Collecte vCenter automatique toutes les heures par défaut, réglable (15 min à 24 h, ou manuelle) dans Administration › vCenter ; prochaine collecte affichée.
+- Fichiers : `backend/src/rackloom/inventory/schedule.py` (nouveau : `ensure`, `prune`), `worker/handlers.py` (recalage après chaque collecte, purge des anciens éléments), `worker/main.py` (faucheuse), `api/routes_integrations.py` (champ `collect_interval_minutes`, vue `schedule`, une demande manuelle n'est plus absorbée par la collecte planifiée), `web/app/pages/admin/vcenter.vue`, `tests/integration/test_inventory_schedule.py` (5 tests), ADR-0019.
+- Commandes exécutées : `uv run pytest tests/integration/test_inventory_schedule.py tests/integration/test_vcenter_ollama_setup.py tests/integration/test_tls_verification_toggle.py` (OK) ; `uv run pytest` complet avec PostgreSQL local : 57 échecs, **les mêmes 57 sur la base sans ces changements** (runners réels absents du bac à sable) ; `ruff check`, `lint-imports` OK ; `mypy src` 318 erreurs, identique à la base ; `nuxt typecheck` OK.
+- Niveau de preuve : **testé localement** (faux vCenter HTTPS). vCenter réel : non vérifié.
+
 ## Prochain jalon
 
 0. bis. Connecteur Ipnoria : accepter ou amender l'ADR-0018 ; puis zone et alias dans une nouvelle version de template (résolveur), job worker avec règle d'admission, UI ; Ipnoria réel seulement après autorisation écrite et périmètre consigné.

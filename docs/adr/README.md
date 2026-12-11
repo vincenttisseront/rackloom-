@@ -22,3 +22,4 @@ Format : contexte, décision, conséquences, alternatives écartées, points à 
 | [0016](0016-release-automatique.md) | Release automatique depuis main (modifie l'ADR-0012) | accepté |
 | [0017](0017-source-des-comptes-sso-ou-ldaps.md) | Source des comptes : SSO OIDC ou annuaire LDAPS (étend l'ADR-0014) | accepté |
 | [0018](0018-connecteur-ipnoria-enregistrement-dns.md) | Connecteur Ipnoria : enregistrement d'hôte, PTR et alias après un déploiement | proposé |
+| [0019](0019-collecte-inventaire-periodique.md) | Collecte d'inventaire vCenter périodique (toutes les heures par défaut) | proposé |

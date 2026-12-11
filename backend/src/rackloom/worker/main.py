@@ -212,6 +212,10 @@ class Worker:
                     from .. import leases
 
                     leases.sweep(conn)
+                    # ADR-0019 : collecte d'inventaire vCenter automatique (planifiée ou recalée).
+                    from ..inventory import schedule
+
+                    schedule.ensure(conn)
             except Exception:  # noqa: BLE001
                 log.exception("faucheuse en erreur")
 
