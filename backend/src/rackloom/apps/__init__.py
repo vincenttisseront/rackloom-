@@ -420,15 +420,21 @@ def publish(
     expected_version: int | None,
     restored_from: int | None = None,
 ) -> dict[str, Any]:
-    require_editor(principal, project)
+    # DP13 : une session CI (échange OIDC) ne propose qu'une nouvelle image d'une application définie.
+    from_ci = principal.auth_method == "ci_oidc"
+    if from_ci:
+        require_project(principal, project["id"])
+    else:
+        require_editor(principal, project)
     slug = _slug(slug)
     reason = (reason or "").strip()
     if not reason or len(reason) > 500:
         raise _bad("/reason", "motif requis (500 caractères au plus)", "invalid_reason")
     definition = validate(raw)
+    # Verrou consultatif : le rôle de l'API n'a pas le droit UPDATE exigé par SELECT … FOR UPDATE.
+    # Pris avant la lecture de l'application, pour que deux premières publications ne la créent pas deux fois.
+    conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (f"project_app:{project['id']}:{slug}",))
     app = get_app(conn, project["id"], slug)
-    if app is not None:
-        conn.execute("SELECT id FROM project_apps WHERE id = %s FOR UPDATE", (app["id"],))
     cur = current(conn, app["id"]) if app else None
     cur_no = cur["version"] if cur else 0
     if expected_version is None or expected_version != cur_no:
@@ -438,6 +444,12 @@ def publish(
             f"l'application a changé depuis l'aperçu (version {cur_no}) : relisez la comparaison avant de publier",
             details={"current_version": cur_no},
         )
+    if from_ci and (
+        cur is None
+        or {k: v for k, v in definition.items() if k != "image"}
+        != {k: v for k, v in cur["definition"].items() if k != "image"}
+    ):
+        raise forbidden("la CI ne change que l'image d'une application déjà définie", "ci_scope_refused")
     new_digest = digest(definition)
     if cur is not None and cur["digest"] == new_digest:
         raise ApiError(422, "no_change", "aucune différence avec la version courante")
@@ -469,9 +481,15 @@ def publish(
     assert row is not None
     audit.record(
         conn,
-        actor_type="user",
+        actor_type="service" if from_ci else "user",
         actor_id=str(principal.user_id),
-        action="app.version.restore" if restored_from else "app.version.publish",
+        action=(
+            "app.version.ci_propose"
+            if from_ci
+            else "app.version.restore"
+            if restored_from
+            else "app.version.publish"
+        ),
         outcome="ok",
         project_id=project["id"],
         targets={

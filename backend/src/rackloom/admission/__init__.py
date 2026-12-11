@@ -4,8 +4,8 @@ Chaque job est réévalué au moment où un worker le réclame, quelle que soit 
 file (étape `start`). R065 (AT01) borne la configuration aux cibles approuvées. Les règles qui
 dépendent d'un état pouvant changer entre l'admission et l'envoi au fournisseur (gel, calendrier,
 capacité, droits temporaires, politiques) sont rejouées dans la transaction qui marque cet envoi
-(étape `dispatch`). R095 (F37), R100 (F11), R110 (F05), R115 (F39), R120 (F03), R125 (F34), R130 (F16), R135 (F38)
-et R140 (F10) sont enregistrées.
+(étape `dispatch`). R095 (F37), R100 (F11), R110 (F05), R115 (F39), R120 (F03), R125 (F34), R130 (F16), R135 (F38),
+R140 (F10) et R150 (DP16, porte de qualité) sont enregistrées.
 """
 
 from __future__ import annotations
@@ -579,6 +579,41 @@ def adoption_import_approved(ctx: Context) -> Verdict:
             "adoption_proposal_mismatch",
         )
     return Verdict(True)
+
+
+@rule(150, "R150", "write", stages=("start", "dispatch"))
+def quality_gate(ctx: Context) -> Verdict:
+    """DP16 (ADR-0022) : verdict d'analyse récent et conforme pour l'image livrée, si la politique l'exige."""
+    if ctx.job["kind"] != "app_deploy" or ctx.environment is None:
+        return Verdict(True)
+    from .. import quality
+
+    release_id = (ctx.job.get("payload") or {}).get("release_id")
+    row = (
+        ctx.conn.execute(
+            "SELECT v.definition FROM app_releases r JOIN app_versions v "
+            "ON v.app_id = r.app_id AND v.version = r.app_version WHERE r.id = %s",
+            (UUID(str(release_id)),),
+        ).fetchone()
+        if release_id
+        else None
+    )
+    if row is None:
+        return Verdict(False, "livraison introuvable", "release_missing")
+    current = policy_current_rules(ctx.conn, ctx.environment["id"])
+    gate = quality.evaluate(
+        ctx.conn, current, row["definition"]["image"], production=ctx.environment["kind"] == "prod"
+    )
+    if gate["blocking"]:
+        return Verdict(False, gate["label"], gate["code"], field="/image")
+    return Verdict(True)
+
+
+def policy_current_rules(conn: Conn, environment_id: UUID) -> dict[str, Any]:
+    from ..projects import current_policy
+
+    row = current_policy(conn, environment_id)
+    return dict((row or {}).get("rules") or {})
 
 
 @rule(900, "R900", "write")

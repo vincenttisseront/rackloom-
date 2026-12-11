@@ -10,7 +10,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Body, Depends, Request
 
-from .. import apps, projects
+from .. import apps, projects, quality
 from ..apps import exposure, observe, releases
 from ..changes import service
 from ..errors import ApiError, not_found
@@ -266,7 +266,11 @@ def get_container_policy(environment_id: UUID, request: Request) -> dict[str, An
 @router.post("/admin/environments/{environment_id}/containers")
 def set_container_policy(environment_id: UUID, request: Request, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
     """Registres d'images approuvés et règles d'exposition : nouvelle version de la politique."""
-    _only(body, {"allowed_registries", "public_exposure", "partner_ranges", "domain", "linux_admin_allowed", "reason"})
+    _only(
+        body,
+        {"allowed_registries", "public_exposure", "partner_ranges", "domain", "linux_admin_allowed", "quality_gate",
+         "reason"},
+    )
     registries = body.get("allowed_registries") or []
     if not isinstance(registries, list) or len(registries) > 10:
         raise ApiError(422, "invalid_value", "10 registres au plus", field="/allowed_registries")
@@ -288,6 +292,7 @@ def set_container_policy(environment_id: UUID, request: Request, body: dict[str,
     linux_admin = body.get("linux_admin_allowed", False)
     if not isinstance(linux_admin, bool):
         raise ApiError(422, "invalid_value", "« linux_admin_allowed » : vrai ou faux", field="/linux_admin_allowed")
+    gate = quality.validate_gate(body.get("quality_gate"))
     domain = body.get("domain") or None
     if domain is not None and (not isinstance(domain, str) or not exposure.DOMAIN_RE.match(domain)):
         raise ApiError(422, "invalid_value", "nom de domaine attendu", field="/domain")
@@ -310,6 +315,7 @@ def set_container_policy(environment_id: UUID, request: Request, body: dict[str,
                 exposure_rules["domain"] = domain
             rules["exposure"] = exposure_rules
             rules["linux_access"] = {"admin_allowed": linux_admin}
+            rules["quality_gate"] = gate
             row = projects.add_policy_version(u.conn, env["id"], rules, u.p.user_id, reason)
             return {
                 "environment": env["slug"],

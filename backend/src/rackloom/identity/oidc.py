@@ -762,14 +762,10 @@ def _upsert_user(conn: Conn, email: str, display_name: str, subject: str, *, pro
 
 def claim_callback_flow(conn: Conn, *, state: str) -> tuple[dict[str, Any], dict[str, Any]]:
     """Phase 1 callback : consomme le state en base. Aucun appel IdP (invariant 15)."""
-    flow = conn.execute(
-        "SELECT * FROM oidc_flow_states WHERE state = %s FOR UPDATE",
-        (state,),
-    ).fetchone()
+    # Usage unique par suppression atomique : le rôle de l'API n'a pas le droit UPDATE exigé par FOR UPDATE.
+    flow = conn.execute("DELETE FROM oidc_flow_states WHERE state = %s RETURNING *", (state,)).fetchone()
     if flow is None or flow["expires_at"] <= clock.now():
-        conn.execute("DELETE FROM oidc_flow_states WHERE state = %s", (state,))
         raise ApiError(400, "oidc_state_invalid", "état OIDC absent ou expiré")
-    conn.execute("DELETE FROM oidc_flow_states WHERE state = %s", (state,))
     row = get_settings_row(conn)
     if not enabled(conn):
         raise ApiError(404, "oidc_disabled", "SSO OIDC désactivé")

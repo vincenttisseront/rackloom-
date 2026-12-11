@@ -114,6 +114,33 @@ présenté en tableaux, listes et assistants guidés, avec un instantané avant 
   lecture ne corrige rien ; un écart se règle par une nouvelle livraison approuvée. Lecture **simulée** tant
   qu'aucun hôte Docker de laboratoire n'est validé.
 
+## Vague 4a : CI sans secret long et porte de qualité (DP13, DP16)
+
+- **Émetteurs OIDC de CI** (administrateur réauthentifié, motif, versions immuables, instantané avant
+  modification) : URL d'émetteur https, audience, noms des revendications (dépôt, référence, commit,
+  pipeline ; modèles GitHub Actions et GitLab CI) et **clés publiques seulement** (`private_key_refused`
+  sinon). Récupération automatique des clés : **non disponible** ; une rotation se fait par une nouvelle
+  version, comparée clé par clé.
+- **Confiance CI du projet** (besoin seulement, versionnée, retour à une version) : dépôt, références
+  exactes ou famille d'étiquettes (`refs/tags/v*`, jamais toutes les branches), applications et
+  environnements cochés explicitement ; la production n'y est jamais implicite.
+- **Échange** (`POST /ci/oidc/exchange`, sans cookie) : signature vérifiée par les clés déclarées, émetteur,
+  audience, durée de vie au plus une heure, `jti` à usage unique, dépôt et référence confrontés à la
+  confiance publiée. Tout refus répond le même 401 `ci_token_refused` ; le motif précis est consigné et
+  visible des membres du projet. Une session réussie dure 15 minutes et ne vaut que sur la route de
+  livraison.
+- **Livraison proposée** (`POST /ci/apps/<app>/deliveries`) : la CI ne fournit que l'image (épinglée) et
+  l'environnement ; tout autre champ est refusé (`locked_field`). Une nouvelle image crée une version de
+  l'application (auteur « CI (projet) », motif `CI dépôt@référence (commit)`), puis une demande de
+  livraison soumise. L'approbation reste humaine (invariant 12) : une session CI n'atteint aucune autre
+  route.
+- **Porte de qualité** : une source d'analyse (Scanoria) dépose un verdict par empreinte d'image avec un
+  jeton dédié (montré une fois, révocable) ; le verdict est une donnée non fiable (schéma strict, sans
+  URL). La politique de l'environnement peut l'exiger (`rules.quality_gate` : critiques et hautes
+  admises, âge maximal) ; l'aperçu de livraison bloque avec un motif lisible et la règle d'admission
+  **R150** (`builtin@11`) le revérifie au démarrage du job (invariant 10). Un verdict simulé est refusé en
+  production. Adaptateur Scanoria : **non vérifié** (contrat Rackloom documenté sur l'écran).
+
 ## Choix pris par défaut, à confirmer par Vincent
 
 | Question | Choix par défaut | Pourquoi |
@@ -140,6 +167,10 @@ présenté en tableaux, listes et assistants guidés, avec un instantané avant 
   preuve : déclaration, rendu, blocages, plan, approbation, verrouillage et observation **testés
   localement** ; pose sur la machine et lecture des conteneurs **simulées** ; certificats SSH des personnes
   **non disponibles**.
+- Vague 4a : six tables (`ci_issuers`, `ci_issuer_versions`, `project_ci_versions`, `ci_attempts`,
+  `quality_verdicts` en ajout seul ; `ci_sessions`, `quality_sources`), une règle d'admission (R150,
+  `builtin@11`). Niveau de preuve : **testé localement** avec un émetteur OIDC de test (clé générée à la
+  volée) ; aucun fournisseur de CI ni aucune source d'analyse réels.
 
 ## Alternatives écartées
 

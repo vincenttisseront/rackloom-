@@ -242,3 +242,21 @@ def test_api_scelle_et_remplace_un_secret_sans_le_relire(conn: psycopg.Connectio
         secrets.put(conn, "secret://connectors/test/password", b"second")
         assert secrets.exists(conn, "secret://connectors/test/password")
     get_settings.cache_clear()
+
+
+def test_tables_verrouillees_par_le_code_accessibles_au_role_api(conn: psycopg.Connection) -> None:
+    """SELECT … FOR UPDATE et LOCK TABLE exigent le droit UPDATE : sans lui, la requête échoue en production
+    (les autres tests se connectent en propriétaire et ne le voient pas)."""
+    import re
+    from pathlib import Path
+
+    src = Path(__file__).resolve().parents[2] / "src" / "rackloom"
+    pattern = re.compile(r"FROM ([a-z_]+) [^\"\n]*FOR UPDATE|LOCK TABLE ([a-z_]+)")
+    tables = {m.group(1) or m.group(2) for path in src.rglob("*.py") for m in pattern.finditer(path.read_text())}
+    assert "changes" in tables
+    missing = [
+        t
+        for t in sorted(tables)
+        if not conn.execute("SELECT has_table_privilege('rackloom_api', %s, 'UPDATE') AS ok", (t,)).fetchone()["ok"]
+    ]
+    assert missing == []

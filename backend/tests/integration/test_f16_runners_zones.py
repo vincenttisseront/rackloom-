@@ -31,7 +31,7 @@ def _admin_principal(conn, demo) -> Principal:
 
 
 def test_f16_bundle_version():
-    assert BUILTIN_VERSION == "builtin@10"
+    assert BUILTIN_VERSION == "builtin@11"
 
 
 def test_f16_enroll_mtls_et_zones(conn, demo, api, tmp_path, monkeypatch):

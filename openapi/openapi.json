@@ -1774,6 +1774,120 @@
         ]
       }
     },
+    "/api/v1/admin/ci": {
+      "get": {
+        "operationId": "admin_ci_api_v1_admin_ci_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Admin Ci Api V1 Admin Ci Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Admin Ci",
+        "tags": [
+          "ci et qualité"
+        ]
+      }
+    },
+    "/api/v1/admin/ci/issuers": {
+      "post": {
+        "description": "Nouvelle version d'un émetteur : administrateur réauthentifié, motif, instantané montré.",
+        "operationId": "publish_issuer_api_v1_admin_ci_issuers_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Publish Issuer Api V1 Admin Ci Issuers Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Publish Issuer",
+        "tags": [
+          "ci et qualité"
+        ]
+      }
+    },
+    "/api/v1/admin/ci/issuers/preview": {
+      "post": {
+        "operationId": "preview_issuer_api_v1_admin_ci_issuers_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Preview Issuer Api V1 Admin Ci Issuers Preview Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Issuer",
+        "tags": [
+          "ci et qualité"
+        ]
+      }
+    },
     "/api/v1/admin/components": {
       "get": {
         "operationId": "list_components_api_v1_admin_components_get",
@@ -3467,6 +3581,108 @@
         "summary": "List Probe Segments",
         "tags": [
           "administration"
+        ]
+      }
+    },
+    "/api/v1/admin/quality/sources": {
+      "post": {
+        "description": "Déclare une source d'analyse ; son jeton n'est montré qu'une fois.",
+        "operationId": "create_quality_source_api_v1_admin_quality_sources_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Create Quality Source Api V1 Admin Quality Sources Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Quality Source",
+        "tags": [
+          "ci et qualité"
+        ]
+      }
+    },
+    "/api/v1/admin/quality/sources/{slug}/revoke": {
+      "post": {
+        "operationId": "revoke_quality_source_api_v1_admin_quality_sources__slug__revoke_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Revoke Quality Source Api V1 Admin Quality Sources  Slug  Revoke Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Revoke Quality Source",
+        "tags": [
+          "ci et qualité"
         ]
       }
     },
@@ -6927,6 +7143,109 @@
         "summary": "Add Version",
         "tags": [
           "demandes"
+        ]
+      }
+    },
+    "/api/v1/ci/apps/{slug}/deliveries": {
+      "post": {
+        "description": "Propose une image : nouvelle version si elle change, demande de livraison soumise, approbation humaine.",
+        "operationId": "ci_deliver_api_v1_ci_apps__slug__deliveries_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Ci Deliver Api V1 Ci Apps  Slug  Deliveries Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ci Deliver",
+        "tags": [
+          "ci et qualité (machines)"
+        ]
+      }
+    },
+    "/api/v1/ci/oidc/exchange": {
+      "post": {
+        "description": "Échange un jeton OIDC de CI contre une session courte et étroite (aucun secret long).",
+        "operationId": "ci_exchange_api_v1_ci_oidc_exchange_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Ci Exchange Api V1 Ci Oidc Exchange Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ci Exchange",
+        "tags": [
+          "ci et qualité (machines)"
         ]
       }
     },
@@ -10790,6 +11109,59 @@
         ]
       }
     },
+    "/api/v1/projects/{project}/apps/{slug}/quality": {
+      "get": {
+        "operationId": "app_quality_api_v1_projects__project__apps__slug__quality_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response App Quality Api V1 Projects  Project  Apps  Slug  Quality Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "App Quality",
+        "tags": [
+          "ci et qualité"
+        ]
+      }
+    },
     "/api/v1/projects/{project}/apps/{slug}/release-preview": {
       "post": {
         "description": "Rendu technique, blocages, instantané de ce qui tourne et comparaison : rien n'est écrit.",
@@ -11281,6 +11653,271 @@
         "summary": "Similar Changes",
         "tags": [
           "projets"
+        ]
+      }
+    },
+    "/api/v1/projects/{project}/ci": {
+      "get": {
+        "operationId": "get_ci_api_v1_projects__project__ci_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Ci Api V1 Projects  Project  Ci Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Ci",
+        "tags": [
+          "ci et qualité"
+        ]
+      },
+      "post": {
+        "operationId": "publish_ci_api_v1_projects__project__ci_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Publish Ci Api V1 Projects  Project  Ci Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Publish Ci",
+        "tags": [
+          "ci et qualité"
+        ]
+      }
+    },
+    "/api/v1/projects/{project}/ci/preview": {
+      "post": {
+        "description": "Instantané avant modification : confiance en vigueur figée et comparaison, sans rien écrire.",
+        "operationId": "preview_ci_api_v1_projects__project__ci_preview_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Preview Ci Api V1 Projects  Project  Ci Preview Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Ci",
+        "tags": [
+          "ci et qualité"
+        ]
+      }
+    },
+    "/api/v1/projects/{project}/ci/restore": {
+      "post": {
+        "description": "Revenir à une version : crée une nouvelle version au contenu de l'ancienne.",
+        "operationId": "restore_ci_api_v1_projects__project__ci_restore_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Restore Ci Api V1 Projects  Project  Ci Restore Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Restore Ci",
+        "tags": [
+          "ci et qualité"
+        ]
+      }
+    },
+    "/api/v1/projects/{project}/ci/versions/{version}": {
+      "get": {
+        "operationId": "get_ci_version_api_v1_projects__project__ci_versions__version__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "title": "Version",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Ci Version Api V1 Projects  Project  Ci Versions  Version  Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Ci Version",
+        "tags": [
+          "ci et qualité"
         ]
       }
     },
@@ -13103,6 +13740,52 @@
         "summary": "Get Prompt Suite",
         "tags": [
           "cadrage"
+        ]
+      }
+    },
+    "/api/v1/quality/verdicts": {
+      "post": {
+        "description": "Verdict d'une source d'analyse (Scanoria) pour une empreinte d'image : ajout seul.",
+        "operationId": "quality_verdict_api_v1_quality_verdicts_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Quality Verdict Api V1 Quality Verdicts Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Quality Verdict",
+        "tags": [
+          "ci et qualité (machines)"
         ]
       }
     },
