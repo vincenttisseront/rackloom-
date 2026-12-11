@@ -97,7 +97,11 @@ def cmd_catalog_load(args: argparse.Namespace) -> int:
     from . import registry
 
     with _conn() as conn:
-        counts = registry.load(conn, Path(args.dir) if args.dir else get_settings().catalog_dir)
+        catalog_dir = Path(args.dir) if args.dir else get_settings().catalog_dir
+        counts = registry.load(conn, catalog_dir)
+        from .intake import suites as prompt_suites
+
+        counts["prompt_suites"] = prompt_suites.load_catalog(conn, catalog_dir)["loaded"]
         conn.commit()
     print(json.dumps(counts))
     return 0

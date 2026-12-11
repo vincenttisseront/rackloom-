@@ -42,6 +42,9 @@ def seed(
     from .chat import runbooks as runbook_mod
 
     runbook_mod.load_catalog(conn, root / "catalog")
+    from .intake import suites as prompt_suites
+
+    prompt_suites.load_catalog(conn, root / "catalog")
 
     connectors: dict[str, Any] = {}
     for c in profile["connectors"]:

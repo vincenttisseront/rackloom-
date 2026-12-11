@@ -29,6 +29,7 @@ from . import (
     routes_follow,
     routes_governance,
     routes_identity_audit,
+    routes_intake,
     routes_integrations,
     routes_itsm,
     routes_projects,
@@ -158,6 +159,7 @@ def create_app() -> FastAPI:
         routes_itsm,
         routes_telemetry,
         routes_appliance_update,
+        routes_intake,
     ):
         app.include_router(module.router, prefix=PREFIX)
     app.include_router(routes_identity_audit.scim_router, prefix=PREFIX)

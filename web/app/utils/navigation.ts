@@ -56,6 +56,9 @@ export function navGroups(c: Capabilities): NavGroup[] {
       { to: '/admin/images', label: 'Fabrique d’images', icon: 'image', blurb: 'Provenance, tests, promotion et dépréciation des images.' },
     )
   }
+  if (c.author || c.publisher || c.admin) {
+    catalog.push({ to: '/admin/suites', label: 'Suites de questions', icon: 'spark', blurb: 'Questions et accompagnements versionnés du cadrage et des demandes.' })
+  }
   if (catalog.length) groups.push({ id: 'catalogue', title: 'Catalogue', items: catalog })
 
   const config: NavItem[] = []

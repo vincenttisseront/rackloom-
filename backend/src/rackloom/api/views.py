@@ -12,6 +12,7 @@ from ..changes.service import change_ref
 from ..changes.transitions import STATES
 from ..db import Conn
 from ..identity.authz import Principal
+from ..intake.readiness import readiness_required
 from ..projects import calendars, freezes
 
 SERVICE_STATUS = {
@@ -81,6 +82,7 @@ def environment_view(conn: Conn, principal: Principal, env: dict[str, Any], *,
         "calendar": calendars.summary(conn, env["id"]),
         "write_jobs": freezes.write_jobs(conn, env["id"]),
         "allowed_actions": workflow.available_actions(conn, principal, "environment", env),
+        "readiness_required": readiness_required(conn, env),
     }
     if "project_slug" in env:
         out["project"] = {"id": str(env["project_id"]), "slug": env["project_slug"], "name": env["project_name"]}

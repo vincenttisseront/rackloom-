@@ -1,0 +1,107 @@
+schema: rackloom.prompt-suite/v1
+slug: cadrage-projet
+version: 1.0.0
+title: "Cadrage d'un projet applicatif"
+description: >-
+  Questions posées, étape par étape, pour remplir la fiche de contexte d'un projet. Les réponses
+  restent du besoin : Rackloom choisit ensuite le réseau, la taille et l'emplacement.
+target: project_context
+steps:
+  - id: projet
+    title: "Le projet"
+    intro: "Ce que fait l'application, en mots simples. L'assistant reprendra ces réponses au lieu de les redemander."
+    questions:
+      - field: purpose
+        text: "En une ou deux phrases, à quoi sert l'application ?"
+        help: "Décrivez le service rendu aux utilisateurs, pas la technique. Cette phrase apparaît sur chaque demande du projet et sert de contexte à l'assistant."
+        example: "Portail de réservation des salles de réunion pour les agents."
+      - field: app_kind
+        text: "De quel type d'application s'agit-il ?"
+        help: "Le type oriente les templates proposés : une application web reçoit des visiteurs, une API d'autres programmes, un traitement tourne sans interface."
+      - field: dependencies
+        text: "De quoi l'application a-t-elle besoin pour fonctionner ?"
+        help: "Cochez seulement ce qu'elle utilise réellement. Chaque dépendance deviendra un élément de la composition, avec ses propres sauvegardes."
+      - field: repository
+        text: "Où se trouve son code ?"
+        help: "Adresse https du dépôt (par exemple sur GitHub), sans identifiant ni jeton. Rackloom ne lit rien sans votre accord."
+        example: "https://github.com/organisation/reservation-salles"
+  - id: personnes
+    title: "Les personnes"
+    intro: "Qui répond de l'application, et qui prend le relais en son absence."
+    questions:
+      - field: owner_email
+        text: "Qui est responsable de l'application ?"
+        help: "Cette personne reçoit les rappels de fin de bail, les alertes et les demandes d'accès."
+      - field: backup_owner_email
+        text: "Qui la remplace en son absence ?"
+        help: "Obligatoire pour la production : une seconde personne doit pouvoir décider en cas d'incident."
+  - id: exposition
+    title: "Exposition et données"
+    intro: "Qui doit pouvoir joindre l'application et ce qu'elle manipule. Ces réponses choisissent les protections appliquées."
+    questions:
+      - field: exposure
+        text: "Qui doit pouvoir accéder à l'application ?"
+        help: "Interne : depuis le réseau de l'entreprise. Partenaires : quelques organisations identifiées. Internet : tout le monde. Plus l'exposition est large, plus les protections imposées sont strictes."
+      - field: personal_data
+        text: "L'application traite-t-elle des données personnelles ?"
+        help: "Noms, courriels, numéros, données de santé ou de paie… Si oui, sauvegarde, journalisation et durée de conservation sont exigées."
+      - field: criticality
+        text: "Quelle gêne si l'application s'arrête une journée ?"
+        help: "Faible : on attend. Moyenne : des équipes sont gênées. Élevée : une activité de l'entreprise s'arrête."
+  - id: exploitation
+    title: "Exploitation"
+    intro: "Comment l'application vit au quotidien : sauvegardes, interventions et fin de vie."
+    questions:
+      - field: backup
+        text: "Quelle sauvegarde attendez-vous ?"
+        help: "En production, « aucune » est refusée. Toutes les heures convient aux données qui changent beaucoup."
+      - field: maintenance_window
+        text: "Quand peut-on intervenir sur l'application ?"
+        help: "Les mises à jour et redémarrages de production sont planifiés dans cette fenêtre."
+      - field: end_of_life
+        text: "Jusqu'à quand l'application est-elle prévue ?"
+        help: "Facultatif. Si l'environnement impose une date de fin, elle sera proposée par défaut dans les demandes."
+      - field: notes
+        text: "Autre chose à savoir ?"
+        help: "Contraintes réglementaires, période chargée, contact fournisseur… Pas d'adresse IP ni de réglage technique."
+scenarios:
+  - name: nominal
+    expect: valid
+    answers:
+      purpose: "Portail de réservation des salles de réunion"
+      app_kind: web
+      owner_email: responsable@demo.invalid
+      exposure: internal
+      personal_data: true
+      criticality: medium
+      backup: daily
+  - name: adresse-ip-refusee
+    expect: locked_field
+    answers:
+      purpose: "Serveur sur 10.0.0.5"
+      app_kind: web
+      owner_email: responsable@demo.invalid
+      exposure: internal
+      personal_data: false
+      criticality: low
+      backup: none
+  - name: champ-technique-refuse
+    expect: unknown_field
+    answers:
+      purpose: "Portail"
+      app_kind: web
+      owner_email: responsable@demo.invalid
+      exposure: internal
+      personal_data: false
+      criticality: low
+      backup: none
+      vcpu: 4
+  - name: exposition-manquante
+    expect: missing_field
+    answers:
+      purpose: "Portail"
+      app_kind: web
+      owner_email: responsable@demo.invalid
+      personal_data: false
+      criticality: low
+      backup: none

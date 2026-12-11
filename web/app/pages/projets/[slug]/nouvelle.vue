@@ -248,6 +248,10 @@ const inputs = computed(() => service.value?.inputs || {})
     <!-- Étape 1 -->
     <div v-else-if="step === 1" class="grid-2">
       <div>
+        <QuestionnairePanel
+          :project="slug" :template="form.template.value" :environment="env?.slug || form.environment.value"
+          :inputs="(buildNeed(true) as any).inputs" @apply="applySuggestion"
+        />
         <AssistantPanel :project="slug" :need="() => buildNeed(true)" @apply="applySuggestion" @used="usedChat = true" />
         <RequestExamples
           :examples="projectExamples?.examples || []"

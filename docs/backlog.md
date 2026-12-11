@@ -228,3 +228,31 @@ Fonctions qui n'exigent aucun laboratoire réel : F28, F27, F01, F10, F11, F13, 
 | Supervision SNMP | AT03 | source de supervision autorisée, utilisateur SNMPv3 de test |
 
 Fonctions de F31 à F60 qui n'exigent aucun laboratoire réel : F33, F35, F36, F38, F42, F45, F46, F47, F48, F49, F50, F51, F52, F53, F54, F55, F56 (pour F46 et F48, qualifier un vrai modèle exige un modèle Ollama local, sans accès cloud) ; F43 et F44 avec un équivalent local (recommandé sur le réel) ; F37, F57 et F58 pour leur logique.
+
+## Déploiement de projets assisté : DP01 à DP20 (ADR-0022)
+
+Demande de Vincent du 2026-12-11 (« vas-y pour l'ensemble ») : vingt idées, présentées en tableaux, listes et
+assistants guidés, avec un instantané avant chaque modification. Numérotation de la note de cadrage.
+
+| Id | Idée | Vague | État |
+|---|---|---|---|
+| DP01 | Fiche de contexte projet versionnée | 1 | testé localement |
+| DP02 | Suites de prompts versionnées et évaluées | 1 | testé localement |
+| DP03 | Lecture du dépôt pour pré-remplir la fiche | 4 | à faire |
+| DP04 | Questionnaire dérivé du contrat de template | 1 | testé localement |
+| DP05 | Grille « prêt à déployer » | 1 | testé localement |
+| DP06 | Brouillon de composition depuis une phrase | 5 | à faire |
+| DP07 | Templates hôte Docker et hôte applicatif | 2 | à faire |
+| DP08 | VM complète : adresse, DNS et inventaire | 2 | à faire (ADR-0018 à accepter) |
+| DP09 | Composant « application conteneurisée » | 2 | à faire |
+| DP10 | Observation des conteneurs en lecture seule | 3 | à faire |
+| DP11 | Accès Linux tirés de l'annuaire | 3 | à faire |
+| DP12 | Comptes de service déclarés | 3 | à faire |
+| DP13 | Pipeline CI sans secret long (OIDC) | 4 | à faire |
+| DP14 | Création de dépôt GitHub standardisée | 4 | à faire |
+| DP15 | AWX, voie A (rôles importés dans le catalogue) | 5 | à faire |
+| DP16 | Scanoria comme porte de qualité | 4 | à faire |
+| DP17 | Routes Traefik déclarées par besoin | 2 | à faire |
+| DP18 | Profils d'exposition avec middlewares imposés | 2 | à faire |
+| DP19 | Traçabilité de la conversation jusqu'au changement | 1 | testé localement |
+| DP20 | Revenir à la version précédente par une demande approuvée | 1 (fiche) puis 3 | fiche : testé localement |

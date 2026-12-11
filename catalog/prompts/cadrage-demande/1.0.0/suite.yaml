@@ -1,0 +1,34 @@
+schema: rackloom.prompt-suite/v1
+slug: cadrage-demande
+version: 1.0.0
+title: "Questions d'une demande de déploiement"
+description: >-
+  Formulation et accompagnement des entrées fonctionnelles d'une demande. Seules les questions dont
+  la réponse manque sont posées ; le template décide lesquelles sont obligatoires.
+target: need
+steps:
+  - id: service
+    title: "Le service"
+    questions:
+      - field: /service/template
+        text: "Quel service souhaitez-vous ?"
+        help: "Seuls les services octroyés au projet sont proposés. Chacun est une version publiée et testée d'un template."
+      - field: /environment
+        text: "Dans quel environnement ?"
+        help: "La production n'est jamais choisie par défaut : elle doit être demandée explicitement."
+  - id: besoin
+    title: "Le besoin"
+    questions:
+      - field: /inputs/quantity
+        text: "Combien de serveurs ?"
+        help: "Les bornes viennent du template. Au-delà, il faut une autre version du service."
+      - field: /inputs/size_tier
+        text: "Quel niveau de charge ?"
+        help: "Le niveau est traduit par Rackloom en processeurs, mémoire et disque selon l'environnement : vous ne choisissez pas ces valeurs."
+      - field: /inputs/usage
+        text: "À quoi serviront ces serveurs ?"
+        help: "Quelques mots, repris de la fiche projet si elle existe. Ils aident l'approbateur à comprendre la demande."
+        example: "Recette du portail de réservation"
+      - field: /inputs/lifetime_until
+        text: "Jusqu'à quelle date en avez-vous besoin ?"
+        help: "Certains environnements imposent une date de fin. À l'échéance, un rappel est envoyé avant tout retrait."
