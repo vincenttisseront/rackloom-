@@ -180,7 +180,17 @@ export async function planViaApi(s: Session, project: string, title: string) {
   expect((await s.call('POST', `/changes/${change.id}/submit`, { revision_no: v.body.revision_no })).status).toBe(200)
   let view: any
   await expect.poll(async () => (view = (await s.call('GET', `/changes/${change.id}`)).body).state,
-    { timeout: 180_000, intervals: [1000] }).toBe('plan_ready')
+    { timeout: 180_000, intervals: [1000] }).toMatch(/^(plan_ready|plan_failed|resolution_blocked|needs_info|cancelled|succeeded)$/)
+  if (view.state !== 'plan_ready') {
+    // Diagnostic d'un échec de plan : jobs et événements de la demande (codes et messages, sans secret).
+    const jobs = (await s.call('GET', `/changes/${change.id}/jobs`)).body ?? []
+    const events = (await s.call('GET', `/changes/${change.id}/events`)).body ?? []
+    const detail = {
+      jobs: jobs.map((j: any) => ({ kind: j.kind, state: j.state, blocked: j.blocked_reason, steps: j.steps })),
+      events: events.filter((e: any) => e.severity !== 'info').map((e: any) => ({ type: e.type, data: e.data })),
+    }
+    expect(view.state, `${title} : ${JSON.stringify(detail)}`).toBe('plan_ready')
+  }
   return view
 }
 
