@@ -16,6 +16,7 @@ const preview = ref<any | null>(null)
 const reason = ref('')
 const detail = ref<any | null>(null)
 const restoring = ref<any | null>(null)
+const prefillFrom = ref<string | null>(null)
 const form = reactive<{ trusts: any[] }>({ trusts: [] })
 
 const schema = computed<any>(() => data.value?.schema || { steps: [], issuers: [], environments: [], apps: [] })
@@ -53,6 +54,13 @@ async function load() {
 onMounted(async () => {
   try {
     await load()
+    const pre = takePrefill('ci', slug.value)
+    const v = pre?.values
+    if (v && data.value?.can_edit) {
+      const issuer = schema.value.issuers.find((i: any) => i.issuer === 'https://token.actions.githubusercontent.com') || schema.value.issuers[0]
+      form.trusts.push({ issuer: issuer?.slug || '', repository: v.repository, refsText: (v.refs || []).join('\n'), environments: [...(v.environments || [])], apps: [...(v.apps || [])] })
+      prefillFrom.value = pre?.from || 'le dossier de dépôts'
+    }
   } catch (e) {
     error.value = errorText(e)
   }
@@ -153,6 +161,9 @@ const envName = (s: string) => schema.value.environments.find((e: any) => e.slug
 
     <div v-if="error" class="banner bad" role="alert" data-testid="ci-error">{{ error }}</div>
     <div v-if="notice" class="banner ok" role="status" data-testid="ci-notice">{{ notice }}</div>
+    <div v-if="prefillFrom" class="banner info" role="status" data-testid="prefill-banner">
+      Un dépôt a été ajouté depuis « {{ prefillFrom }} » : vérifiez les références et la portée, puis comparez avec l’instantané avant de publier.
+    </div>
 
     <section class="card" aria-labelledby="cur-title" data-testid="ci-current">
       <h2 id="cur-title">Confiance en vigueur</h2>

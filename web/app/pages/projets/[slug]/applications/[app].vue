@@ -30,6 +30,7 @@ const preview = ref<any | null>(null)
 const reason = ref('')
 const detail = ref<any | null>(null)
 const restoring = ref<any | null>(null)
+const prefillFrom = ref<string | null>(null)
 
 const defSteps = computed<any[]>(() => schema.value?.steps || [])
 const steps = computed(() => [...defSteps.value.map((s: any) => ({ id: s.id, title: s.title })), { id: 'verifier', title: 'Vérifier et publier' }])
@@ -95,9 +96,22 @@ async function load() {
   if (!rel.environment) rel.environment = environments.value.find((e: any) => e.hosts)?.slug || environments.value[0]?.slug || ''
 }
 
+function applyPrefill() {
+  const pre = takePrefill('app', slug.value)
+  const v = pre?.values
+  if (!v || !canEdit.value) return
+  if (v.container_port) form.container_port = v.container_port
+  if (v.health_path) form.health_path = v.health_path
+  for (const e of v.env || []) if (!form.env.some((x: any) => x.name === e.name)) form.env.push({ name: e.name, value: e.value || '' })
+  for (const name of v.secrets || []) if (!form.secrets.includes(name)) form.secrets.push(name)
+  for (const vol of v.volumes || []) if (!form.volumes.some((x: any) => x.name === vol.name)) form.volumes.push({ ...vol })
+  prefillFrom.value = pre?.from || 'la lecture du dépôt'
+}
+
 onMounted(async () => {
   try {
     await load()
+    applyPrefill()
   } catch (e) {
     error.value = errorText(e)
   }
@@ -351,6 +365,10 @@ const stateTone: Record<string, string> = { planned: 'info', approved: 'info', d
 
     <div v-if="error" class="banner bad" role="alert" data-testid="app-error">{{ error }}</div>
     <div v-if="notice" class="banner ok" role="status" data-testid="app-notice">{{ notice }}</div>
+    <div v-if="prefillFrom" class="banner info" role="status" data-testid="prefill-banner">
+      Préremplie depuis « {{ prefillFrom }} » (lecture du dépôt) : complétez le nom, l’image et les valeurs des variables,
+      puis comparez avec l’instantané avant de publier. Aucune valeur du dépôt n’a été reprise.
+    </div>
 
     <div class="grid-main">
       <section class="card" aria-labelledby="def-title" data-testid="app-wizard">

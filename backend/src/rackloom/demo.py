@@ -48,6 +48,9 @@ def seed(
     from .apps import exposure as exposure_profiles
 
     exposure_profiles.load_catalog(conn, root / "catalog")
+    from . import repos as repo_templates
+
+    repo_templates.load_catalog(conn, root / "catalog")
 
     connectors: dict[str, Any] = {}
     for c in profile["connectors"]:

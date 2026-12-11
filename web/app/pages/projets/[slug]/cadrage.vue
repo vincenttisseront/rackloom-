@@ -18,6 +18,7 @@ const preview = ref<any | null>(null)
 const reason = ref('')
 const detail = ref<any | null>(null)
 const restoring = ref<any | null>(null)
+const prefillFrom = ref<string | null>(null)
 
 const suiteSteps = computed<any[]>(() => data.value?.suite?.steps || [])
 const steps = computed(() => [
@@ -50,6 +51,11 @@ async function load() {
 onMounted(async () => {
   try {
     await load()
+    const pre = takePrefill('fiche', slug.value)
+    if (pre?.values && data.value?.can_edit) {
+      fillForm(pre.values)
+      prefillFrom.value = pre.from || 'la lecture du dépôt'
+    }
   } catch (e) {
     error.value = errorText(e)
   }
@@ -182,6 +188,9 @@ async function confirmRestore() {
 
     <div v-if="error" class="banner bad" role="alert" data-testid="cadrage-error">{{ error }}</div>
     <div v-if="notice" class="banner ok" role="status" data-testid="cadrage-notice">{{ notice }}</div>
+    <div v-if="prefillFrom" class="banner info" role="status" data-testid="prefill-banner">
+      Fiche préremplie depuis « {{ prefillFrom }} » (lecture du dépôt) : relisez chaque étape, puis comparez avec l’instantané avant de publier.
+    </div>
 
     <div class="grid-main">
       <section class="card" aria-labelledby="wizard-title" data-testid="cadrage-wizard">

@@ -238,7 +238,7 @@ assistants guidés, avec un instantané avant chaque modification. Numérotation
 |---|---|---|---|
 | DP01 | Fiche de contexte projet versionnée | 1 | testé localement |
 | DP02 | Suites de prompts versionnées et évaluées | 1 | testé localement |
-| DP03 | Lecture du dépôt pour pré-remplir la fiche | 4 | à faire |
+| DP03 | Lecture du dépôt pour pré-remplir la fiche | 4 | testé localement (fichiers collés) ; lecture sur GitHub non disponible |
 | DP04 | Questionnaire dérivé du contrat de template | 1 | testé localement |
 | DP05 | Grille « prêt à déployer » | 1 | testé localement |
 | DP06 | Brouillon de composition depuis une phrase | 5 | à faire |
@@ -249,7 +249,7 @@ assistants guidés, avec un instantané avant chaque modification. Numérotation
 | DP11 | Accès Linux tirés de l'annuaire | 3 | testé localement ; pose simulée ; certificats SSH personnels non disponibles |
 | DP12 | Comptes de service déclarés | 3 | testé localement ; pose simulée |
 | DP13 | Pipeline CI sans secret long (OIDC) | 4 | testé localement (émetteur de test) ; aucun fournisseur réel |
-| DP14 | Création de dépôt GitHub standardisée | 4 | à faire |
+| DP14 | Création de dépôt GitHub standardisée | 4 | dossier et rendu testés localement ; création sur GitHub non disponible (accès GitHub à définir) |
 | DP15 | AWX, voie A (rôles importés dans le catalogue) | 5 | à faire |
 | DP16 | Scanoria comme porte de qualité | 4 | testé localement ; adaptateur Scanoria non vérifié |
 | DP17 | Routes Traefik déclarées par besoin | 2 | rendu testé localement ; pose simulée |

@@ -2,7 +2,8 @@
 // Intégration continue et analyse (ADR-0022, vague 4) :
 //  - émetteurs OIDC de CI : URL, audience, noms des revendications, clés publiques seulement ;
 //    chaque modification montre l'instantané en vigueur et la comparaison (clés ajoutées / retirées) ;
-//  - sources d'analyse (Scanoria) : jeton de dépôt des verdicts montré une seule fois, révocable.
+//  - sources d'analyse (Scanoria) : jeton de dépôt des verdicts montré une seule fois, révocable ;
+//  - organisations GitHub autorisées et gabarits de dépôt (vague 4b, DP14).
 // Administrateur réauthentifié, motif obligatoire, audit ; le serveur revalide tout.
 const api = useApi()
 const { guarded } = useStepUp()
@@ -23,8 +24,52 @@ const newSource = reactive({ slug: 'scanoria', title: 'Scanoria', reason: '' })
 const revealed = ref<any | null>(null)
 const revoking = ref<any | null>(null)
 
+const github = ref<any | null>(null)
+const orgEdit = ref<{ text: string; reason: string } | null>(null)
+const orgPreview = ref<any | null>(null)
+
 async function load() {
-  data.value = await api.get('/admin/ci')
+  const [ci, gh] = await Promise.all([api.get('/admin/ci'), api.get('/admin/github')])
+  data.value = ci
+  github.value = gh
+}
+
+function orgList(): string[] {
+  return String(orgEdit.value?.text || '').split(/[\n,]/).map(x => x.trim()).filter(Boolean)
+}
+function startOrgs() {
+  orgEdit.value = { text: (github.value?.current?.settings?.organizations || []).join('\n'), reason: '' }
+  orgPreview.value = null
+}
+async function compareOrgs() {
+  error.value = null
+  try {
+    orgPreview.value = await api.post('/admin/github/preview', { settings: { organizations: orgList() } })
+  } catch (e) {
+    error.value = errorText(e)
+  }
+}
+async function publishOrgs() {
+  if (!orgEdit.value || !orgPreview.value) return
+  busy.value = true
+  error.value = null
+  try {
+    const row: any = await guarded('autoriser des organisations GitHub', () =>
+      api.post('/admin/github', {
+        settings: { organizations: orgList() }, reason: orgEdit.value?.reason, expected_version: orgPreview.value?.snapshot?.version ?? 0,
+      }))
+    notice.value = `Organisations GitHub : version ${row.version} publiée.`
+    orgEdit.value = null
+    orgPreview.value = null
+    await load()
+  } catch (e) {
+    error.value = errorText(e)
+  } finally {
+    busy.value = false
+  }
+}
+function settingValue(t: any, key: string): string {
+  return t.settings.find((x: any) => x.key === key)?.value || '—'
 }
 onMounted(async () => {
   try {
@@ -140,7 +185,8 @@ const contractRows = [
         <h1>Intégration continue et analyse</h1>
         <p class="small muted">
           Les émetteurs OIDC permettent à une CI d’obtenir une session courte sans aucun secret stocké. Les sources d’analyse
-          déposent un verdict par empreinte d’image, que la porte de qualité de chaque environnement peut exiger.
+          déposent un verdict par empreinte d’image, que la porte de qualité de chaque environnement peut exiger. Les
+          organisations GitHub autorisées et les gabarits encadrent les dépôts déclarés par les projets.
         </p>
       </div>
     </div>
@@ -298,6 +344,68 @@ const contractRows = [
         </tbody>
       </table>
     </section>
+    <section class="card" aria-labelledby="gh-title" data-testid="github-settings">
+      <h2 id="gh-title">Dépôts GitHub : organisations autorisées et gabarits</h2>
+      <div class="banner info" data-testid="github-creation">
+        <strong>{{ github?.creation?.label }}.</strong> {{ github?.creation?.reason }}
+      </div>
+      <p v-if="!github?.current" class="empty">Aucune organisation autorisée : aucun projet ne peut déclarer de dépôt.</p>
+      <template v-else>
+        <p class="small muted">Version {{ github.current.version }} · {{ dateTime(github.current.created_at) }} · {{ github.current.author || '—' }} · {{ github.current.reason }}</p>
+        <table data-testid="github-orgs">
+          <thead><tr><th scope="col">Organisation</th><th scope="col">Dépôts créés</th></tr></thead>
+          <tbody>
+            <tr v-for="o in github.current.settings.organizations" :key="o"><th scope="row" class="mono">{{ o }}</th><td>Privés, par gabarit</td></tr>
+          </tbody>
+        </table>
+      </template>
+      <button v-if="!orgEdit" type="button" data-testid="github-orgs-edit" @click="startOrgs">{{ github?.current ? 'Modifier les organisations' : 'Autoriser une organisation' }}</button>
+      <div v-else class="sub question" data-testid="github-orgs-editor">
+        <div class="q-main">
+          <label for="gh-orgs" class="q-label">Organisations (une par ligne)</label>
+          <textarea id="gh-orgs" v-model="orgEdit.text" rows="3" class="mono" data-testid="github-orgs-text" />
+          <button type="button" data-testid="github-orgs-compare" @click="compareOrgs">Comparer avec l’instantané</button>
+          <template v-if="orgPreview">
+            <div class="banner info" data-testid="github-snapshot">
+              <template v-if="orgPreview.snapshot">Instantané avant modification : version {{ orgPreview.snapshot.version }}, empreinte <span class="mono">{{ orgPreview.snapshot.digest.slice(0, 12) }}</span>.</template>
+              <template v-else>Première déclaration : aucun instantané antérieur.</template>
+            </div>
+            <CompareTable :rows="orgPreview.rows" testid="github-compare" />
+            <label for="gh-reason" class="q-label">Motif</label>
+            <input id="gh-reason" v-model="orgEdit.reason" type="text" maxlength="500" data-testid="github-reason">
+          </template>
+          <div class="actions wizard-actions">
+            <button type="button" @click="orgEdit = null">Annuler</button>
+            <button type="button" class="primary" :disabled="busy || !orgPreview || !orgEdit.reason.trim() || orgPreview.changed === 0" data-testid="github-publish" @click="publishOrgs">Publier</button>
+          </div>
+        </div>
+        <aside class="q-help" aria-label="Accompagnement : organisations GitHub">
+          <p class="small">Seules ces organisations peuvent recevoir un dépôt déclaré par un projet.</p>
+          <p class="small">Retirer une organisation bloque le rendu des dépôts qui la visent ; rien n’est supprimé sur GitHub.</p>
+          <p class="small">Les gabarits fixent la visibilité (jamais public), la protection de la branche et les fichiers posés.</p>
+        </aside>
+      </div>
+      <h3>Gabarits de dépôt chargés</h3>
+      <p v-if="!github?.templates?.length" class="empty">Aucun gabarit chargé (catalog/repos).</p>
+      <div v-else class="table-scroll">
+        <table data-testid="github-templates">
+          <thead>
+            <tr><th scope="col">Gabarit</th><th scope="col">Titre</th><th scope="col">Visibilité</th><th scope="col">Revue</th><th scope="col">Contrôles requis</th><th scope="col">Fichiers</th><th scope="col">Empreinte</th></tr>
+          </thead>
+          <tbody>
+            <tr v-for="t in github.templates" :key="t.ref">
+              <th scope="row" class="mono nowrap">{{ t.ref }}</th>
+              <td>{{ t.title }}</td>
+              <td>{{ settingValue(t, 'visibility') }}</td>
+              <td>{{ settingValue(t, 'protection.required_reviews') }}</td>
+              <td>{{ settingValue(t, 'protection.required_checks') }}</td>
+              <td class="mono small">{{ t.files.map((f: any) => f.path).join(', ') }}</td>
+              <td class="mono small nowrap">{{ t.digest.slice(0, 12) }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
     <StepUpDialog />
   </div>
 </template>
@@ -318,6 +426,7 @@ const contractRows = [
 td { overflow-wrap: anywhere; }
 td button { white-space: nowrap; }
 thead th { white-space: nowrap; }
+.nowrap { white-space: nowrap; }
 .wizard-actions { margin-top: 1rem; display: flex; justify-content: space-between; }
 .table-scroll { overflow-x: auto; }
 @media (max-width: 760px) { .question { grid-template-columns: minmax(0, 1fr); } }
