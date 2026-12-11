@@ -170,6 +170,38 @@ présenté en tableaux, listes et assistants guidés, avec un instantané avant 
   l'appliance à GitHub (GitHub App limitée à la création et au réglage des dépôts, choix à confirmer par
   Vincent) ; ils passeront alors par une demande approuvée.
 
+## Vague 5 : plan d'assemblage depuis une phrase (DP06) et import de rôles AWX (DP15, voie A)
+
+- **Plan d'assemblage** (`/projets/<slug>/assemblage`) : une phrase devient un plan ordonné d'éléments de
+  besoin (fiche, hôte d'applications, application, compte de service, nom interne, dépôt, confiance CI,
+  demande de conception hors catalogue). L'assistant (fictif et marqué « Simulé » hors Ollama) ne produit
+  qu'un brouillon ; le serveur le revalide comme une saisie (`assembly.validate_plan` : schéma fermé par type
+  d'élément, `locked_field` pour tout champ technique, `technical_value` pour une valeur technique glissée
+  dans un champ de besoin, `production_not_requested` si la production n'est pas confirmée élément par
+  élément). Chaque proposition est consignée, retenue ou refusée, jamais appliquée.
+- La personne relit les éléments dans un tableau éditable, compare avec l'instantané du plan en vigueur
+  et publie une version (motif, empreinte, retour à une version qui crée une nouvelle version). **Publier ne
+  crée rien.** Chaque ligne du plan en vigueur montre son état réel (en place, à faire, bloqué, non
+  disponible, à concevoir) et ouvre l'assistant habituel, prérempli (fiche, demande d'hôte
+  d'applications, application, compte de service, dépôt, confiance CI), qui garde sa propre comparaison et
+  son approbation. Le nom interne reste **non disponible** tant que l'ADR-0018 n'est pas accepté ; l'hôte
+  d'applications est bloqué tant que le template `docker-host` n'est pas publié.
+- **Import de rôles AWX, voie A** (`/admin/import-awx`, auteur de templates) : les fichiers d'un rôle
+  collés (ou un export de démonstration « Simulé ») sont lus sans exécution par des analyseurs
+  déterministes (`awximport/analyzers.py`). Chiffré Vault, clé privée, binaire : refusés avant lecture.
+  Chaque constat cite fichier et ligne ; sont bloquants notamment un playbook au lieu d'un rôle, une
+  dépendance de rôle, une variable `ansible_*`, un secret en clair, la vérification de clé d'hôte SSH ou
+  TLS désactivée, une délégation, `raw`/`script`/`expect`, un téléchargement exécuté. Les variables
+  qu'AWX fournissait deviennent des paramètres bornés (`rackloom_params`), les autres restent fixes ; le
+  rôle d'origine est conservé tel quel (`tasks/awx-main.yml`) derrière un contrôle des paramètres.
+- Le dossier rendu (composant, contrat du rôle, rapport `IMPORT.md`) se télécharge en archive
+  reproductible et entre au catalogue **par le dépôt** (revue), puis `rackloom catalog load` et une
+  publication distincte : **la publication directe n'est pas disponible** (invariants 5 et 6). L'historique
+  garde noms, tailles, empreintes, constats et choix, jamais le contenu. L'administrateur lit l'historique
+  et le **périmètre à retirer d'AWX** (groupe d'inventaire `geres_par_rackloom`) pour qu'une machine gérée
+  n'ait qu'un chemin d'écriture. La lecture directe dans AWX (voie B) est **non disponible** : elle exige
+  un nouvel ADR.
+
 ## Choix pris par défaut, à confirmer par Vincent
 
 | Question | Choix par défaut | Pourquoi |
@@ -205,6 +237,10 @@ présenté en tableaux, listes et assistants guidés, avec un instantané avant 
   suggestions, dossier, rendu, archive et confiance préremplie **testés localement** ; lecture et création
   sur GitHub **non disponibles** ; actions du pipeline référencées par étiquette de version, non épinglées
   par empreinte et **non vérifiées** sur un vrai dépôt.
+- Vague 5 : trois tables en ajout seul (`assembly_proposals`, `project_assembly_versions`, `awx_imports`).
+  Niveau de preuve : validation du plan, propositions fictives et leurs refus, états, préremplissages,
+  analyse AWX, rendu, archive et périmètre **testés localement** ; aucun modèle réel ; aucun AWX réel ;
+  rôles importés **non vérifiés** sur une machine de laboratoire.
 
 ## Alternatives écartées
 

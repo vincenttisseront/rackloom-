@@ -100,6 +100,9 @@ function applyPrefill() {
   const pre = takePrefill('app', slug.value)
   const v = pre?.values
   if (!v || !canEdit.value) return
+  if (isNew.value && v.slug && !newSlug.value) newSlug.value = v.slug
+  if (v.title && !form.title) form.title = v.title
+  if (v.exposure) form.exposure = v.exposure
   if (v.container_port) form.container_port = v.container_port
   if (v.health_path) form.health_path = v.health_path
   for (const e of v.env || []) if (!form.env.some((x: any) => x.name === e.name)) form.env.push({ name: e.name, value: e.value || '' })
@@ -366,8 +369,8 @@ const stateTone: Record<string, string> = { planned: 'info', approved: 'info', d
     <div v-if="error" class="banner bad" role="alert" data-testid="app-error">{{ error }}</div>
     <div v-if="notice" class="banner ok" role="status" data-testid="app-notice">{{ notice }}</div>
     <div v-if="prefillFrom" class="banner info" role="status" data-testid="prefill-banner">
-      Préremplie depuis « {{ prefillFrom }} » (lecture du dépôt) : complétez le nom, l’image et les valeurs des variables,
-      puis comparez avec l’instantané avant de publier. Aucune valeur du dépôt n’a été reprise.
+      Préremplie depuis « {{ prefillFrom }} » : complétez le nom, l’image et les valeurs des variables,
+      puis comparez avec l’instantané avant de publier.<template v-if="!prefillFrom.includes('assemblage')"> Aucune valeur du dépôt n’a été reprise.</template>
     </div>
 
     <div class="grid-main">

@@ -241,7 +241,7 @@ assistants guidés, avec un instantané avant chaque modification. Numérotation
 | DP03 | Lecture du dépôt pour pré-remplir la fiche | 4 | testé localement (fichiers collés) ; lecture sur GitHub non disponible |
 | DP04 | Questionnaire dérivé du contrat de template | 1 | testé localement |
 | DP05 | Grille « prêt à déployer » | 1 | testé localement |
-| DP06 | Brouillon de composition depuis une phrase | 5 | à faire |
+| DP06 | Brouillon de composition depuis une phrase | 5 | testé localement (assistant fictif) ; nom interne non disponible (ADR-0018) |
 | DP07 | Template hôte d'applications (Docker + Traefik) | 2 | catalogue testé localement ; rôles non vérifiés en labo |
 | DP08 | VM complète : adresse, DNS et inventaire | 2 | à faire (ADR-0018 à accepter) |
 | DP09 | Application conteneurisée (définition, rendu, livraison) | 2 | testé localement ; exécution simulée |
@@ -250,7 +250,7 @@ assistants guidés, avec un instantané avant chaque modification. Numérotation
 | DP12 | Comptes de service déclarés | 3 | testé localement ; pose simulée |
 | DP13 | Pipeline CI sans secret long (OIDC) | 4 | testé localement (émetteur de test) ; aucun fournisseur réel |
 | DP14 | Création de dépôt GitHub standardisée | 4 | dossier et rendu testés localement ; création sur GitHub non disponible (accès GitHub à définir) |
-| DP15 | AWX, voie A (rôles importés dans le catalogue) | 5 | à faire |
+| DP15 | AWX, voie A (rôles importés dans le catalogue) | 5 | testé localement (fichiers collés, exemples simulés) ; lecture directe dans AWX non disponible (voie B, ADR à écrire) |
 | DP16 | Scanoria comme porte de qualité | 4 | testé localement ; adaptateur Scanoria non vérifié |
 | DP17 | Routes Traefik déclarées par besoin | 2 | rendu testé localement ; pose simulée |
 | DP18 | Profils d'exposition avec middlewares imposés | 2 | testé localement |

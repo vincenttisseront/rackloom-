@@ -70,9 +70,22 @@ async function load() {
   if (!app.environment) app.environment = data.value.hosts.find((h: any) => h)?.environment || schema.value.environments[0]?.slug || ''
 }
 
+// Depuis le plan d’assemblage : un compte de service à vérifier, puis à comparer avec l’instantané.
+function applyPrefill() {
+  const sa = takePrefill('access', slug.value)?.values?.service_account
+  if (!sa?.name || !data.value?.can_edit) return
+  if (!form.service_accounts.some((s: any) => s.name === sa.name)) {
+    const envs = (sa.environments || []).filter((e: string) => schema.value.environments.some((x: any) => x.slug === e))
+    form.service_accounts.push({ name: sa.name, purpose: sa.purpose || '', environments: envs, data_dir: false, credential: false })
+  }
+  step.value = 1
+  notice.value = `Compte ${sa.name} prérempli depuis le plan d’assemblage : vérifiez-le, puis comparez avec l’instantané.`
+}
+
 onMounted(async () => {
   try {
     await load()
+    applyPrefill()
   } catch (e) {
     error.value = errorText(e)
   }

@@ -51,9 +51,24 @@ async function load() {
   fill(data.value.current?.declaration || null)
   if (!opened.value) opened.value = data.value.rendered[0]?.repository || null
 }
+// Depuis le plan d’assemblage : une ligne de dépôt à vérifier, puis à comparer avec l’instantané.
+function applyPrefill() {
+  const v = takePrefill('repos', slug.value)?.values
+  if (!v?.name || !data.value?.can_edit) return
+  if (!form.repositories.some((e: any) => e.name === v.name)) {
+    addRepo()
+    const row = form.repositories.at(-1)
+    row.name = v.name
+    if (v.app && schema.value.apps.some((a: any) => a.slug === v.app)) row.app = v.app
+    if (v.environment && schema.value.environments.some((e: any) => e.slug === v.environment)) row.environment = v.environment
+  }
+  notice.value = `Dépôt ${v.name} prérempli depuis le plan d’assemblage : vérifiez-le, puis comparez avec l’instantané.`
+}
+
 onMounted(async () => {
   try {
     await load()
+    applyPrefill()
   } catch (e) {
     error.value = errorText(e)
   }
