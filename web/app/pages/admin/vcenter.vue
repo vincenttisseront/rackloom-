@@ -4,7 +4,7 @@
 // La collecte est un job du worker : l'écran affiche l'état réel publié par le serveur.
 import { StepUpCancelled } from '~/composables/useStepUp'
 
-interface Job { id: string; state: string; created_at: string | null; finished_at: string | null; message: string | null; code: string | null; items: number | null }
+interface Job { id: string; state: string; created_at: string | null; finished_at: string | null; message: string | null; code: string | null; items: number | null; scheduled?: boolean }
 interface View {
   configured: boolean
   credentials: boolean
@@ -31,6 +31,7 @@ interface View {
     last_error: { at: string | null; message: string } | null
   }
   collection: Job | null
+  schedule?: { interval_minutes: number; choices: number[]; next_run_at: string | null }
 }
 
 const api = useApi()
@@ -40,6 +41,8 @@ const error = ref<string | null>(null)
 const notice = ref<string | null>(null)
 const busy = ref(false)
 const testing = ref(false)
+const savingInterval = ref(false)
+const interval = ref(60)
 const form = reactive({ url: '', username: '', password: '', caPem: '', verify: true })
 const fieldErrors = reactive<Record<string, string>>({})
 let timer: ReturnType<typeof setTimeout> | null = null
@@ -59,6 +62,14 @@ const JOB_STATE: Record<string, { label: string; tone: string }> = {
   uncertain: { label: 'incertaine', tone: 'warn' },
 }
 
+function intervalLabel(m: number) {
+  if (!m) return 'Manuelle uniquement'
+  if (m < 60) return `Toutes les ${m} minutes`
+  if (m === 60) return 'Toutes les heures'
+  if (m === 1440) return 'Une fois par jour'
+  return `Toutes les ${m / 60} heures`
+}
+
 const unverified = computed(() => view.value?.connector?.verify_certificate === false)
 const testOk = computed(() => view.value?.connector?.last_test_result?.status === 'ok')
 const testUnverified = computed(() => testOk.value && view.value?.connector?.last_test_result?.tls_verified === false)
@@ -76,6 +87,7 @@ function fill(v: View) {
   form.url = v.connector?.url || form.url
   form.username = v.connector?.username || form.username
   form.verify = v.connector ? v.connector.verify_certificate !== false : form.verify
+  if (v.schedule) interval.value = v.schedule.interval_minutes
 }
 
 
@@ -131,6 +143,29 @@ async function test() {
     error.value = errorText(e)
   } finally {
     testing.value = false
+  }
+}
+
+async function saveInterval() {
+  if (!view.value?.connector?.url || !view.value.connector.username) return
+  clearMessages()
+  savingInterval.value = true
+  try {
+    const body = {
+      url: view.value.connector.url,
+      username: view.value.connector.username,
+      collect_interval_minutes: interval.value,
+    }
+    fill(await guarded('régler la collecte automatique', () => api.put<View>('/admin/vcenter', body)))
+    notice.value = interval.value
+      ? `Collecte automatique : ${intervalLabel(interval.value).toLowerCase()}.`
+      : 'Collecte automatique désactivée : l’inventaire ne sera collecté que sur demande.'
+  } catch (e) {
+    if (view.value?.schedule) interval.value = view.value.schedule.interval_minutes
+    if (e instanceof StepUpCancelled) return
+    error.value = errorText(e)
+  } finally {
+    savingInterval.value = false
   }
 }
 
@@ -279,11 +314,37 @@ async function collect() {
       </template>
       <p v-if="view?.collection" class="result-line" data-testid="vcenter-collection" role="status">
         <span class="badge" :class="JOB_STATE[view.collection.state]?.tone || 'neutral'">
-          Collecte {{ JOB_STATE[view.collection.state]?.label || view.collection.state }}
+          Collecte {{ view.collection.scheduled ? 'automatique ' : '' }}{{ JOB_STATE[view.collection.state]?.label || view.collection.state }}
         </span>
         <span v-if="view.collection.message">{{ view.collection.message }}</span>
         <span class="muted small">{{ dateTime(view.collection.finished_at || view.collection.created_at) }}</span>
       </p>
+      <div v-if="view?.schedule" class="field schedule" data-testid="vcenter-schedule">
+        <label for="vc-interval">Collecte automatique</label>
+        <select
+          id="vc-interval" v-model.number="interval" :disabled="savingInterval || !view.connector?.url"
+          data-testid="vcenter-interval" aria-describedby="vc-interval-hint" @change="saveInterval"
+        >
+          <option v-for="m in view.schedule.choices" :key="m" :value="m">{{ intervalLabel(m) }}</option>
+        </select>
+        <p id="vc-interval-hint" class="hint" data-testid="vcenter-next-run">
+          <template v-if="view.schedule.next_run_at">
+            Prochaine collecte automatique : {{ dateTime(view.schedule.next_run_at) }}.
+          </template>
+          <template v-else-if="!view.schedule.interval_minutes">
+            L’inventaire n’est collecté que lorsque vous cliquez sur « Collecter maintenant ».
+          </template>
+          <template v-else-if="view.connector?.circuit?.state === 'open'">
+            Suspendue tant que le disjoncteur est ouvert.
+          </template>
+          <template v-else-if="collecting">
+            La prochaine sera planifiée à la fin de la collecte en cours.
+          </template>
+          <template v-else>
+            Planifiée dès que l’adresse, le compte et le mot de passe sont renseignés.
+          </template>
+        </p>
+      </div>
       <div class="actions">
         <button type="button" class="primary" :disabled="!canCollect" data-testid="vcenter-collect" @click="collect">
           {{ collecting ? 'Collecte en cours…' : 'Collecter maintenant' }}
@@ -314,4 +375,5 @@ details[open] summary { margin-bottom: 0.4rem; }
 .counts dt { color: var(--muted); font-size: 0.64rem; }
 .counts dd { margin: 0.1rem 0 0; font-size: 1rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 #inventaire .actions { margin-top: 1rem; }
+.schedule { margin-top: 1rem; max-width: 22rem; }
 </style>

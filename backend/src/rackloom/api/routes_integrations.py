@@ -33,6 +33,7 @@ from ..errors import ApiError
 from ..identity import reauth
 from ..identity.authz import require_admin
 from ..ids import uuid7
+from ..inventory import schedule
 from .deps import csrf_guard, unit_of_work
 from .views import iso
 
@@ -134,6 +135,7 @@ def _job_view(job: dict[str, Any] | None) -> dict[str, Any] | None:
         "code": result.get("error"),
         "items": result.get("items"),
         "counts": result.get("counts"),
+        "scheduled": bool((job["payload"] or {}).get("scheduled")),
     }
 
 
@@ -221,10 +223,17 @@ def _vcenter_view(conn: Conn) -> dict[str, Any]:
         }
     job = conn.execute(
         "SELECT * FROM jobs WHERE kind = 'inventory_refresh' AND payload->>'connector_id' = %s "
-        "ORDER BY created_at DESC LIMIT 1",
+        "AND NOT (state = 'queued' AND coalesce(payload->>'scheduled', 'false') = 'true') "
+        "ORDER BY coalesce(finished_at, 'infinity') DESC, created_at DESC LIMIT 1",
         (str(row["id"]),),
     ).fetchone()
     view["collection"] = _job_view(job)
+    planned = schedule.planned(conn)
+    view["schedule"] = {
+        "interval_minutes": schedule.interval(cfg),
+        "choices": list(schedule.CHOICES),
+        "next_run_at": iso(planned["run_after"]) if planned else None,
+    }
     return view
 
 
@@ -239,7 +248,7 @@ def get_vcenter(request: Request) -> dict[str, Any]:
 def put_vcenter(request: Request, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
     """Enregistre l'URL, le compte, la CA (facultative), le mot de passe (facultatif, écriture seule) et
     la vérification du certificat (facultative, conservée si absente)."""
-    _only(body, {"url", "username", "ca_pem", "password", "verify_certificate"})
+    _only(body, {"url", "username", "ca_pem", "password", "verify_certificate", "collect_interval_minutes"})
     password = body.get("password")
     if password is not None and (not isinstance(password, str) or not password or len(password) > 4096):
         raise ApiError(422, "invalid_secret", "mot de passe attendu", field="/password")
@@ -264,6 +273,7 @@ def put_vcenter(request: Request, body: dict[str, Any] = Body(...)) -> dict[str,
         before_row = _vcenter_row(u.conn)
         before = verifies((before_row or {}).get("config"))
         verify = _verify_flag(body, before_row)
+        minutes = _collect_interval(body, before_row)
         row = _ensure_connector(u.conn, VCENTER_SLUG, "vsphere")
         host, port = vsphere.endpoint(cfg.url)
         ca_imported = _approve(u.conn, row["id"], "https", host, port, cfg.ca_pem)
@@ -272,7 +282,13 @@ def put_vcenter(request: Request, body: dict[str, Any] = Body(...)) -> dict[str,
             ref = f"secret://connectors/{row['slug']}/{PASSWORD}"
             secrets.put(u.conn, ref, password.encode(), u.p.user_id)
             refs[PASSWORD] = ref
-        config = {"url": cfg.url, "username": cfg.username, "ca_imported": ca_imported, "verify_certificate": verify}
+        config = {
+            "url": cfg.url,
+            "username": cfg.username,
+            "ca_imported": ca_imported,
+            "verify_certificate": verify,
+            "collect_interval_minutes": minutes,
+        }
         row = u.conn.execute(  # type: ignore[assignment]
             "UPDATE connectors SET config = %s, secret_refs = %s, config_version = config_version + 1, "
             "capabilities = %s WHERE id = %s RETURNING *",
@@ -289,13 +305,31 @@ def put_vcenter(request: Request, body: dict[str, Any] = Body(...)) -> dict[str,
                 "url": cfg.url,
                 "secret_changed": password is not None,
                 "verify_certificate": verify,
+                "collect_interval_minutes": minutes,
             },
             versions={"config_version": row["config_version"]},
             request_id=u.request_id,
         )
         _audit_verify_change(u, row["slug"], cfg.url, before, verify)
         egress.sync_allowlist(u.conn)
+        schedule.ensure(u.conn)
         return _vcenter_view(u.conn)
+
+
+def _collect_interval(body: dict[str, Any], before_row: dict[str, Any] | None) -> int:
+    """ADR-0019 : minutes entre deux collectes automatiques (0 = manuelle) ; absent, la valeur en place."""
+    if "collect_interval_minutes" not in body:
+        return schedule.interval((before_row or {}).get("config") or {})
+    value = body["collect_interval_minutes"]
+    if isinstance(value, bool) or not isinstance(value, int) or value not in schedule.CHOICES:
+        choices = ", ".join(str(c) for c in schedule.CHOICES)
+        raise ApiError(
+            422,
+            "invalid_config",
+            f"intervalle de collecte attendu parmi {choices} minutes (0 = manuelle)",
+            field="/collect_interval_minutes",
+        )
+    return int(value)
 
 
 def _record_test(request: Request, slug: str, result: dict[str, Any]) -> None:
@@ -360,7 +394,8 @@ def enqueue_inventory_refresh(conn: Conn, principal: Any, row: dict[str, Any], r
 
     running = conn.execute(
         "SELECT * FROM jobs WHERE kind = 'inventory_refresh' AND payload->>'connector_id' = %s "
-        "AND state IN ('queued', 'leased', 'running') ORDER BY created_at DESC LIMIT 1",
+        "AND (state IN ('leased', 'running') OR (state = 'queued' "
+        "AND coalesce(payload->>'scheduled', 'false') = 'false')) ORDER BY created_at DESC LIMIT 1",
         (str(row["id"]),),
     ).fetchone()
     if running is not None:

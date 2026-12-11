@@ -2163,6 +2163,7 @@ def handle_inventory_refresh(r: JobContext) -> None:
     from .. import audit, inventory, secrets
     from ..config import get_settings
     from ..connectors import vsphere
+    from ..inventory import schedule
 
     def _fail(conn: Conn, connector_id: Any, code: str, message: str) -> None:
         if connector_id is not None:
@@ -2174,11 +2175,13 @@ def handle_inventory_refresh(r: JobContext) -> None:
         )
         r.event(conn, "inventory.failed", {"message": f"Collecte d'inventaire : {message}", "code": code},
                 severity="error")
+        schedule.ensure(conn)  # ADR-0019 : la collecte automatique suivante reste prévue après un échec
 
     with r.tx() as conn:
         ctx = _load(conn, r.job)
         _admit(r, conn, ctx)
         payload = r.job["payload"] or {}
+        scheduled = bool(payload.get("scheduled"))
         connector = (
             conn.execute("SELECT * FROM connectors WHERE id = %s", (UUID(str(payload["connector_id"])),)).fetchone()
             if payload.get("connector_id")
@@ -2243,7 +2246,7 @@ def handle_inventory_refresh(r: JobContext) -> None:
             conn,
             "state = 'succeeded', finished_at = now(), result = %s",
             (Jsonb({"snapshot_id": str(snapshot), "items": len(items), "counts": counts, "simulated": simulated,
-                    "tls_verified": None if simulated else not unverified,
+                    "scheduled": scheduled, "tls_verified": None if simulated else not unverified,
                     "message": f"{len(items)} éléments collectés ({label}){note}", "write": False}),),
         )
         r.event(conn, "inventory.refreshed", {"message": f"Inventaire collecté : {len(items)} éléments",
@@ -2255,9 +2258,12 @@ def handle_inventory_refresh(r: JobContext) -> None:
             actor_id=r.worker_id,
             action="inventory.refresh",
             outcome="ok",
-            targets={"connector": connector["slug"], "job_id": str(r.job["id"])},
+            targets={"connector": connector["slug"], "job_id": str(r.job["id"]), "scheduled": scheduled},
             versions={"snapshot": str(snapshot)},
         )
+        if not simulated:
+            schedule.prune(conn, connector["id"])
+        schedule.ensure(conn)
 
 
 def handle_vm_restore(r: JobContext) -> None:
