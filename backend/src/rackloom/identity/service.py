@@ -67,8 +67,11 @@ def rate_limited(conn: Conn, email: str) -> bool:
 
 
 def login(conn: Conn, email: str, password: str, client: str,
-          previous_token: str | None = None) -> NewSession | ApiError:
-    """Renvoie l'erreur au lieu de la lever : l'échec doit être enregistré (limitation de débit)."""
+          previous_token: str | None = None, *, directory: str | None = None) -> NewSession | ApiError:
+    """Renvoie l'erreur au lieu de la lever : l'échec doit être enregistré (limitation de débit).
+
+    `directory` : pourquoi la connexion par l'annuaire n'a pas été tentée (ADR-0021), pour l'audit seulement.
+    """
     settings = get_settings()
     email = email.strip().lower()
     if rate_limited(conn, email):
@@ -83,19 +86,40 @@ def login(conn: Conn, email: str, password: str, client: str,
     if user and user["kind"] == "service":
         ok = False
     if not user or not ok or user["status"] != "active":
-        return login_denied(conn, email, client)
-    return complete_login(conn, user, email, client, previous_token, method="password")
+        if user is None:
+            reason = "unknown_account"
+        elif user["kind"] == "service":
+            reason = "service_identity"
+        elif settings.profile == "production" and user["is_demo"]:
+            reason = "demo_identity_refused"
+        elif not ok and user.get("provisioned_by") == "ldap":
+            reason = "directory_account_local_password"
+        elif not ok:
+            reason = "wrong_password"
+        else:
+            reason = "account_disabled"
+        return login_denied(conn, email, client, reason=reason, method="password", directory=directory)
+    return complete_login(conn, user, email, client, previous_token, method="password", directory=directory)
 
 
-def login_denied(conn: Conn, email: str, client: str) -> ApiError:
+def login_denied(conn: Conn, email: str, client: str, *, reason: str | None = None,
+                 method: str | None = None, directory: str | None = None) -> ApiError:
+    """Le motif ne va qu'à l'audit (lu par les administrateurs) ; la réponse reste « identifiants invalides »."""
     conn.execute("INSERT INTO login_attempts (email, client, succeeded) VALUES (%s, %s, false)", (email, client))
+    targets: dict[str, str] = {"email": email}
+    if method:
+        targets["method"] = method
+    if reason:
+        targets["reason"] = reason
+    if directory:
+        targets["directory"] = directory
     audit.record(conn, actor_type="anonymous", actor_id=None, action="auth.login", outcome="denied",
-                 targets={"email": email})
+                 targets=targets)
     return ApiError(401, "invalid_credentials", "identifiants invalides")
 
 
 def complete_login(conn: Conn, user: dict, email: str, client: str, previous_token: str | None,
-                   *, method: str) -> NewSession | ApiError:
+                   *, method: str, directory: str | None = None) -> NewSession | ApiError:
     """Identifiants vérifiés (mot de passe local ou annuaire) : contrôle F14 puis ouverture de session."""
     # F14 : si le SSO est marqué indisponible, seule une intervention d'urgence active autorise le login.
     from . import emergency as emergency_mod
@@ -105,7 +129,8 @@ def complete_login(conn: Conn, user: dict, email: str, client: str, previous_tok
     # seulement ; en temps normal, c'est le mot de passe de l'annuaire qui compte.
     taken_over = method == "password" and user.get("provisioned_by") == "ldap"
     if permitted and taken_over and permit_code != "emergency_active":
-        return login_denied(conn, email, client)
+        return login_denied(conn, email, client, reason="directory_account_local_password", method=method,
+                            directory=directory)
     if not permitted:
         conn.execute("INSERT INTO login_attempts (email, client, succeeded) VALUES (%s, %s, false)",
                      (email, client))

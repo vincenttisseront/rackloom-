@@ -43,13 +43,18 @@ def available(conn: Conn) -> bool:
 
 
 def _endpoint(conn: Conn) -> tuple[str, str | None, bool] | None:
+    found = _endpoint_or_reason(conn)
+    return found if isinstance(found, tuple) else None
+
+
+def _endpoint_or_reason(conn: Conn) -> tuple[str, str | None, bool] | str:
     if directory.source(conn) != "ldaps":
-        return None
+        return "directory_not_source"
     row = directory.directory_row(conn)
     cfg = (row or {}).get("config") or {}
     url = cfg.get("url")
     if row is None or not url:
-        return None
+        return "directory_not_configured"
     host, port = ldaps.endpoint(str(url))
     ep = conn.execute(
         "SELECT ca_bundle_pem FROM approved_endpoints WHERE connector_id = %s AND scheme = 'ldaps' "
@@ -57,7 +62,7 @@ def _endpoint(conn: Conn) -> tuple[str, str | None, bool] | None:
         (row["id"], host, port),
     ).fetchone()
     if ep is None:
-        return None
+        return "endpoint_not_approved"
     # ADR-0014 étendu par l'ADR-0017 : seule la valeur false enregistrée désactive la vérification.
     return str(url), ep["ca_bundle_pem"], cfg.get("verify_certificate") is not False
 
@@ -70,27 +75,75 @@ def _target(conn: Conn, user: dict[str, Any]) -> Target | None:
     return Target(user["id"], str(user["email"]), str(user["directory_dn"]), url, ca_pem, verify)
 
 
-def _find(conn: Conn, identifier: str) -> dict[str, Any] | None:
+def candidates(identifier: str) -> tuple[str, list[str]]:
+    """E-mail et identifiants de l'annuaire que la saisie peut désigner. Les habitudes Windows sont acceptées :
+    `DOMAINE\\identifiant` et `identifiant@domaine` (UPN) désignent aussi l'identifiant seul."""
     ident = identifier.strip().lower()
+    logins = [ident]
+    if "\\" in ident:
+        logins.append(ident.rsplit("\\", 1)[1])
+    if "@" in ident:
+        logins.append(ident.split("@", 1)[0])
+    return ident, [x for i, x in enumerate(logins) if x and x not in logins[:i]]
+
+
+def _find(conn: Conn, identifier: str) -> dict[str, Any] | str:
+    ident, logins = candidates(identifier)
     if not ident or len(ident) > 256:
-        return None
+        return "unknown_account"
     rows = conn.execute(
-        "SELECT * FROM users WHERE provisioned_by = 'ldap' AND kind = 'human' AND directory_dn IS NOT NULL "
-        "AND (email = %s OR lower(directory_login) = %s) LIMIT 2",
-        (ident, ident),
+        "SELECT * FROM users WHERE provisioned_by = 'ldap' AND kind = 'human' "
+        "AND (email = %s OR lower(directory_login) = ANY(%s)) LIMIT 3",
+        (ident, logins),
     ).fetchall()
-    # Un identifiant qui désigne deux comptes ne connecte personne.
-    return dict(rows[0]) if len(rows) == 1 else None
+    if not rows:
+        return "unknown_account"
+    # L'e-mail exact prime ; sinon un identifiant qui désigne deux comptes ne connecte personne.
+    exact = [r for r in rows if r["email"] == ident]
+    pick = exact if exact else rows
+    if len(pick) != 1:
+        return "ambiguous_identifier"
+    user = dict(pick[0])
+    if not user.get("directory_dn"):
+        return "directory_dn_missing"
+    return user
 
 
-def prepare(conn: Conn, identifier: str) -> Target | ApiError | None:
-    """Compte de l'annuaire à vérifier par bind, erreur de débit, ou None (connexion locale habituelle)."""
-    user = _find(conn, identifier)
-    if user is None:
+def sync_for_missing_dn(conn: Conn) -> dict[str, Any] | None:
+    """Comptes de l'annuaire importés avant l'ADR-0021 : sans DN, ils ne peuvent pas se connecter. Une
+    synchronisation le recopie ; on la demande au démarrage de l'API et à une tentative de connexion, au plus
+    une fois toutes les 10 minutes."""
+    if directory.source(conn) != "ldaps" or not directory.ldaps_ready(conn):
         return None
+    missing = conn.execute(
+        "SELECT 1 FROM users WHERE provisioned_by = 'ldap' AND kind = 'human' AND status = 'active' "
+        "AND directory_dn IS NULL LIMIT 1"
+    ).fetchone()
+    if missing is None:
+        return None
+    recent = conn.execute(
+        "SELECT 1 FROM jobs WHERE kind = 'directory_sync' AND coalesce(payload->>'dry_run', 'false') = 'false' "
+        "AND coalesce(payload->>'scheduled', 'false') = 'false' AND created_at > now() - interval '10 minutes' LIMIT 1"
+    ).fetchone()
+    if recent is not None:
+        return None
+    return directory.enqueue_sync(conn, dry_run=False, requested_by=None)
+
+
+def prepare(conn: Conn, identifier: str) -> Target | ApiError | str:
+    """Compte de l'annuaire à vérifier par bind, erreur de débit, ou motif (pour l'audit) de ne pas tenter le
+    bind : la connexion locale habituelle s'applique alors."""
+    endpoint = _endpoint_or_reason(conn)
+    if isinstance(endpoint, str):
+        return endpoint
+    user = _find(conn, identifier)
+    if isinstance(user, str):
+        if user == "directory_dn_missing":
+            sync_for_missing_dn(conn)
+        return user
     target = _target(conn, user)
     if target is None:
-        return None
+        return "directory_dn_missing"
     if service.rate_limited(conn, target.email):
         audit.record(conn, actor_type="anonymous", actor_id=None, action="auth.login",
                      outcome="rate_limited", targets={"email": target.email, "method": "ldap"})
@@ -138,5 +191,11 @@ def finish(conn: Conn, target: Target, outcome: Outcome, client: str,
         and not (get_settings().profile == "production" and user["is_demo"])
     )
     if not valid or user is None:
-        return service.login_denied(conn, target.email, client)
+        if not outcome.ok:
+            reason = "directory_rejected_password"
+        elif user is None or user["status"] != "active":
+            reason = "account_disabled"
+        else:
+            reason = "account_changed"
+        return service.login_denied(conn, target.email, client, reason=reason, method="ldap")
     return service.complete_login(conn, dict(user), target.email, client, previous_token, method="ldap")

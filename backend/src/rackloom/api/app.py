@@ -71,7 +71,20 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     if settings.egress_allow_file is not None:
         with get_pool().connection() as conn:
             egress.sync_allowlist(conn)
+    _sync_directory_dns()
     yield
+
+
+def _sync_directory_dns() -> None:
+    """ADR-0021 : après une mise à jour, recopier le DN des comptes de l'annuaire sans attendre l'opérateur."""
+    from ..identity import directory_login
+
+    try:
+        with get_pool().connection() as conn:
+            directory_login.sync_for_missing_dn(conn)
+            conn.commit()
+    except Exception:  # noqa: BLE001 — le démarrage de l'API ne dépend pas de l'annuaire
+        logging.getLogger("rackloom.api").warning("synchronisation de l'annuaire non demandée au démarrage")
 
 
 def create_app() -> FastAPI:

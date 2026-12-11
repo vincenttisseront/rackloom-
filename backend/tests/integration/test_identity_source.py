@@ -662,3 +662,61 @@ def test_connexion_par_mot_de_passe_de_l_annuaire(api, conn, demo, worker_env, w
         dump = json.dumps([r["targets"] for r in conn.execute("SELECT targets FROM audit_log").fetchall()],
                           default=str)
         assert LDAP_PASSWORD not in dump
+
+
+def _denials(conn) -> list[dict]:
+    return [r["targets"] for r in conn.execute(
+        "SELECT targets FROM audit_log WHERE action = 'auth.login' AND outcome = 'denied' ORDER BY id"
+    ).fetchall()]
+
+
+def test_comptes_sans_dn_resynchronises_et_motifs_d_audit(api, conn, demo, worker_env, worker, fake_dir):
+    """Comptes importés avant la 0.7.0 (sans DN) : la tentative de connexion demande une synchronisation, et
+    l'audit dit pourquoi la connexion est refusée, sans rien dire au client."""
+    from conftest import DEMO_PASSWORD
+    from rackloom.identity import directory_login
+
+    admin = api("admin")
+    _configure(admin)
+    fake_dir.entries = [_entry("vtest", "vincent@corp.demo.invalid")]
+    assert admin.put(f"{API}/admin/identity-source", json={"source": "ldaps"}).status_code == 200
+    worker.drain(kinds=["directory_sync"])
+    conn.execute("UPDATE users SET directory_dn = NULL, directory_login = NULL "
+                 "WHERE email = 'vincent@corp.demo.invalid'")
+    conn.commit()
+    conn.execute("UPDATE jobs SET created_at = created_at - interval '1 hour' WHERE kind = 'directory_sync'")
+    conn.commit()
+    before = conn.execute("SELECT count(*) AS n FROM jobs WHERE kind = 'directory_sync'").fetchone()["n"]
+
+    r = _login(api(), "vincent@corp.demo.invalid", "mdp-annuaire")
+    assert r.status_code == 401 and r.json()["code"] == "invalid_credentials"
+    denied = _denials(conn)[-1]
+    assert denied["reason"] == "directory_account_local_password"
+    assert denied["directory"] == "directory_dn_missing"
+    assert conn.execute("SELECT count(*) AS n FROM jobs WHERE kind = 'directory_sync'").fetchone()["n"] == before + 1
+    # Au plus une demande toutes les 10 minutes.
+    _login(api(), "vincent@corp.demo.invalid", "mdp-annuaire")
+    assert directory_login.sync_for_missing_dn(conn) is None
+    assert conn.execute("SELECT count(*) AS n FROM jobs WHERE kind = 'directory_sync'").fetchone()["n"] == before + 1
+    worker.drain(kinds=["directory_sync"])
+    row = conn.execute("SELECT * FROM users WHERE email = 'vincent@corp.demo.invalid'").fetchone()
+    assert row["directory_dn"] == "uid=vtest,ou=people,dc=demo,dc=invalid" and row["directory_login"] == "vtest"
+
+    # Habitudes Windows : DOMAINE\identifiant et identifiant@domaine désignent le même compte.
+    assert directory_login.candidates("CORP\\VTest") == ("corp\\vtest", ["corp\\vtest", "vtest"])
+    assert directory_login.candidates("vtest@corp.demo.invalid")[1] == ["vtest@corp.demo.invalid", "vtest"]
+    for ident in ("CORP\\vtest", "vtest@corp.local"):
+        target = directory_login.prepare(conn, ident)
+        assert isinstance(target, directory_login.Target), (ident, target)
+        assert target.dn == "uid=vtest,ou=people,dc=demo,dc=invalid"
+    # Annuaire injoignable ici : le bind n'est pas tenté en silence, l'erreur est lisible.
+    r = _login(api(), "CORP\\vtest", "mdp-annuaire")
+    assert r.status_code == 503 and r.json()["code"] == "directory_unavailable"
+
+    # Motifs des refus locaux.
+    _login(api(), "personne@demo.invalid", "x")
+    assert _denials(conn)[-1]["reason"] == "unknown_account"
+    _login(api(), "alice@demo.invalid", "faux")
+    assert _denials(conn)[-1]["reason"] == "wrong_password"
+    assert _login(api(), "alice@demo.invalid", DEMO_PASSWORD).status_code == 200
+    assert all("mdp-annuaire" not in json.dumps(d) for d in _denials(conn))

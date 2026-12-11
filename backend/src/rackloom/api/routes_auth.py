@@ -94,13 +94,14 @@ def login(body: LoginBody, request: Request, response: Response) -> dict[str, An
         if isinstance(target, ApiError):
             target.commit = True
             raise target
-        if target is None:
-            result = identity.login(u.conn, body.email, body.password, client, previous_token=previous)
+        if isinstance(target, str):
+            result = identity.login(u.conn, body.email, body.password, client, previous_token=previous,
+                                    directory=None if target == "directory_not_source" else target)
             if isinstance(result, ApiError):
                 result.commit = True
                 raise result
             principal = identity.resolve_session(u.conn, result.token, touch=False)
-    if target is not None:
+    if isinstance(target, directory_login.Target):
         outcome = directory_login.check(target, body.password)
         with unit_of_work(request, anonymous=True) as u:
             result = directory_login.finish(u.conn, target, outcome, client, previous)
