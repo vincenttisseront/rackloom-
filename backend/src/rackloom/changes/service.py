@@ -297,6 +297,19 @@ def submit(conn: Conn, principal: Principal, change_id: UUID, revision_no: int,
                        field=pending[0])
     if change["state"] not in ("draft", "plan_expired"):
         raise ApiError(409, "invalid_state", f"soumission impossible dans l'état « {STATES[change['state']]} »")
+    # ADR-0022 : grille « prêt à déployer » (bloquante si la politique l'exige) et trace du cadrage.
+    from ..intake import readiness as intake_readiness
+    from ..intake import traces as intake_traces
+
+    readiness_view = None
+    env_row = projects.get_environment(conn, change["environment_id"]) if change.get("environment_id") else None
+    if env_row is not None:
+        project_row = _project(conn, change["project_id"])
+        if change["kind"] in ("create", "modify"):
+            readiness_view = intake_readiness.enforce(conn, project_row, env_row)
+        else:
+            readiness_view = intake_readiness.grid(conn, project_row, env_row)
+    intake_traces.record_submission(conn, change, revision_no, readiness_view, principal.user_id)
     _reserve(conn, change, revision)
     dep = _ensure_deployment(conn, change, revision, principal)
     if change["state"] == "draft":

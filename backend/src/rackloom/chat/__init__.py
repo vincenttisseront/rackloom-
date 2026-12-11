@@ -171,7 +171,16 @@ def build_context(conn: Conn, principal: Principal, project: dict[str, Any], nee
         missing.append("/service/template")
     if env and env["lifetime"]["required"] and not current["inputs"].get("lifetime_until"):
         missing.append("/inputs/lifetime_until")
-    return {"services": services, "environments": envs, "need": current, "missing": missing}
+    # ADR-0022 : la fiche projet publiée (du besoin seulement) évite de redemander ce qui est déjà su.
+    from .. import intake
+
+    return {
+        "services": services,
+        "environments": envs,
+        "need": current,
+        "missing": missing,
+        "project_context": intake.chat_summary(conn, project["id"]),
+    }
 
 
 def _target_env(envs: list[dict[str, Any]], slug: str | None) -> dict[str, Any] | None:
@@ -389,6 +398,10 @@ def fake_turn(scenario: str, message: str, context: dict[str, Any], untrusted: l
         usage = re.search(r"\bde (test|recette|démonstration)\b", text)
         if usage and not need["inputs"].get("usage"):
             patch.append({"path": "/inputs/usage", "value": usage.group(1)})
+        elif not need["inputs"].get("usage") and (context.get("project_context") or {}).get("purpose"):
+            # Repris de la fiche projet publiée plutôt que redemandé ; l'humain confirme comme toute suggestion.
+            limit = service["inputs"]["usage"]["max_length"]
+            patch.append({"path": "/inputs/usage", "value": context["project_context"]["purpose"][:limit]})
     missing = [m for m in context["missing"] if not (m == "/service/template" and service)]
     questions = [{"field": m, "text": QUESTIONS[m]} for m in missing[:1]]
     parts = []

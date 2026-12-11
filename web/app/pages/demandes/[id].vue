@@ -384,6 +384,7 @@ async function syncItsm() {
       <div>
         <DeliveryEstimate :estimate="estimate" />
         <HandoffPanel :change-id="id" />
+        <IntakeTrace :change-id="id" />
         <EventTimeline :events="events" :live="stream.connected.value && !finished" />
         <section class="card" data-testid="diagnostic-pack" aria-labelledby="diag-title">
           <h2 id="diag-title">Dossier de diagnostic</h2>

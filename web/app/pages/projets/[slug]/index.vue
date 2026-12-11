@@ -130,6 +130,7 @@ function envChanged(updated: any) {
         <p v-if="project" class="small muted">Code {{ project.code }} · référent {{ project.referent }}</p>
       </div>
       <div class="actions">
+        <NuxtLink class="button" :to="`/projets/${slug}/cadrage`" data-testid="open-cadrage">Cadrage du projet</NuxtLink>
         <NuxtLink
           v-if="project?.roles.includes('operator')"
           class="button"
