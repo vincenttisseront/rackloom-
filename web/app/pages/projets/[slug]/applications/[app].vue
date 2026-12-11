@@ -1,0 +1,724 @@
+<script setup lang="ts">
+// Application conteneurisée (ADR-0022, vague 2). Trois parcours guidés :
+//  1. définir l'application (besoin seulement) puis comparer avec l'instantané avant de publier ;
+//  2. livrer une version : rendu technique du serveur, instantané de ce qui tourne, demande approuvée ;
+//  3. revenir en arrière : nouvelle version ou nouvelle livraison préremplie, jamais une réécriture.
+// Le serveur revalide chaque saisie et refuse toute valeur technique (locked_field).
+const route = useRoute()
+const api = useApi()
+const slug = computed(() => String(route.params.slug))
+const appSlug = computed(() => String(route.params.app))
+const isNew = computed(() => appSlug.value === 'nouvelle')
+
+const data = ref<any | null>(null)
+const schema = ref<any | null>(null)
+const environments = ref<any[]>([])
+const declaredExposure = ref<string | null>(null)
+const error = ref<string | null>(null)
+const errorField = ref<string | null>(null)
+const notice = ref<string | null>(null)
+const busy = ref(false)
+
+// --- Définition --------------------------------------------------------------------------------
+const newSlug = ref('')
+const form = reactive<any>({
+  title: '', image: '', container_port: 8080, health_path: '/', size: 'small', exposure: '',
+  env: [] as { name: string; value: string }[], secrets: [] as string[], volumes: [] as { name: string; mount_path: string }[],
+})
+const step = ref(0)
+const preview = ref<any | null>(null)
+const reason = ref('')
+const detail = ref<any | null>(null)
+const restoring = ref<any | null>(null)
+
+const defSteps = computed<any[]>(() => schema.value?.steps || [])
+const steps = computed(() => [...defSteps.value.map((s: any) => ({ id: s.id, title: s.title })), { id: 'verifier', title: 'Vérifier et publier' }])
+const isReview = computed(() => step.value === steps.value.length - 1)
+const stepId = computed(() => steps.value[step.value]?.id)
+const exposureHelp: Record<string, string> = {
+  none: 'Aucune route : l’application n’est joignable que par les autres conteneurs du projet.',
+  internal: 'Réseaux privés de l’entreprise, HTTPS avec un certificat de l’AC interne.',
+  partner: 'Réseaux partenaires déclarés par la politique de l’environnement, débit limité.',
+  public: 'Internet : exige une fiche projet « Internet » et l’autorisation de la politique.',
+}
+const exposureRank: Record<string, number> = { none: 0, internal: 1, partner: 2, public: 3 }
+function compatible(level: string): boolean {
+  if (!declaredExposure.value) return false
+  return (exposureRank[level] ?? 9) <= (exposureRank[declaredExposure.value] ?? -1)
+}
+function n(i: string | number): number {
+  return Number(i) + 1
+}
+const canEdit = computed(() => (isNew.value ? schema.value && data.value?.can_edit !== false : data.value?.can_edit))
+
+function fill(def: any | null) {
+  form.title = def?.title || ''
+  form.image = def?.image || ''
+  form.container_port = def?.container_port ?? 8080
+  form.health_path = def?.health_path || '/'
+  form.size = def?.size || 'small'
+  form.exposure = def?.exposure || ''
+  form.env = (def?.env || []).map((e: any) => ({ ...e }))
+  form.secrets = [...(def?.secrets || [])]
+  form.volumes = (def?.volumes || []).map((v: any) => ({ ...v }))
+}
+
+function definition(): Record<string, any> {
+  return {
+    title: form.title,
+    image: form.image.trim(),
+    container_port: Number(form.container_port),
+    health_path: form.health_path || '/',
+    size: form.size,
+    exposure: form.exposure || null,
+    env: form.env.filter((e: any) => e.name || e.value),
+    secrets: form.secrets.filter((s: string) => s),
+    volumes: form.volumes.filter((v: any) => v.name || v.mount_path),
+  }
+}
+
+async function load() {
+  const [ctx, list] = await Promise.all([
+    api.get(`/projects/${slug.value}/context`).catch(() => null),
+    api.get(`/projects/${slug.value}/apps`),
+  ])
+  declaredExposure.value = ctx?.current?.context?.exposure || null
+  schema.value = list.schema
+  environments.value = list.environments
+  if (isNew.value) {
+    data.value = { can_edit: list.can_edit, project: list.project }
+    return
+  }
+  data.value = await api.get(`/projects/${slug.value}/apps/${appSlug.value}`)
+  fill(data.value.current?.definition || null)
+  if (!rel.environment) rel.environment = environments.value.find((e: any) => e.hosts)?.slug || environments.value[0]?.slug || ''
+}
+
+onMounted(async () => {
+  try {
+    await load()
+  } catch (e) {
+    error.value = errorText(e)
+  }
+})
+
+function stepOfField(field: string | null | undefined): number {
+  const key = (field || '').split('/')[1] || ''
+  if (key === 'slug') return 0
+  const i = defSteps.value.findIndex((s: any) => s.fields.includes(key))
+  return i < 0 ? step.value : i
+}
+
+async function next() {
+  error.value = null
+  errorField.value = null
+  if (step.value < steps.value.length - 2) {
+    step.value += 1
+    return
+  }
+  busy.value = true
+  try {
+    preview.value = await api.post(`/projects/${slug.value}/apps/preview`, {
+      slug: isNew.value ? newSlug.value : appSlug.value,
+      definition: definition(),
+    })
+    step.value = steps.value.length - 1
+  } catch (e: any) {
+    error.value = errorText(e)
+    errorField.value = e?.field || null
+    step.value = stepOfField(e?.field)
+  } finally {
+    busy.value = false
+  }
+}
+
+async function publish() {
+  if (!preview.value) return
+  busy.value = true
+  error.value = null
+  try {
+    const target = isNew.value ? newSlug.value : appSlug.value
+    const row = await api.post(`/projects/${slug.value}/apps`, {
+      slug: target,
+      definition: definition(),
+      reason: reason.value,
+      expected_version: preview.value.snapshot?.version ?? 0,
+    })
+    reason.value = ''
+    preview.value = null
+    step.value = 0
+    if (isNew.value) {
+      await navigateTo(`/projets/${slug.value}/applications/${target}`)
+      return
+    }
+    notice.value = row.previous_version
+      ? `Version ${row.version} publiée. L’instantané de la version ${row.previous_version} reste consultable et rétablissable.`
+      : `Version ${row.version} publiée.`
+    await load()
+  } catch (e: any) {
+    error.value = errorText(e)
+    if (e?.code === 'stale_snapshot') {
+      preview.value = await api.post(`/projects/${slug.value}/apps/preview`, { slug: appSlug.value, definition: definition() }).catch(() => null)
+    }
+  } finally {
+    busy.value = false
+  }
+}
+
+async function openVersion(v: number) {
+  try {
+    detail.value = await api.get(`/projects/${slug.value}/apps/${appSlug.value}/versions/${v}`)
+  } catch (e) {
+    error.value = errorText(e)
+  }
+}
+
+async function prepareRestore(v: number) {
+  error.value = null
+  try {
+    const old = await api.get(`/projects/${slug.value}/apps/${appSlug.value}/versions/${v}`)
+    const cmp = await api.post(`/projects/${slug.value}/apps/preview`, { slug: appSlug.value, definition: old.version.definition })
+    restoring.value = { version: v, preview: cmp, reason: '' }
+  } catch (e) {
+    error.value = errorText(e)
+  }
+}
+
+async function confirmRestore() {
+  if (!restoring.value) return
+  busy.value = true
+  error.value = null
+  try {
+    const row = await api.post(`/projects/${slug.value}/apps/${appSlug.value}/restore`, {
+      version: restoring.value.version,
+      reason: restoring.value.reason,
+      expected_version: restoring.value.preview.snapshot?.version ?? 0,
+    })
+    notice.value = `Version ${restoring.value.version} rétablie : nouvelle version ${row.version}. Livrez-la pour qu’elle tourne.`
+    restoring.value = null
+    await load()
+  } catch (e) {
+    error.value = errorText(e)
+  } finally {
+    busy.value = false
+  }
+}
+
+// --- Secrets -----------------------------------------------------------------------------------
+const secretValues = reactive<Record<string, string>>({})
+async function sealSecret(name: string) {
+  busy.value = true
+  error.value = null
+  try {
+    const r = await api.put(`/projects/${slug.value}/apps/${appSlug.value}/secrets/${name}`, { value: secretValues[name] || '' })
+    secretValues[name] = ''
+    notice.value = r.replaced ? `Valeur de ${name} remplacée et scellée.` : `Valeur de ${name} scellée.`
+    await load()
+  } catch (e) {
+    error.value = errorText(e)
+  } finally {
+    busy.value = false
+  }
+}
+
+// --- Livraison ---------------------------------------------------------------------------------
+const relSteps = [
+  { id: 'cible', title: 'Version et cible' },
+  { id: 'rendu', title: 'Rendu et instantané' },
+  { id: 'demande', title: 'Demande' },
+]
+const relStep = ref(0)
+const rel = reactive<any>({ environment: '', version: null as number | null, host: '', rollback_of: null as string | null, reason: '' })
+const relPreview = ref<any | null>(null)
+const relResult = ref<any | null>(null)
+const openFile = ref<string | null>(null)
+
+const sourceOf = computed<Record<string, string>>(() =>
+  Object.fromEntries((relPreview.value?.rendered?.values || []).map((v: any) => [v.key, v.source])),
+)
+
+async function previewRelease() {
+  busy.value = true
+  error.value = null
+  try {
+    relPreview.value = await api.post(`/projects/${slug.value}/apps/${appSlug.value}/release-preview`, {
+      environment: rel.environment,
+      ...(rel.version ? { version: rel.version } : {}),
+      ...(rel.host ? { host_deployment_id: rel.host } : {}),
+    })
+    if (!rel.host && relPreview.value.host) rel.host = relPreview.value.host.deployment_id
+    relStep.value = 1
+  } catch (e) {
+    error.value = errorText(e)
+  } finally {
+    busy.value = false
+  }
+}
+
+async function createRelease() {
+  if (!relPreview.value) return
+  busy.value = true
+  error.value = null
+  try {
+    relResult.value = await api.post(`/projects/${slug.value}/apps/${appSlug.value}/releases`, {
+      environment: rel.environment,
+      version: relPreview.value.version,
+      host_deployment_id: rel.host || relPreview.value.host?.deployment_id,
+      reason: rel.reason,
+      expected_digest: relPreview.value.digest,
+      ...(rel.rollback_of ? { rollback_of: rel.rollback_of } : {}),
+    })
+    relStep.value = 2
+    await load()
+  } catch (e: any) {
+    error.value = errorText(e)
+    if (e?.code === 'stale_snapshot') await previewRelease()
+  } finally {
+    busy.value = false
+  }
+}
+
+function startRollback(r: any) {
+  rel.environment = r.environment
+  rel.version = r.target_version
+  rel.host = r.host_deployment_id
+  rel.rollback_of = r.target_release_id
+  rel.reason = `Retour à la version ${r.target_version}`
+  relStep.value = 0
+  relPreview.value = null
+  relResult.value = null
+  document.getElementById('release-title')?.scrollIntoView({ behavior: 'smooth' })
+}
+
+function resetRelease() {
+  relStep.value = 0
+  relPreview.value = null
+  relResult.value = null
+  rel.rollback_of = null
+  rel.version = null
+  rel.reason = ''
+}
+
+const changeLabels: Record<string, string> = { added: 'Ajouté', removed: 'Retiré', modified: 'Modifié', unchanged: 'Inchangé' }
+const changeTone: Record<string, string> = { added: 'ok', removed: 'bad', modified: 'warn', unchanged: 'neutral' }
+const stateTone: Record<string, string> = { planned: 'info', approved: 'info', deployed: 'ok', failed: 'bad', cancelled: 'neutral', superseded: 'neutral' }
+</script>
+
+<template>
+  <div>
+    <div class="page-head">
+      <div>
+        <div class="crumbs">
+          <NuxtLink to="/">Accueil</NuxtLink> ›
+          <NuxtLink :to="`/projets/${slug}`">{{ data?.project?.name || slug }}</NuxtLink> ›
+          <NuxtLink :to="`/projets/${slug}/applications`">Applications</NuxtLink> ›
+          {{ isNew ? 'Nouvelle' : (data?.summary?.title || appSlug) }}
+        </div>
+        <h1>{{ isNew ? 'Nouvelle application conteneurisée' : (data?.summary?.title || appSlug) }}</h1>
+        <p v-if="!isNew && data?.current" class="small muted">
+          <span class="mono">{{ appSlug }}</span> · version {{ data.current.version }} · image
+          <span class="mono">{{ data.current.image_short }}</span>
+        </p>
+      </div>
+    </div>
+
+    <div v-if="error" class="banner bad" role="alert" data-testid="app-error">{{ error }}</div>
+    <div v-if="notice" class="banner ok" role="status" data-testid="app-notice">{{ notice }}</div>
+
+    <div class="grid-main">
+      <section class="card" aria-labelledby="def-title" data-testid="app-wizard">
+        <h2 id="def-title">{{ isNew ? 'Assistant de définition' : 'Modifier la définition' }}</h2>
+        <p v-if="data && !canEdit" class="banner info">
+          Lecture seule : le référent, les opérateurs et les administrateurs du projet modifient une application.
+        </p>
+        <template v-if="schema && canEdit">
+          <WizardSteps :steps="steps" :current="step" label="Étapes de la définition" @go="i => (step = i)" />
+
+          <div v-if="!isReview" :data-testid="`app-step-${stepId}`">
+            <div class="question">
+              <div class="q-main">
+                <template v-if="stepId === 'image'">
+                  <template v-if="isNew">
+                    <label for="a-slug" class="q-label">Identifiant de l’application <span class="small muted">(requis)</span></label>
+                    <input id="a-slug" v-model="newSlug" type="text" maxlength="31" placeholder="portail" data-testid="app-slug" :class="{ invalid: errorField === '/slug' }">
+                  </template>
+                  <label for="a-title" class="q-label">Nom affiché <span class="small muted">(requis)</span></label>
+                  <input id="a-title" v-model="form.title" type="text" maxlength="80" data-testid="app-title">
+                  <label for="a-image" class="q-label">Image épinglée par empreinte <span class="small muted">(requis)</span></label>
+                  <input
+                    id="a-image" v-model="form.image" type="text" class="mono" data-testid="app-image"
+                    placeholder="registry.demo.invalid/equipe/app:1.4.2@sha256:…" :class="{ invalid: errorField === '/image' }"
+                  >
+                </template>
+
+                <template v-else-if="stepId === 'service'">
+                  <label for="a-port" class="q-label">Port d’écoute de l’application (dans le conteneur)</label>
+                  <input id="a-port" v-model.number="form.container_port" type="number" min="1" max="65535" data-testid="app-port">
+                  <label for="a-health" class="q-label">Chemin de santé</label>
+                  <input id="a-health" v-model="form.health_path" type="text" placeholder="/healthz" data-testid="app-health">
+                  <fieldset class="checks">
+                    <legend class="q-label">Taille</legend>
+                    <label v-for="s in schema.sizes" :key="s.value" class="check">
+                      <input v-model="form.size" type="radio" :value="s.value" :data-testid="`app-size-${s.value}`"> {{ s.label }}
+                    </label>
+                  </fieldset>
+                </template>
+
+                <template v-else-if="stepId === 'exposition'">
+                  <p class="small">
+                    Fiche du projet :
+                    <strong v-if="declaredExposure">exposition « {{ schema.exposures.find((x: any) => x.value === declaredExposure)?.label }} »</strong>
+                    <span v-else class="badge warn">fiche non publiée</span>
+                  </p>
+                  <table class="choice-table">
+                    <thead><tr><th scope="col">Choix</th><th scope="col">Qui peut joindre l’application</th><th scope="col">Fiche</th></tr></thead>
+                    <tbody>
+                      <tr v-for="x in schema.exposures" :key="x.value" :class="{ chosen: form.exposure === x.value }">
+                        <td>
+                          <label class="check">
+                            <input v-model="form.exposure" type="radio" name="exposure" :value="x.value" :data-testid="`app-exposure-${x.value}`">
+                            {{ x.label }}
+                          </label>
+                        </td>
+                        <td class="small">{{ exposureHelp[x.value] }}</td>
+                        <td>
+                          <span
+                            v-if="x.value !== 'none'" class="badge"
+                            :class="compatible(x.value) ? 'ok' : 'warn'"
+                          >{{ compatible(x.value) ? 'Compatible' : 'Dépasse la fiche' }}</span>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </template>
+
+                <template v-else-if="stepId === 'configuration'">
+                  <h3 class="q-label">Variables de configuration (non secrètes)</h3>
+                  <table class="edit-table" data-testid="app-env">
+                    <thead><tr><th scope="col">Nom</th><th scope="col">Valeur</th><th scope="col"><span class="sr-only">Retirer</span></th></tr></thead>
+                    <tbody>
+                      <tr v-for="(e, i) in form.env" :key="i" :class="{ invalid: errorField?.startsWith(`/env/${i}`) }">
+                        <td><input v-model="e.name" type="text" class="mono" :aria-label="`Nom de la variable ${n(i)}`" :data-testid="`app-env-name-${i}`"></td>
+                        <td><input v-model="e.value" type="text" :aria-label="`Valeur de la variable ${n(i)}`" :data-testid="`app-env-value-${i}`"></td>
+                        <td><button type="button" :aria-label="`Retirer la variable ${n(i)}`" @click="form.env.splice(i, 1)">Retirer</button></td>
+                      </tr>
+                    </tbody>
+                  </table>
+                  <button type="button" data-testid="app-env-add" @click="form.env.push({ name: '', value: '' })">Ajouter une variable</button>
+                  <h3 class="q-label">Secrets attendus (nom seulement)</h3>
+                  <table class="edit-table" data-testid="app-secrets">
+                    <thead><tr><th scope="col">Nom</th><th scope="col">Dans le conteneur</th><th scope="col"><span class="sr-only">Retirer</span></th></tr></thead>
+                    <tbody>
+                      <tr v-for="(s, i) in form.secrets" :key="i" :class="{ invalid: errorField === `/secrets/${i}` }">
+                        <td><input v-model="form.secrets[i]" type="text" class="mono" :aria-label="`Nom du secret ${n(i)}`" :data-testid="`app-secret-${i}`"></td>
+                        <td class="small mono">{{ s ? `${s}_FILE=/run/secrets/${s.toLowerCase()}` : '—' }}</td>
+                        <td><button type="button" :aria-label="`Retirer le secret ${n(i)}`" @click="form.secrets.splice(i, 1)">Retirer</button></td>
+                      </tr>
+                    </tbody>
+                  </table>
+                  <button type="button" data-testid="app-secret-add" @click="form.secrets.push('')">Déclarer un secret</button>
+                </template>
+
+                <template v-else-if="stepId === 'donnees'">
+                  <table class="edit-table" data-testid="app-volumes">
+                    <thead><tr><th scope="col">Nom</th><th scope="col">Répertoire dans le conteneur</th><th scope="col"><span class="sr-only">Retirer</span></th></tr></thead>
+                    <tbody>
+                      <tr v-for="(v, i) in form.volumes" :key="i" :class="{ invalid: errorField?.startsWith(`/volumes/${i}`) }">
+                        <td><input v-model="v.name" type="text" class="mono" :aria-label="`Nom de la donnée ${n(i)}`" :data-testid="`app-volume-name-${i}`"></td>
+                        <td><input v-model="v.mount_path" type="text" class="mono" placeholder="/var/lib/app" :aria-label="`Répertoire ${n(i)}`" :data-testid="`app-volume-path-${i}`"></td>
+                        <td><button type="button" :aria-label="`Retirer la donnée ${n(i)}`" @click="form.volumes.splice(i, 1)">Retirer</button></td>
+                      </tr>
+                    </tbody>
+                  </table>
+                  <button type="button" data-testid="app-volume-add" @click="form.volumes.push({ name: '', mount_path: '' })">Ajouter une donnée conservée</button>
+                </template>
+              </div>
+              <aside class="q-help" :aria-label="`Accompagnement : ${steps[step]?.title}`">
+                <p class="small">{{ defSteps[step]?.help }}</p>
+              </aside>
+            </div>
+          </div>
+
+          <div v-else data-testid="app-step-verifier">
+            <template v-if="preview">
+              <div class="banner info" data-testid="app-snapshot-banner">
+                <template v-if="preview.snapshot">
+                  Instantané avant modification : version {{ preview.snapshot.version }} du
+                  {{ dateTime(preview.snapshot.created_at) }}, empreinte <span class="mono">{{ preview.snapshot.digest.slice(0, 12) }}</span>.
+                  Il reste consultable et rétablissable après la publication.
+                </template>
+                <template v-else>Première version de l’application : aucun instantané antérieur.</template>
+              </div>
+              <p><strong>{{ preview.changed }}</strong> champ(s) modifié(s). Publier ne livre rien : la livraison est une demande à part.</p>
+              <CompareTable :rows="preview.rows" testid="app-compare" />
+              <label for="app-reason" class="q-label reason-label">Motif de la modification</label>
+              <input id="app-reason" v-model="reason" type="text" maxlength="500" placeholder="Ex. : nouvelle image 1.4.3" data-testid="app-reason">
+            </template>
+          </div>
+
+          <div class="actions wizard-actions">
+            <button type="button" :disabled="step === 0 || busy" data-testid="app-prev" @click="step -= 1">Précédent</button>
+            <button v-if="!isReview" type="button" class="primary" :disabled="busy" data-testid="app-next" @click="next">
+              {{ step === steps.length - 2 ? 'Comparer avec la version actuelle' : 'Suivant' }}
+            </button>
+            <button
+              v-else type="button" class="primary" :disabled="busy || !preview || !reason.trim() || preview.changed === 0"
+              data-testid="app-publish" @click="publish"
+            >Publier la nouvelle version</button>
+          </div>
+        </template>
+      </section>
+
+      <div v-if="!isNew">
+        <section class="card" aria-labelledby="cur-title" data-testid="app-current">
+          <h2 id="cur-title">Version en vigueur</h2>
+          <p v-if="!data?.current" class="empty">Aucune version publiée.</p>
+          <template v-else>
+            <p class="small muted">Version {{ data.current.version }} · {{ dateTime(data.current.created_at) }} · {{ data.current.author || '—' }}</p>
+            <table>
+              <tbody>
+                <tr v-for="r in data.current.table" :key="r.field">
+                  <th scope="row">{{ r.label }}</th>
+                  <td :class="{ mono: r.field === 'image' }">{{ r.value }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </template>
+        </section>
+
+        <section class="card" aria-labelledby="sec-title" data-testid="app-secrets-status">
+          <h2 id="sec-title">Secrets</h2>
+          <p class="small muted">Une valeur scellée n’est jamais relue ni réaffichée ; elle est remise au conteneur sous forme de fichier.</p>
+          <p v-if="!data?.secrets?.length" class="empty">Aucun secret déclaré.</p>
+          <table v-else>
+            <thead><tr><th scope="col">Secret</th><th scope="col">État</th><th v-if="data.can_edit" scope="col">Nouvelle valeur</th></tr></thead>
+            <tbody>
+              <tr v-for="s in data.secrets" :key="s.name" :data-testid="`secret-${s.name}`">
+                <th scope="row" class="mono">{{ s.name }}</th>
+                <td><span class="badge" :class="s.present ? 'ok' : 'warn'">{{ s.present ? 'Scellé' : 'Manquant' }}</span></td>
+                <td v-if="data.can_edit" class="secret-cell">
+                  <input
+                    v-model="secretValues[s.name]" type="password" autocomplete="new-password"
+                    :aria-label="`Valeur de ${s.name}`" :data-testid="`secret-input-${s.name}`"
+                  >
+                  <button type="button" :disabled="busy || !secretValues[s.name]" :data-testid="`secret-seal-${s.name}`" @click="sealSecret(s.name)">Sceller</button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+      </div>
+    </div>
+
+    <template v-if="!isNew && data?.current">
+      <section class="card" aria-labelledby="release-title" data-testid="release-wizard">
+        <h2 id="release-title">{{ rel.rollback_of ? `Revenir à la version ${rel.version}` : 'Livrer une version' }}</h2>
+        <WizardSteps :steps="relSteps" :current="relStep" label="Étapes de la livraison" @go="i => (relStep = i)" />
+
+        <div v-if="relStep === 0" class="question" data-testid="release-step-cible">
+          <div class="q-main">
+            <label for="r-env" class="q-label">Environnement</label>
+            <select id="r-env" v-model="rel.environment" data-testid="release-env" @change="rel.host = ''">
+              <option v-for="e in environments" :key="e.slug" :value="e.slug">{{ e.name }} ({{ e.hosts }} hôte{{ e.hosts > 1 ? 's' : '' }})</option>
+            </select>
+            <label for="r-version" class="q-label">Version</label>
+            <select id="r-version" v-model="rel.version" data-testid="release-version">
+              <option :value="null">Version en vigueur (v{{ data.current.version }})</option>
+              <option v-for="v in data.versions" :key="v.version" :value="v.version">v{{ v.version }} · {{ v.image }}</option>
+            </select>
+          </div>
+          <aside class="q-help" aria-label="Accompagnement : version et cible">
+            <p class="small">
+              Rackloom calcule le rendu (Compose, route Traefik, nom d’hôte) pour l’environnement choisi et le compare
+              à ce qui tourne. Rien n’est écrit avant la demande, et rien n’est exécuté avant l’approbation.
+            </p>
+          </aside>
+        </div>
+
+        <div v-else-if="relStep === 1 && relPreview" data-testid="release-step-rendu">
+          <div v-if="relPreview.blocked.length" class="banner bad" role="alert" data-testid="release-blocked">
+            <p><strong>Livraison bloquée</strong> : corrigez d’abord ces points.</p>
+            <ul>
+              <li v-for="b in relPreview.blocked" :key="b.code" :data-testid="`blocked-${b.code}`">{{ b.message }}</li>
+            </ul>
+          </div>
+          <div class="banner info" data-testid="release-snapshot-banner">
+            <template v-if="relPreview.snapshot">
+              Instantané avant modification : la version {{ relPreview.snapshot.app_version }} tourne depuis le
+              {{ dateTime(relPreview.snapshot.deployed_at) }} (empreinte <span class="mono">{{ relPreview.snapshot.digest.slice(0, 12) }}</span>).
+              Il est figé dans la demande et sert au retour en arrière.
+            </template>
+            <template v-else>Rien ne tourne encore dans {{ relPreview.environment.name }} : première livraison.</template>
+          </div>
+          <p class="small">
+            Hôte : <strong>{{ relPreview.host?.label || '—' }}</strong>&nbsp;<span v-if="relPreview.host" class="muted">({{ relPreview.host.template }})</span>
+            · <SimBadge :label="'Exécution simulée'" :title="relPreview.execution.label" />
+            · <span class="badge neutral" :title="relPreview.dns.label">DNS non disponible</span>
+          </p>
+
+          <h3>Ce qui change dans la définition</h3>
+          <CompareTable :rows="relPreview.definition_rows" only-changed testid="release-def-compare" />
+
+          <h3>Valeurs techniques choisies par Rackloom</h3>
+          <table data-testid="release-values">
+            <thead><tr><th scope="col">Valeur</th><th scope="col">Avant (instantané)</th><th scope="col">Après</th><th scope="col">Choisie par</th><th scope="col">Changement</th></tr></thead>
+            <tbody>
+              <tr v-for="v in relPreview.value_rows" :key="v.field" :class="{ changed: v.change !== 'unchanged' }" :data-testid="`value-${v.field}`">
+                <th scope="row">{{ v.label }}</th>
+                <td class="mono small">{{ v.before }}</td>
+                <td class="mono small">{{ v.after }}</td>
+                <td class="small">{{ sourceOf[v.field] || '—' }}</td>
+                <td><span class="badge" :class="changeTone[v.change]">{{ changeLabels[v.change] }}</span></td>
+              </tr>
+            </tbody>
+          </table>
+
+          <h3>Fichiers rendus (lecture seule)</h3>
+          <table data-testid="release-files">
+            <thead><tr><th scope="col">Fichier</th><th scope="col">Empreinte avant</th><th scope="col">Empreinte après</th><th scope="col">Changement</th><th scope="col"><span class="sr-only">Contenu</span></th></tr></thead>
+            <tbody>
+              <tr v-for="f in relPreview.file_rows" :key="f.path">
+                <th scope="row" class="mono small">{{ f.path }}</th>
+                <td class="mono small">{{ f.before_sha256?.slice(0, 12) || '—' }}</td>
+                <td class="mono small">{{ f.after_sha256?.slice(0, 12) || '—' }}</td>
+                <td><span class="badge" :class="changeTone[f.change]">{{ changeLabels[f.change] }}</span></td>
+                <td><button type="button" :data-testid="`show-file-${f.path}`" @click="openFile = openFile === f.path ? null : f.path">{{ openFile === f.path ? 'Masquer' : 'Voir' }}</button></td>
+              </tr>
+            </tbody>
+          </table>
+          <pre v-if="openFile" class="file-view" data-testid="release-file-content">{{ relPreview.rendered.files.find((f: any) => f.path === openFile)?.content }}</pre>
+          <p class="small muted">Empreinte du rendu : <span class="mono">{{ relPreview.digest }}</span>. C’est elle que l’approbation engage.</p>
+
+          <label for="r-reason" class="q-label reason-label">Motif de la livraison</label>
+          <input id="r-reason" v-model="rel.reason" type="text" maxlength="500" placeholder="Ex. : mise en service" data-testid="release-reason">
+        </div>
+
+        <div v-else-if="relStep === 2 && relResult" class="banner ok" data-testid="release-created">
+          Demande ouverte pour livrer la version {{ relResult.app_version }} :
+          <NuxtLink :to="`/demandes/${relResult.change_id}`" data-testid="release-change-link">ouvrir la demande</NuxtLink>
+          pour la soumettre au plan et à l’approbation.
+        </div>
+
+        <div class="actions wizard-actions">
+          <button type="button" :disabled="relStep === 0 || busy" @click="relStep === 2 ? resetRelease() : (relStep -= 1)">
+            {{ relStep === 2 ? 'Nouvelle livraison' : 'Précédent' }}
+          </button>
+          <button v-if="relStep === 0" type="button" class="primary" :disabled="busy || !rel.environment" data-testid="release-preview" @click="previewRelease">
+            Calculer le rendu et comparer
+          </button>
+          <button
+            v-else-if="relStep === 1" type="button" class="primary"
+            :disabled="busy || !relPreview || relPreview.blocked.length > 0 || !rel.reason.trim()"
+            data-testid="release-create" @click="createRelease"
+          >Créer la demande de livraison</button>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="rel-hist-title" data-testid="releases-history">
+        <h2 id="rel-hist-title">Livraisons</h2>
+        <div v-if="data.rollbacks?.length" class="rollbacks">
+          <div v-for="r in data.rollbacks" :key="r.environment" class="banner info">
+            {{ r.environment }} : la version {{ r.running_version }} tourne ; la version {{ r.target_version }} tournait avant.
+            <button type="button" :data-testid="`rollback-${r.environment}`" @click="startRollback(r)">Revenir à la version {{ r.target_version }}</button>
+          </div>
+        </div>
+        <p v-if="!data.releases.length" class="empty">Aucune livraison.</p>
+        <table v-else>
+          <thead>
+            <tr>
+              <th scope="col">Date</th><th scope="col">Version</th><th scope="col">Environnement</th><th scope="col">Nom d’hôte</th>
+              <th scope="col">État</th><th scope="col">Empreinte</th><th scope="col">Demande</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="r in data.releases" :key="r.id" :data-testid="`release-${r.app_version}-${r.state}`">
+              <td class="small">{{ dateTime(r.created_at) }}</td>
+              <td>v{{ r.app_version }}<span v-if="r.rollback_of" class="small muted"> (retour)</span></td>
+              <td>{{ r.environment?.name }}</td>
+              <td class="mono small">{{ r.hostname || '—' }}</td>
+              <td><span class="badge" :class="stateTone[r.state]">{{ r.state_label }}</span> <SimBadge v-if="r.simulated && r.state === 'deployed'" /></td>
+              <td class="mono small">{{ r.rendered_digest.slice(0, 12) }}</td>
+              <td><NuxtLink v-if="r.change_id" :to="`/demandes/${r.change_id}`">Ouvrir</NuxtLink></td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="card" aria-labelledby="ver-title" data-testid="app-history">
+        <h2 id="ver-title">Historique des versions</h2>
+        <table>
+          <thead>
+            <tr><th scope="col">Version</th><th scope="col">Date</th><th scope="col">Auteur</th><th scope="col">Image</th><th scope="col">Motif</th><th scope="col">Actions</th></tr>
+          </thead>
+          <tbody>
+            <tr v-for="v in data.versions" :key="v.version" :data-testid="`app-version-${v.version}`">
+              <td>{{ v.version }}<span v-if="v.restored_from" class="small muted"> (retour à {{ v.restored_from }})</span></td>
+              <td class="small">{{ dateTime(v.created_at) }}</td>
+              <td>{{ v.author || '—' }}</td>
+              <td class="mono small">{{ v.image }}</td>
+              <td>{{ v.reason }}</td>
+              <td class="actions">
+                <button type="button" :data-testid="`app-open-version-${v.version}`" @click="openVersion(v.version)">Voir les changements</button>
+                <button
+                  v-if="data.can_edit && v.version !== data.current?.version" type="button"
+                  :data-testid="`app-restore-version-${v.version}`" @click="prepareRestore(v.version)"
+                >Revenir à cette version</button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <div v-if="detail" class="sub" data-testid="app-version-detail">
+          <h3>Version {{ detail.version.version }} : changements par rapport à l’instantané précédent</h3>
+          <CompareTable :rows="detail.rows" only-changed testid="app-version-compare" />
+          <button type="button" @click="detail = null">Fermer</button>
+        </div>
+        <div v-if="restoring" class="sub" data-testid="app-restore-preview">
+          <h3>Revenir à la version {{ restoring.version }}</h3>
+          <p class="small muted">
+            Instantané avant modification : version {{ restoring.preview.snapshot?.version }}. Le retour crée une nouvelle
+            version ; il faudra ensuite la livrer.
+          </p>
+          <CompareTable :rows="restoring.preview.rows" only-changed testid="app-restore-compare" />
+          <label for="app-restore-reason" class="q-label">Motif</label>
+          <input id="app-restore-reason" v-model="restoring.reason" type="text" maxlength="500" data-testid="app-restore-reason">
+          <div class="actions">
+            <button type="button" @click="restoring = null">Annuler</button>
+            <button
+              type="button" class="primary" :disabled="busy || !restoring.reason.trim() || restoring.preview.changed === 0"
+              data-testid="app-restore-confirm" @click="confirmRestore"
+            >Confirmer le retour</button>
+          </div>
+        </div>
+      </section>
+    </template>
+  </div>
+</template>
+
+<style scoped>
+.question { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 1rem; padding: 0.85rem 0; border-top: 1px solid var(--border); }
+.q-label { display: block; font-weight: 500; margin: 0.6rem 0 0.35rem; }
+.q-main { min-width: 0; overflow-x: auto; }
+.q-main > input, .q-main select { width: 100%; max-width: 100%; }
+.q-main input[type='radio'] { width: auto; margin: 0; }
+.q-help { background: var(--surface-2); border-radius: var(--radius); padding: 0.6rem 0.8rem; align-self: start; }
+.q-help p { margin: 0 0 0.3rem; }
+.checks { border: none; padding: 0; margin: 0.6rem 0 0; display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; }
+.check { display: inline-flex; align-items: center; gap: 0.35rem; }
+.edit-table input { width: 100%; min-width: 9rem; }
+.grid-main > * { min-width: 0; }
+td { overflow-wrap: anywhere; }
+thead th { white-space: nowrap; }
+.edit-table { margin-bottom: 0.5rem; }
+tr.invalid td, input.invalid { box-shadow: inset 3px 0 0 var(--bad); }
+.choice-table tr.chosen td { background: var(--surface-2); }
+tr.changed th, tr.changed td { background: var(--surface-2); }
+.reason-label { margin-top: 1rem; }
+.wizard-actions { margin-top: 1rem; display: flex; justify-content: space-between; }
+.sub { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border); }
+.secret-cell { display: flex; gap: 0.4rem; }
+.secret-cell input { flex: 1; min-width: 0; }
+.file-view { max-height: 22rem; overflow: auto; background: var(--surface-2); padding: 0.75rem; border-radius: var(--radius); font-size: 0.85em; }
+.rollbacks .banner { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+@media (max-width: 760px) { .question { grid-template-columns: minmax(0, 1fr); } .edit-table input { min-width: 7rem; } }
+</style>

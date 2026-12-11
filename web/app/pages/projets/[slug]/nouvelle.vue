@@ -180,6 +180,9 @@ async function load() {
       if (route.query.etape === '2' && change.value.revision) step.value = 2
     } else if (route.query.example) {
       await applyExample(String(route.query.example))
+    } else if (route.query.template && svc.some((s: any) => s.slug === route.query.template)) {
+      // Lien depuis une autre page (ex. « Hôte d’applications ») : le service est choisi par l’humain.
+      form.template = { value: String(route.query.template), source: 'user' }
     }
     await refreshCompareAndSimilar()
   } catch (e) {

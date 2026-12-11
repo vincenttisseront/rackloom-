@@ -305,7 +305,7 @@ def submit(conn: Conn, principal: Principal, change_id: UUID, revision_no: int,
     env_row = projects.get_environment(conn, change["environment_id"]) if change.get("environment_id") else None
     if env_row is not None:
         project_row = _project(conn, change["project_id"])
-        if change["kind"] in ("create", "modify"):
+        if change["kind"] in ("create", "modify", "app_deploy"):
             readiness_view = intake_readiness.enforce(conn, project_row, env_row)
         else:
             readiness_view = intake_readiness.grid(conn, project_row, env_row)
@@ -316,8 +316,9 @@ def submit(conn: Conn, principal: Principal, change_id: UUID, revision_no: int,
         change = transition(conn, dict(change), "validated", reason_code="submitted", actor_type="user",
                             actor_id=str(principal.user_id), detail={"revision_no": revision_no},
                             request_id=request_id)
-    # F40 / F58 / F06 / F19 : restauration, redémarrage, retrait ou patch — plan simulé prêt.
-    if change["kind"] in ("restore", "restart", "retire", "patch"):
+    # F40 / F58 / F06 / F19 / ADR-0022 : restauration, redémarrage, retrait, patch ou livraison
+    # d'application — plan simulé prêt.
+    if change["kind"] in ("restore", "restart", "retire", "patch", "app_deploy"):
         from datetime import UTC, datetime, timedelta
 
         from .. import artifacts
@@ -359,6 +360,19 @@ def submit(conn: Conn, principal: Principal, change_id: UUID, revision_no: int,
                 "interruption": True,
                 "hosts": names,
             }
+        elif change["kind"] == "app_deploy":
+            from ..apps import releases as app_releases
+            from ..canonical import sha256_hex
+
+            release = app_releases.for_change(conn, change["id"])
+            if release is None:
+                raise ApiError(409, "release_missing", "aucune livraison d'application liée")
+            reason_plan, reason_ready = "app_deploy_plan", "app_deploy_plan_ready"
+            # Le plan est le rendu figé : son SHA-256 est l'empreinte que l'approbation engage.
+            plan_bytes = app_releases.plan_bytes(release)
+            if sha256_hex(plan_bytes) != release["rendered_digest"]:
+                raise ApiError(409, "render_mismatch", "le rendu figé ne correspond plus à son empreinte")
+            summary = app_releases.plan_summary(release)
         elif change["kind"] == "patch":
             from .. import patching
 

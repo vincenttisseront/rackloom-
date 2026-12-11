@@ -1,0 +1,30 @@
+schema: rackloom.component/v1
+slug: docker
+version: 1.0.0
+title: "Moteur de conteneurs Docker"
+description: >-
+  Installe Docker et Compose depuis le dépôt de paquets approuvé et signé. Journaux bornés,
+  conteneurs maintenus au redémarrage du démon, aucun port de l'API Docker exposé.
+supports: {os: [ubuntu-24.04], prerequisites: [apt_signed_repository]}
+parameters:
+  log_max_size_mb: {type: integer, min: 5, max: 100, default: 10, label: "Taille maximale d'un journal de conteneur (Mo)"}
+  log_max_files: {type: integer, min: 1, max: 10, default: 3, label: "Nombre de journaux conservés par conteneur"}
+  live_restore: {type: boolean, default: true, label: "Garder les conteneurs actifs pendant un redémarrage du démon"}
+secret_refs: {}
+depends_on: []
+incompatible_with: []
+effects:
+  packages: [docker.io, docker-compose-v2]
+  services: [{unit: docker, enabled: true, state: started, process: dockerd}]
+  ports: []
+  files: [/etc/docker/daemon.json]
+  logs: []
+  reboot: never
+checks:
+  - {type: package_installed, package: docker.io}
+  - {type: package_installed, package: docker-compose-v2}
+  - {type: service_active, unit: docker, process: dockerd}
+not_covered:
+  - "paquets docker.io et docker-compose-v2 : absents du dépôt local des nœuds de labo (non vérifié en laboratoire)"
+  - "l'API Docker n'écoute que sur le socket local ; aucun accès distant n'est configuré"
+implementation: {ansible_role: rackloom.docker, version: 1.0.0}

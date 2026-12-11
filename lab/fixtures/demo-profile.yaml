@@ -31,6 +31,9 @@ policies:
     explicit_request: false
     lifetime: {required: true, max_days: 30}
     approval: {required: true, distinct_approver: true}
+    # ADR-0022 : registre d'images de démonstration ; exposition Internet non autorisée.
+    containers: {allowed_registries: [registry.demo.invalid]}
+    exposure: {public_allowed: false, partner_ranges: []}
   prod:
     explicit_request: true
     lifetime: {required: false}

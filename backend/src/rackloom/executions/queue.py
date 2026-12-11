@@ -35,6 +35,7 @@ JOB_CLASS = {
     "tf_import": "write",
     "host_patch": "write",
     "patch_check": "read",
+    "app_deploy": "write",
 }
 
 JOB_LABELS = {
@@ -57,6 +58,7 @@ JOB_LABELS = {
     "tf_import": "Import Terraform (adoption, simulé)",
     "host_patch": "Patch hôte (vague, simulé)",
     "patch_check": "Contrôle de sonde (patch)",
+    "app_deploy": "Livraison d'application conteneurisée (simulée)",
 }
 
 

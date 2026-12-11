@@ -35,4 +35,5 @@ const shown = computed(() => (props.onlyChanged ? props.rows.filter(r => r.chang
 
 <style scoped>
 tr.changed th, tr.changed td { background: var(--surface-2); }
+td { overflow-wrap: anywhere; }
 </style>

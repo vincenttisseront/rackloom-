@@ -242,9 +242,9 @@ assistants guidés, avec un instantané avant chaque modification. Numérotation
 | DP04 | Questionnaire dérivé du contrat de template | 1 | testé localement |
 | DP05 | Grille « prêt à déployer » | 1 | testé localement |
 | DP06 | Brouillon de composition depuis une phrase | 5 | à faire |
-| DP07 | Templates hôte Docker et hôte applicatif | 2 | à faire |
+| DP07 | Template hôte d'applications (Docker + Traefik) | 2 | catalogue testé localement ; rôles non vérifiés en labo |
 | DP08 | VM complète : adresse, DNS et inventaire | 2 | à faire (ADR-0018 à accepter) |
-| DP09 | Composant « application conteneurisée » | 2 | à faire |
+| DP09 | Application conteneurisée (définition, rendu, livraison) | 2 | testé localement ; exécution simulée |
 | DP10 | Observation des conteneurs en lecture seule | 3 | à faire |
 | DP11 | Accès Linux tirés de l'annuaire | 3 | à faire |
 | DP12 | Comptes de service déclarés | 3 | à faire |
@@ -252,7 +252,7 @@ assistants guidés, avec un instantané avant chaque modification. Numérotation
 | DP14 | Création de dépôt GitHub standardisée | 4 | à faire |
 | DP15 | AWX, voie A (rôles importés dans le catalogue) | 5 | à faire |
 | DP16 | Scanoria comme porte de qualité | 4 | à faire |
-| DP17 | Routes Traefik déclarées par besoin | 2 | à faire |
-| DP18 | Profils d'exposition avec middlewares imposés | 2 | à faire |
+| DP17 | Routes Traefik déclarées par besoin | 2 | rendu testé localement ; pose simulée |
+| DP18 | Profils d'exposition avec middlewares imposés | 2 | testé localement |
 | DP19 | Traçabilité de la conversation jusqu'au changement | 1 | testé localement |
-| DP20 | Revenir à la version précédente par une demande approuvée | 1 (fiche) puis 3 | fiche : testé localement |
+| DP20 | Revenir à la version précédente par une demande approuvée | 1 (fiche) puis 2 | fiche et applications : testé localement (exécution simulée) |

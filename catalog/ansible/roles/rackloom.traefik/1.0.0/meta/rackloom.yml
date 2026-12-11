@@ -1,0 +1,17 @@
+schema: rackloom.role-contract/v1
+name: rackloom.traefik
+version: 1.0.0
+# Seuls ces paramètres sont transmis au rôle (configuration déclarée du composant).
+parameters: [http_redirect, access_log]
+packages: []
+services: [{name: rackloom-traefik, state: started, enabled: true}]
+privilege_escalation: required
+identity: rackloom-config
+check_mode:
+  covered:
+    - "configuration statique /etc/rackloom/traefik/traefik.yml (fournisseur fichier seul)"
+    - "répertoire des routes /etc/rackloom/traefik/dynamic (écrit par Rackloom uniquement)"
+    - "unité systemd rackloom-traefik"
+  not_covered:
+    - "téléchargement de l'image épinglée (exige le registre ou un miroir local)"
+    - "émission des certificats par l'AC interne (lot 2)"

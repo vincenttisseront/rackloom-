@@ -1,0 +1,6 @@
+---
+- name: Redémarrer rackloom-traefik
+  ansible.builtin.systemd:
+    name: rackloom-traefik
+    state: restarted
+    daemon_reload: true

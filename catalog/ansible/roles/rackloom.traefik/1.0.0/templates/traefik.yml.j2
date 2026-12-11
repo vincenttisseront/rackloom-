@@ -1,0 +1,28 @@
+# Géré par Rackloom : ne pas modifier à la main.
+global:
+  checkNewVersion: false
+  sendAnonymousUsage: false
+api:
+  dashboard: false
+entryPoints:
+  web:
+    address: ":80"
+{% if rackloom_params.http_redirect %}
+    http:
+      redirections:
+        entryPoint:
+          to: websecure
+          scheme: https
+{% endif %}
+  websecure:
+    address: ":443"
+providers:
+  file:
+    directory: /etc/traefik/dynamic
+    watch: true
+log:
+  level: INFO
+{% if rackloom_params.access_log %}
+accessLog:
+  filePath: /var/log/traefik/access.log
+{% endif %}

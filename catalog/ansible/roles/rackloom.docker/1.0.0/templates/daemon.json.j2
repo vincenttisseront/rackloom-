@@ -1,0 +1,11 @@
+{
+  "log-driver": "json-file",
+  "log-opts": {
+    "max-size": "{{ rackloom_params.log_max_size_mb | int }}m",
+    "max-file": "{{ rackloom_params.log_max_files | int }}"
+  },
+  "live-restore": {{ rackloom_params.live_restore | bool | to_json }},
+  "userland-proxy": false,
+  "no-new-privileges": true,
+  "icc": false
+}

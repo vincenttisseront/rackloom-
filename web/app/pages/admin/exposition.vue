@@ -1,0 +1,184 @@
+<script setup lang="ts">
+// Conteneurs et exposition (ADR-0022, vague 2) : profils d'exposition versionnés (lecture seule,
+// chargés depuis le catalogue) et, par environnement, registres d'images approuvés, autorisation
+// d'exposition Internet, réseaux partenaires et domaine. Chaque modification crée une version de
+// la politique de l'environnement, avec motif et réauthentification.
+const api = useApi()
+const { guarded } = useStepUp()
+const profiles = ref<any[]>([])
+const selected = ref<any | null>(null)
+const rows = ref<any[]>([])
+const editing = ref<any | null>(null)
+const error = ref<string | null>(null)
+const notice = ref<string | null>(null)
+const busy = ref(false)
+
+async function load() {
+  const [p, envs] = await Promise.all([api.get('/exposure-profiles'), api.get('/admin/environments')])
+  profiles.value = p
+  rows.value = await Promise.all(
+    envs.map(async (e: any) => ({ env: e, policy: await api.get(`/admin/environments/${e.id}/containers`) })),
+  )
+}
+
+onMounted(async () => {
+  try {
+    await load()
+  } catch (e) {
+    error.value = errorText(e)
+  }
+})
+
+function edit(row: any) {
+  editing.value = {
+    env: row.env,
+    before: row.policy,
+    registries: row.policy.allowed_registries.join('\n'),
+    public_exposure: row.policy.public_exposure,
+    partner_ranges: row.policy.partner_ranges.join('\n'),
+    domain: row.policy.domain || '',
+    reason: '',
+  }
+}
+
+function lines(text: string): string[] {
+  return text.split(/[\n,]/).map(s => s.trim()).filter(Boolean)
+}
+
+const compareRows = computed(() => {
+  const e = editing.value
+  if (!e) return []
+  const join = (xs: string[]) => (xs.length ? xs.join(', ') : '—')
+  const pairs: [string, string, string, string][] = [
+    ['registries', 'Registres approuvés', join(e.before.allowed_registries), join(lines(e.registries))],
+    ['public', 'Exposition Internet', e.before.public_exposure ? 'Autorisée' : 'Refusée', e.public_exposure ? 'Autorisée' : 'Refusée'],
+    ['partners', 'Réseaux partenaires', join(e.before.partner_ranges), join(lines(e.partner_ranges))],
+    ['domain', 'Domaine (remplace celui du profil)', e.before.domain || '—', e.domain.trim() || '—'],
+  ]
+  return pairs.map(([field, label, before, after]) => ({
+    field, label, before, after, change: before === after ? 'unchanged' : before === '—' ? 'added' : after === '—' ? 'removed' : 'modified',
+  }))
+})
+
+async function save() {
+  const e = editing.value
+  if (!e) return
+  busy.value = true
+  error.value = null
+  try {
+    const r: any = await guarded('modifier la politique de l’environnement', () =>
+      api.post(`/admin/environments/${e.env.id}/containers`, {
+        allowed_registries: lines(e.registries),
+        public_exposure: e.public_exposure,
+        partner_ranges: lines(e.partner_ranges),
+        domain: e.domain.trim() || null,
+        reason: e.reason,
+      }))
+    notice.value = `Politique de ${e.env.project?.name || ''} / ${e.env.name} : version ${r.policy_version}.`
+    editing.value = null
+    await load()
+  } catch (err) {
+    error.value = errorText(err)
+  } finally {
+    busy.value = false
+  }
+}
+</script>
+
+<template>
+  <div>
+    <div class="page-head">
+      <div>
+        <h1>Conteneurs et exposition</h1>
+        <p class="small muted">
+          Les profils traduisent l’exposition demandée (interne, partenaires, Internet) en règles Traefik ; la politique de
+          chaque environnement dit quels registres d’images sont admis et si Internet est autorisé.
+        </p>
+      </div>
+    </div>
+    <div v-if="error" class="banner bad" role="alert">{{ error }}</div>
+    <div v-if="notice" class="banner ok" role="status" data-testid="exposure-notice">{{ notice }}</div>
+
+    <section class="card" aria-labelledby="profiles-title" data-testid="exposure-profiles">
+      <h2 id="profiles-title">Profils d’exposition</h2>
+      <p class="small muted">Chargés depuis le catalogue, immuables par version ; le résolveur lit la dernière version de chaque niveau.</p>
+      <table>
+        <thead>
+          <tr><th scope="col">Niveau</th><th scope="col">Profil</th><th scope="col">Version</th><th scope="col">Description</th><th scope="col">Empreinte</th><th scope="col"><span class="sr-only">Détail</span></th></tr>
+        </thead>
+        <tbody>
+          <tr v-for="p in profiles" :key="`${p.slug}@${p.version}`" :data-testid="`profile-${p.slug}`">
+            <td><span class="badge info">{{ p.exposure_label }}</span></td>
+            <th scope="row">{{ p.title }}</th>
+            <td class="mono">{{ p.version }}</td>
+            <td class="small">{{ p.description }}</td>
+            <td class="mono small">{{ p.digest.slice(0, 12) }}</td>
+            <td><button type="button" :data-testid="`profile-open-${p.slug}`" @click="selected = selected?.slug === p.slug ? null : p">{{ selected?.slug === p.slug ? 'Masquer' : 'Règles' }}</button></td>
+          </tr>
+        </tbody>
+      </table>
+      <div v-if="selected" class="sub" data-testid="profile-rules">
+        <h3>{{ selected.title }} <span class="mono small">{{ selected.slug }}@{{ selected.version }}</span></h3>
+        <table>
+          <tbody>
+            <tr v-for="r in selected.rules" :key="r.label"><th scope="row">{{ r.label }}</th><td>{{ r.value }}</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="envs-title" data-testid="container-policies">
+      <h2 id="envs-title">Politique par environnement</h2>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Projet / environnement</th><th scope="col">Registres approuvés</th><th scope="col">Internet</th>
+            <th scope="col">Réseaux partenaires</th><th scope="col">Domaine</th><th scope="col">Politique</th><th scope="col"><span class="sr-only">Modifier</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="r in rows" :key="r.env.id" :data-testid="`container-policy-${r.env.project?.slug}-${r.env.slug}`">
+            <th scope="row">{{ r.env.project?.name }} / {{ r.env.name }}</th>
+            <td class="mono small">{{ r.policy.allowed_registries.join(', ') || '—' }}</td>
+            <td><span class="badge" :class="r.policy.public_exposure ? 'warn' : 'neutral'">{{ r.policy.public_exposure ? 'Autorisée' : 'Refusée' }}</span></td>
+            <td class="mono small">{{ r.policy.partner_ranges.join(', ') || '—' }}</td>
+            <td class="mono small">{{ r.policy.domain || 'du profil' }}</td>
+            <td class="small">v{{ r.policy.policy_version }}</td>
+            <td><button type="button" :data-testid="`container-policy-edit-${r.env.project?.slug}-${r.env.slug}`" @click="edit(r)">Modifier</button></td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div v-if="editing" class="sub" data-testid="container-policy-form">
+        <h3>{{ editing.env.project?.name }} / {{ editing.env.name }}</h3>
+        <div class="form-grid">
+          <label for="cp-reg">Registres approuvés (un par ligne, sans https://)</label>
+          <textarea id="cp-reg" v-model="editing.registries" rows="3" class="mono" data-testid="cp-registries" />
+          <label for="cp-part">Réseaux partenaires (CIDR, un par ligne)</label>
+          <textarea id="cp-part" v-model="editing.partner_ranges" rows="3" class="mono" data-testid="cp-partners" />
+          <label for="cp-domain">Domaine des applications (laisser vide : domaine du profil)</label>
+          <input id="cp-domain" v-model="editing.domain" type="text" class="mono" data-testid="cp-domain">
+          <label class="check"><input v-model="editing.public_exposure" type="checkbox" data-testid="cp-public"> Autoriser l’exposition Internet</label>
+        </div>
+        <h4>Instantané avant modification</h4>
+        <CompareTable :rows="compareRows" testid="cp-compare" />
+        <label for="cp-reason" class="reason">Motif</label>
+        <input id="cp-reason" v-model="editing.reason" type="text" maxlength="500" data-testid="cp-reason">
+        <div class="actions">
+          <button type="button" @click="editing = null">Annuler</button>
+          <button type="button" class="primary" :disabled="busy || !editing.reason.trim()" data-testid="cp-save" @click="save">Enregistrer une nouvelle version</button>
+        </div>
+      </div>
+    </section>
+  </div>
+</template>
+
+<style scoped>
+.sub { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border); }
+.form-grid { display: grid; gap: 0.4rem; max-width: 42rem; }
+.form-grid textarea, .form-grid input[type='text'] { width: 100%; }
+.check { display: inline-flex; align-items: center; gap: 0.4rem; margin-top: 0.4rem; }
+.check input { width: auto; }
+.reason { display: block; margin-top: 0.8rem; font-weight: 500; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+</style>

@@ -1,0 +1,73 @@
+schema: rackloom.template/v1
+slug: docker-host
+version: 1.0.0
+title: "Hôte d'applications conteneurisées"
+description: >-
+  Ubuntu 24.04 avec Docker et un point d'entrée Traefik piloté par fichiers (ADR-0022, DP07).
+  Les applications d'un projet s'y déploient ensuite par une demande « application conteneurisée » ;
+  l'hôte n'est pas partagé entre projets.
+creation_method:
+  kind: clone_image
+  image_filter: {os: ubuntu-24.04, layout_id: std-v1}
+system_profile:
+  os: ubuntu-24.04
+  layout: {source: image, layout_id: std-v1}
+  network: {role: app, addressing: lab_assigned}
+  security: {open_ports: [22, 80, 443]}
+components:
+  - {component: docker, version: 1.0.0, config: {log_max_size_mb: 10, log_max_files: 3, live_restore: true}}
+  - {component: traefik, version: 1.0.0, config: {http_redirect: true, access_log: true}}
+inputs:
+  quantity: {type: integer, min: 1, max: 1, default: 1, modifiable: false, label: "Nombre d'hôtes"}
+  size_tier:
+    type: enum
+    values: [test_leger, standard, charge_elevee]
+    value_labels: {test_leger: "Test léger", standard: "Standard", charge_elevee: "Charge élevée"}
+    per_environment: true
+    modifiable: true
+    label: "Niveau"
+  usage: {type: string, max_length: 80, required: false, label: "Usage"}
+  lifetime_until: {type: date, required_by: environment_policy, label: "Date de fin"}
+environments:
+  dev:
+    size_tiers:
+      test_leger: {vcpu: 2, memory_mb: 4096, disk_gb: 40}
+      standard: {vcpu: 4, memory_mb: 8192, disk_gb: 80}
+    default_size_tier: test_leger
+    placement: {cluster_tags: {env: dev}, datastore_tags: {tier: standard}, network_role: app, folder: "{project}/{environment}"}
+    tie_break: [rank, stable_id]
+    naming: "{project_code}-dev-ctr-{nn}"
+    backup: none
+  prod:
+    size_tiers:
+      standard: {vcpu: 4, memory_mb: 8192, disk_gb: 80}
+      charge_elevee: {vcpu: 8, memory_mb: 16384, disk_gb: 160}
+    default_size_tier: standard
+    placement: {cluster_tags: {env: prod}, datastore_tags: {tier: standard}, network_role: app, folder: "{project}/{environment}"}
+    tie_break: [rank, stable_id]
+    naming: "{project_code}-prd-ctr-{nn}"
+    backup: {policy: daily-14d, max_age_hours: 36}
+restore_profile:
+  network_role: quarantine
+  naming: "{project_code}-{environment}-rst-{nn}"
+  backup: {policy: restore-verify, max_age_hours: 24}
+secret_refs: []
+health_checks:
+  - {type: package_installed, package: docker.io}
+  - {type: service_active, unit: docker, process: dockerd}
+  - {type: service_active, unit: rackloom-traefik, process: traefik}
+deployment_policy:
+  admissible_environment_kinds: [dev, prod]
+  approval: {required: true, distinct_approver: true}
+  waves: {mode: single}
+  stop_conditions: [any_host_configuration_failed]
+  retry: {strategy: failed_steps_only}
+terraform: {module: lab-vm, version: 1.0.0}
+outputs_allowlist: [name, vm_uuid]
+service_actions:
+  - {id: increase_capacity, label: "Augmenter la capacité"}
+  - {id: request_restart, label: "Demander un redémarrage"}
+preview_limits:
+  - "Docker et Traefik ne sont pas dans le dépôt local des nœuds de labo : configuration non vérifiée en laboratoire."
+  - "Les applications se déploient ensuite par une demande dédiée (assistant « Application conteneurisée »)."
+simulated_steps: [vm_inventory, guest_customization, ip_assignment]

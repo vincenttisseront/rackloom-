@@ -45,6 +45,9 @@ def seed(
     from .intake import suites as prompt_suites
 
     prompt_suites.load_catalog(conn, root / "catalog")
+    from .apps import exposure as exposure_profiles
+
+    exposure_profiles.load_catalog(conn, root / "catalog")
 
     connectors: dict[str, Any] = {}
     for c in profile["connectors"]:
