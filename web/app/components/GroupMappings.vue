@@ -1,10 +1,11 @@
 <script setup lang="ts">
-// Correspondance groupes → rôles (ADR-0017), commune au SSO et à l'annuaire LDAPS : le serveur l'applique
-// à chaque connexion SSO (source SSO) ou à chaque synchronisation (source annuaire). Ajout et retrait
-// exigent une preuve d'identité fraîche ; le serveur reste juge du rôle et de sa portée.
+// Correspondance groupes ou utilisateurs → rôles (ADR-0017, ADR-0020), commune au SSO et à l'annuaire LDAPS :
+// le serveur l'applique à chaque connexion SSO (source SSO) ou à chaque synchronisation (source annuaire). Un
+// utilisateur se désigne par son identifiant de connexion, son e-mail ou son DN. Ajout et retrait exigent une
+// preuve d'identité fraîche ; le serveur reste juge du rôle et de sa portée.
 import { StepUpCancelled } from '~/composables/useStepUp'
 
-interface Mapping { id: string; idp_group: string; role: string; project_id: string | null }
+interface Mapping { id: string; idp_group: string; role: string; project_id: string | null; subject_type?: 'group' | 'user' }
 const props = defineProps<{ mappings: Mapping[]; source: 'sso' | 'ldaps' }>()
 const emit = defineEmits<{ changed: [] }>()
 
@@ -13,7 +14,14 @@ const { guarded } = useStepUp()
 const projects = ref<{ id: string; slug: string; name: string }[]>([])
 const error = ref<string | null>(null)
 const busy = ref(false)
-const form = reactive({ idp_group: '', role: 'operator', project_id: '' })
+const form = reactive({ subject_type: 'group' as 'group' | 'user', idp_group: '', role: 'operator', project_id: '' })
+const isUser = computed(() => form.subject_type === 'user')
+const placeholder = computed(() => {
+  if (isUser.value) return props.source === 'ldaps' ? 'jdupont, jean.dupont@exemple.lan ou CN=Jean Dupont,OU=…' : 'jean.dupont@exemple.lan'
+  return props.source === 'ldaps' ? 'Rackloom-Admins ou CN=Rackloom-Admins,OU=Groupes,DC=…' : 'rackloom-admins'
+})
+const groupCount = computed(() => props.mappings.filter(m => m.subject_type !== 'user').length)
+const userCount = computed(() => props.mappings.filter(m => m.subject_type === 'user').length)
 
 const ROLE_LABELS: Record<string, string> = {
   operator: 'Opérateur',
@@ -46,7 +54,8 @@ async function add() {
   error.value = null
   busy.value = true
   try {
-    await guarded('ajouter une correspondance de groupe', () => api.post('/admin/oidc/mappings', {
+    await guarded(isUser.value ? 'ajouter un utilisateur' : 'ajouter une correspondance de groupe', () => api.post('/admin/oidc/mappings', {
+      subject_type: form.subject_type,
       idp_group: form.idp_group.trim(),
       role: form.role,
       project_id: needsProject.value ? form.project_id || null : null,
@@ -64,7 +73,7 @@ async function remove(m: Mapping) {
   error.value = null
   busy.value = true
   try {
-    await guarded('retirer une correspondance de groupe', () => api.del(`/admin/oidc/mappings/${m.id}`))
+    await guarded(m.subject_type === 'user' ? 'retirer un utilisateur' : 'retirer une correspondance de groupe', () => api.del(`/admin/oidc/mappings/${m.id}`))
     emit('changed')
   } catch (e) {
     if (!(e instanceof StepUpCancelled)) error.value = errorText(e)
@@ -76,39 +85,63 @@ async function remove(m: Mapping) {
 
 <template>
   <section class="card" aria-labelledby="mappings-title" data-testid="group-mappings">
-    <h2 id="mappings-title">Groupes → rôles</h2>
+    <h2 id="mappings-title">Groupes et utilisateurs → rôles</h2>
     <p class="small muted">
       <template v-if="props.source === 'ldaps'">
-        Appliqués à chaque synchronisation de l’annuaire. Indiquez le nom du groupe (CN) ou son DN complet,
-        sans tenir compte des majuscules.
+        Appliqués à chaque synchronisation de l’annuaire. Un groupe se désigne par son nom (CN) ou son DN complet ;
+        un utilisateur par son identifiant de connexion, son e-mail ou son DN, sans tenir compte des majuscules.
+        Un utilisateur ajouté ici est importé même s’il n’entre pas dans le filtre de l’annuaire.
       </template>
       <template v-else>
-        Appliqués à chaque connexion SSO, d’après la revendication des groupes du jeton.
+        Appliqués à chaque connexion SSO : les groupes d’après la revendication des groupes du jeton, les
+        utilisateurs d’après leur e-mail.
       </template>
       Les rôles attribués à la main ne sont jamais retirés par cette correspondance.
     </p>
     <p v-if="error" class="banner bad" role="alert">{{ error }}</p>
     <ul v-if="props.mappings.length" class="mappings">
-      <li v-for="m in props.mappings" :key="m.id" data-testid="group-mapping">
+      <li v-for="m in props.mappings" :key="m.id" data-testid="group-mapping" :data-subject="m.subject_type || 'group'">
+        <span class="badge" :class="m.subject_type === 'user' ? 'info' : 'neutral'">{{ m.subject_type === 'user' ? 'Utilisateur' : 'Groupe' }}</span>
         <code>{{ m.idp_group }}</code>
         <span aria-hidden="true" class="muted">→</span>
         <span>{{ ROLE_LABELS[m.role] || m.role }} <span class="muted small">· {{ projectName(m.project_id) }}</span></span>
         <button type="button" class="link" :disabled="busy" @click="remove(m)">
-          Retirer<span class="sr-only"> la correspondance {{ m.idp_group }}</span>
+          Retirer<span class="sr-only"> {{ m.subject_type === 'user' ? 'l’utilisateur' : 'le groupe' }} {{ m.idp_group }}</span>
         </button>
       </li>
     </ul>
+    <p v-if="props.mappings.length" class="small muted" data-testid="group-mappings-counts">
+      {{ groupCount }} groupe{{ groupCount > 1 ? 's' : '' }}, {{ userCount }} utilisateur{{ userCount > 1 ? 's' : '' }} ajouté{{ userCount > 1 ? 's' : '' }} individuellement.
+    </p>
     <p v-else class="small muted" data-testid="group-mappings-empty">
       Aucune correspondance : les comptes sont créés sans rôle et ne voient rien tant qu’on ne leur en donne pas.
     </p>
     <form class="add" @submit.prevent="add">
+      <fieldset class="field kind">
+        <legend>Ajouter</legend>
+        <div class="segmented" role="radiogroup">
+          <label :class="{ on: !isUser }">
+            <input v-model="form.subject_type" type="radio" name="map-kind" value="group" data-testid="map-kind-group">
+            Un groupe
+          </label>
+          <label :class="{ on: isUser }">
+            <input v-model="form.subject_type" type="radio" name="map-kind" value="user" data-testid="map-kind-user">
+            Un utilisateur
+          </label>
+        </div>
+      </fieldset>
       <div class="field grow">
-        <label for="map-group">Groupe</label>
+        <label for="map-group">{{ isUser ? 'Utilisateur' : 'Groupe' }}</label>
         <input
           id="map-group" v-model="form.idp_group" required maxlength="200" spellcheck="false" autocomplete="off"
-          :placeholder="props.source === 'ldaps' ? 'Rackloom-Admins ou CN=Rackloom-Admins,OU=Groupes,DC=…' : 'rackloom-admins'"
-          data-testid="map-group"
+          :placeholder="placeholder" data-testid="map-group" aria-describedby="map-group-hint"
         >
+        <p id="map-group-hint" class="hint">
+          <template v-if="isUser && props.source === 'ldaps'">Identifiant de connexion (sAMAccountName, uid), e-mail ou DN.</template>
+          <template v-else-if="isUser">Adresse e-mail du compte dans le SSO.</template>
+          <template v-else-if="props.source === 'ldaps'">Nom du groupe (CN) ou DN complet.</template>
+          <template v-else>Valeur exacte dans la revendication des groupes.</template>
+        </p>
       </div>
       <div class="field">
         <label for="map-role">Rôle</label>
@@ -141,6 +174,15 @@ async function remove(m: Mapping) {
 .mappings .link { margin-left: auto; }
 .add { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: flex-end; }
 .add .field { margin: 0; display: grid; gap: 0.3rem; }
+.add .hint { margin: 0; }
+.kind { border: none; padding: 0; min-width: 0; }
+.kind legend { padding: 0; margin-bottom: 0.3rem; font-size: 0.72rem; font-weight: 500; }
+.segmented { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.segmented label { display: inline-flex; align-items: center; margin: 0; padding: 0.4rem 0.75rem; cursor: pointer; font-size: 0.75rem; font-weight: 500; color: var(--muted); position: relative; }
+.segmented label + label { border-left: 1px solid var(--border); }
+.segmented label.on { background: var(--surface-2); color: var(--text); box-shadow: inset 0 -2px 0 var(--primary-hover); }
+.segmented input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.segmented label:focus-within { outline: 2px solid var(--primary-hover); outline-offset: -2px; }
 .grow { flex: 1 1 16rem; }
 button.link { background: none; border: none; padding: 0.15rem 0.3rem; min-height: 0; color: var(--primary-text); cursor: pointer; }
 button.link:hover { color: var(--text); text-decoration: underline; }

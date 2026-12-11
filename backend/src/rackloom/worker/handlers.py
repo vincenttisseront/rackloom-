@@ -2090,11 +2090,13 @@ def handle_directory_sync(r: JobContext) -> None:
         ca_pem = ep["ca_bundle_pem"]
         # ADR-0014 étendu par l'ADR-0017 : seule la valeur false enregistrée désactive la vérification.
         verify = cfg.get("verify_certificate") is not False
-        search_cfg = {**ldaps.PRESETS["active_directory"], **{k: v for k, v in cfg.items() if v}}
+        preset = ldaps.PRESETS.get(str(cfg.get("preset") or ""), ldaps.PRESETS["active_directory"])
+        search_cfg = {**preset, **{k: v for k, v in cfg.items() if v}}
+        named = directory.individuals(conn)
         r.step(conn, "Lecture de la configuration de l'annuaire", "succeeded")
 
     try:
-        found = ldaps.search_users(search_cfg, password, ca_pem, verify=verify)
+        found = ldaps.search_users(search_cfg, password, ca_pem, verify=verify, individuals=named)
     except ldaps.LdapsError as exc:
         with r.tx() as conn:
             _fail(conn, row, exc.code, exc.message)
@@ -2121,6 +2123,8 @@ def handle_directory_sync(r: JobContext) -> None:
             f"{c['entries']} entrées lues : {c['create']} création(s), {c['update']} mise(s) à jour, "
             f"{c['deactivate']} désactivation(s), {c['reactivate']} réactivation(s) ({verb}){note}"
         )
+        if found.missing:
+            message += f" ; {len(found.missing)} utilisateur(s) ajouté(s) individuellement introuvable(s)"
         result = {
             **view,
             "dry_run": dry_run,

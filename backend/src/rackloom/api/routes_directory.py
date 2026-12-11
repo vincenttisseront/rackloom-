@@ -25,7 +25,17 @@ from .views import iso
 
 router = APIRouter(tags=["administration"], dependencies=[Depends(csrf_guard)])
 
-CONFIG_FIELDS = ("url", "bind_dn", "base_dn", "user_filter", "attr_id", "attr_email", "attr_name", "attr_groups")
+CONFIG_FIELDS = (
+    "url",
+    "bind_dn",
+    "base_dn",
+    "user_filter",
+    "attr_id",
+    "attr_email",
+    "attr_name",
+    "attr_groups",
+    "attr_login",
+)
 
 
 def identity_summary(conn: Conn) -> dict[str, Any]:
@@ -56,6 +66,7 @@ def _job_view(job: dict[str, Any] | None) -> dict[str, Any] | None:
         "skipped": result.get("skipped"),
         "samples": result.get("samples"),
         "groups": result.get("groups"),
+        "individuals": result.get("individuals"),
         "safety": result.get("safety"),
         "tls_verified": result.get("tls_verified"),
         "certificate_sha256": result.get("certificate_sha256"),
@@ -91,6 +102,9 @@ def _view(conn: Conn) -> dict[str, Any]:
         },
         "ldaps": {
             **{k: cfg.get(k) for k in CONFIG_FIELDS},
+            # Configurations antérieures à l'ADR-0020 : identifiant de connexion du préréglage.
+            "attr_login": cfg.get("attr_login")
+            or (ldaps.PRESETS.get(str(cfg.get("preset") or ""), {}).get("attr_login") if cfg.get("url") else None),
             "preset": cfg.get("preset"),
             "sync_interval_minutes": directory.interval(cfg),
             "configured": bool(cfg.get("url") and cfg.get("bind_dn") and cfg.get("base_dn")),
@@ -205,6 +219,7 @@ def put_directory(request: Request, body: dict[str, Any] = Body(...)) -> dict[st
             "attr_email": cfg.attr_email or defaults["attr_email"],
             "attr_name": cfg.attr_name or defaults["attr_name"],
             "attr_groups": cfg.attr_groups or defaults["attr_groups"],
+            "attr_login": cfg.attr_login or defaults["attr_login"],
             "preset": preset or (before_row or {}).get("config", {}).get("preset") or "active_directory",
             "sync_interval_minutes": minutes,
             "ca_imported": ca_imported,

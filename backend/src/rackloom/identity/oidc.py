@@ -43,6 +43,10 @@ _HTTP_TIMEOUT = httpx.Timeout(connect=3.0, read=10.0, write=10.0, pool=3.0)
 DISCOVERY_TIMEOUT = _HTTP_TIMEOUT
 TOKEN_TIMEOUT = _HTTP_TIMEOUT
 PROBE_TIMEOUT = httpx.Timeout(connect=2.0, read=3.0, write=3.0, pool=2.0)
+# Correspondances : un groupe, ou un utilisateur désigné nommément (ADR-0020). Chaque utilisateur nommé coûte
+# une recherche dans l'annuaire à chaque synchronisation (`connectors.ldaps.MAX_INDIVIDUALS`).
+SUBJECT_TYPES = ("group", "user")
+MAX_INDIVIDUALS = 200
 # ACR IdP courants mappés vers le vocabulaire Rackloom.
 ACR_ALIASES = {
     "pwd": "pwd",
@@ -113,9 +117,11 @@ def admin_view(conn: Conn) -> dict[str, Any]:
             "role": m["role"],
             "project_id": str(m["project_id"]) if m["project_id"] else None,
             "environment_id": str(m["environment_id"]) if m["environment_id"] else None,
+            "subject_type": m["subject_type"],
         }
         for m in conn.execute(
-            "SELECT id, idp_group, role, project_id, environment_id FROM oidc_group_mappings ORDER BY idp_group, role"
+            "SELECT id, idp_group, role, project_id, environment_id, subject_type FROM oidc_group_mappings "
+            "ORDER BY subject_type, lower(idp_group), role"
         ).fetchall()
     ]
     return {
@@ -284,12 +290,31 @@ def add_group_mapping(
     role: str,
     project_id: UUID | None = None,
     environment_id: UUID | None = None,
+    subject_type: str = "group",
 ) -> dict[str, Any]:
+    """Sujet → rôle. Le sujet est un groupe (IdP ou annuaire) ou, depuis l'ADR-0020, un utilisateur
+    désigné nommément : identifiant de connexion, e-mail ou DN de l'annuaire (e-mail pour le SSO)."""
     if not principal.is_platform_admin:
         raise ApiError(403, "forbidden", "rôle administrateur de plateforme requis")
+    if subject_type not in SUBJECT_TYPES:
+        raise ApiError(422, "invalid_subject_type", "type attendu : group ou user", field="/subject_type")
     group = idp_group.strip()
-    if not 1 <= len(group) <= 200:
+    if not 1 <= len(group) <= 200 or any(ord(c) < 32 for c in group):
+        if subject_type == "user":
+            raise ApiError(422, "invalid_user", "identifiant, e-mail ou DN attendu", field="/idp_group")
         raise ApiError(422, "invalid_group", "groupe IdP invalide", field="/idp_group")
+    if subject_type == "user":
+        count = conn.execute(
+            "SELECT count(DISTINCT lower(idp_group)) AS n FROM oidc_group_mappings "
+            "WHERE subject_type = 'user' AND lower(idp_group) <> lower(%s)",
+            (group,),
+        ).fetchone()
+        if count and int(count["n"]) >= MAX_INDIVIDUALS:
+            raise ApiError(
+                409,
+                "too_many_individuals",
+                f"au plus {MAX_INDIVIDUALS} utilisateurs ajoutés individuellement : passez par un groupe",
+            )
     if role not in ROLES:
         raise ApiError(422, "invalid_role", "rôle inconnu", field="/role")
     if role in GLOBAL_ROLES and role != "auditor" and project_id is not None:
@@ -300,10 +325,11 @@ def add_group_mapping(
     try:
         conn.execute(
             """
-            INSERT INTO oidc_group_mappings (id, idp_group, role, project_id, environment_id, created_by)
-            VALUES (%s, %s, %s, %s, %s, %s)
+            INSERT INTO oidc_group_mappings (id, idp_group, role, project_id, environment_id, created_by,
+                                             subject_type)
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
             """,
-            (mid, group, role, project_id, environment_id, principal.user_id),
+            (mid, group, role, project_id, environment_id, principal.user_id, subject_type),
         )
     except Exception as exc:  # noqa: BLE001 — contrainte UNIQUE
         raise ApiError(409, "duplicate_mapping", "mapping déjà présent") from exc
@@ -313,7 +339,7 @@ def add_group_mapping(
         actor_id=str(principal.user_id),
         action="oidc.mapping.create",
         outcome="ok",
-        targets={"id": str(mid), "idp_group": group, "role": role},
+        targets={"id": str(mid), "idp_group": group, "role": role, "subject_type": subject_type},
     )
     return admin_view(conn)
 
@@ -631,14 +657,23 @@ def _groups_from_claims(claims: dict[str, Any], groups_claim: str) -> list[str]:
     return []
 
 
-def sync_group_bindings(conn: Conn, user_id: UUID, groups: list[str]) -> list[dict[str, Any]]:
-    """Remplace les bindings `binding_source=oidc` par ceux des mappings correspondants."""
+def sync_group_bindings(
+    conn: Conn, user_id: UUID, groups: list[str], user_keys: set[str] | None = None
+) -> list[dict[str, Any]]:
+    """Remplace les bindings `binding_source=oidc` par ceux des mappings correspondants : groupes du jeton,
+    et correspondances qui désignent l'utilisateur lui-même (`user_keys`, en minuscules ; ADR-0020)."""
     group_set = set(groups)
-    mappings = conn.execute("SELECT idp_group, role, project_id, environment_id FROM oidc_group_mappings").fetchall()
+    mine = {k.strip().lower() for k in (user_keys or set()) if k}
+    mappings = conn.execute(
+        "SELECT idp_group, role, project_id, environment_id, subject_type FROM oidc_group_mappings"
+    ).fetchall()
     desired: set[tuple[str, UUID | None, UUID | None]] = set()
     applied: list[dict[str, Any]] = []
     for m in mappings:
-        if m["idp_group"] not in group_set:
+        if m["subject_type"] == "user":
+            if str(m["idp_group"]).strip().lower() not in mine:
+                continue
+        elif m["idp_group"] not in group_set:
             continue
         key = (m["role"], m["project_id"], m["environment_id"])
         desired.add(key)
@@ -862,7 +897,8 @@ def finish_callback(
     sso_is_source = directory.source(conn) == "sso"
     user = _upsert_user(conn, email, display, subject, provision=sso_is_source)
     groups = _groups_from_claims(claims, row["groups_claim"])
-    applied = sync_group_bindings(conn, user["id"], groups) if sso_is_source else []
+    named = {email, str(claims.get("preferred_username") or "")}
+    applied = sync_group_bindings(conn, user["id"], groups, named) if sso_is_source else []
 
     if previous_token:
         conn.execute(
