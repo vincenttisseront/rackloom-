@@ -54,15 +54,15 @@ test('CI sans secret long : émetteur, confiance du projet, échange et refus co
   await press(page.getByTestId('quality-source-create'))
   await expect(page.getByTestId('quality-token')).toContainText('rlq_')
 
-  // Chloé : une application à proposer, puis la confiance CI dans l'assistant.
+  // Chloé : une application à elle (110 a déjà publié « notes »), puis la confiance CI dans l'assistant.
   await logout(page)
   await login(page, 'chloe')
   await page.goto('/projets/compta')
   const app = await api(page, 'POST', '/projects/compta/apps', {
-    slug: 'notes',
+    slug: 'frais',
     definition: {
-      title: 'Notes de frais',
-      image: `registry.demo.invalid/compta/notes:2.0.0@sha256:${'e'.repeat(64)}`,
+      title: 'Frais de mission',
+      image: `registry.demo.invalid/compta/frais:2.0.0@sha256:${'e'.repeat(64)}`,
       container_port: 8080,
       exposure: 'none',
       size: 'small',
@@ -79,7 +79,7 @@ test('CI sans secret long : émetteur, confiance du projet, échange et refus co
   await page.getByTestId('ci-repo-0').fill('compta/notes')
   await page.getByTestId('ci-refs-0').fill('refs/heads/main\nrefs/tags/v*')
   await press(page.getByTestId('ci-next'))
-  await page.getByTestId('ci-app-0-notes').check()
+  await page.getByTestId('ci-app-0-frais').check()
   await page.getByTestId('ci-env-0-dev').check()
   await press(page.getByTestId('ci-next'))
   await expect(page.getByTestId('ci-snapshot-banner')).toContainText('Première confiance CI')
@@ -96,7 +96,7 @@ test('CI sans secret long : émetteur, confiance du projet, échange et refus co
   })
   expect(ok.status).toBe(200)
   expect(ok.body.access_token).toMatch(/^rlci_/)
-  expect(ok.body.apps).toEqual(['notes'])
+  expect(ok.body.apps).toEqual(['frais'])
   const refused = await api(page, 'POST', '/ci/oidc/exchange', {
     project: 'compta', token: oidcToken({ repository: 'compta/notes', ref: 'refs/heads/feature' }),
   })

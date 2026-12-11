@@ -431,9 +431,10 @@ def publish(
     if not reason or len(reason) > 500:
         raise _bad("/reason", "motif requis (500 caractères au plus)", "invalid_reason")
     definition = validate(raw)
-    app = get_app(conn, project["id"], slug)
     # Verrou consultatif : le rôle de l'API n'a pas le droit UPDATE exigé par SELECT … FOR UPDATE.
+    # Pris avant la lecture de l'application, pour que deux premières publications ne la créent pas deux fois.
     conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (f"project_app:{project['id']}:{slug}",))
+    app = get_app(conn, project["id"], slug)
     cur = current(conn, app["id"]) if app else None
     cur_no = cur["version"] if cur else 0
     if expected_version is None or expected_version != cur_no:
