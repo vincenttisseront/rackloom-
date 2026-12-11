@@ -50,7 +50,14 @@ n'offrait aucun moyen d'entrer avec un compte de l'annuaire.
    Compte désactivé dans Rackloom : refusé même si l'annuaire accepte. Limitation de débit comptée sur le
    compte, quel que soit l'identifiant saisi (évite aussi de verrouiller le compte Active Directory). Annuaire
    injoignable ou certificat refusé : 503 `directory_unavailable`, lisible, sans compter un échec.
-7. **Accès d'urgence (F14) inchangé.** Si le SSO est marqué indisponible, seule une intervention active
+7. **Saisie et diagnostic (0.7.1).** `DOMAINE\identifiant` et `identifiant@domaine` (UPN) désignent aussi
+   l'identifiant seul ; l'e-mail exact prime. Chaque refus porte dans l'audit son motif (`reason` :
+   `unknown_account`, `wrong_password`, `directory_rejected_password`, `directory_account_local_password`,
+   `account_disabled`…) et, s'il n'a pas pu être tenté, pourquoi le bind n'a pas eu lieu (`directory` :
+   `directory_dn_missing`, `endpoint_not_approved`, `ambiguous_identifier`…). La réponse au client reste
+   « identifiants invalides ». Un compte de l'annuaire sans DN (importé avant la 0.7.0) déclenche une
+   synchronisation au démarrage de l'API et à la tentative de connexion, au plus une toutes les 10 minutes.
+8. **Accès d'urgence (F14) inchangé.** Si le SSO est marqué indisponible, seule une intervention active
    autorise une connexion, par l'annuaire comme en local. Une session d'urgence garde la réauthentification
    par mot de passe local.
 
