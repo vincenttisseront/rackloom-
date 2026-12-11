@@ -253,10 +253,10 @@ def oidc_admin_probe(request: Request) -> dict[str, Any]:
 
 @router.post("/admin/oidc/mappings")
 def oidc_mapping_create(request: Request, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
-    _only(body, {"idp_group", "role", "project_id", "environment_id"})
+    _only(body, {"idp_group", "role", "project_id", "environment_id", "subject_type"})
     with unit_of_work(request, write=True) as u:
         require_admin(u.p)
-        reauth.require_fresh(u.p, action="créer un mapping de groupe OIDC")
+        reauth.require_fresh(u.p, action="créer une correspondance de groupe ou d'utilisateur")
         project_id = UUID(body["project_id"]) if body.get("project_id") else None
         environment_id = UUID(body["environment_id"]) if body.get("environment_id") else None
         return oidc.add_group_mapping(
@@ -266,6 +266,7 @@ def oidc_mapping_create(request: Request, body: dict[str, Any] = Body(...)) -> d
             role=str(body.get("role") or ""),
             project_id=project_id,
             environment_id=environment_id,
+            subject_type=str(body.get("subject_type") or "group"),
         )
 
 

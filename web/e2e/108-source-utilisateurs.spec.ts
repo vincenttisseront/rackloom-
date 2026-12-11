@@ -2,7 +2,8 @@
  * ADR-0017 : Source des utilisateurs (SSO ou annuaire LDAPS).
  * La pile de test n'a pas d'annuaire : on vérifie la saisie, la réauthentification, le secret jamais
  * réaffiché, l'aperçu qui échoue lisiblement (hôte en .invalid) et l'avertissement TLS. La source reste le
- * SSO, pour ne pas changer la connexion des parcours suivants.
+ * SSO, pour ne pas changer la connexion des parcours suivants. ADR-0020 : un utilisateur de l'annuaire s'ajoute
+ * individuellement, à côté des groupes.
  */
 import { expect, test } from '@playwright/test'
 import { api, expectAccessible, password, press, typeInto } from './helpers'
@@ -59,4 +60,27 @@ test('source des utilisateurs : annuaire LDAPS configuré, aperçu en échec lis
   await page.getByTestId('annuaire-tls-switch').check()
   await press(page.getByTestId('annuaire-save'))
   await expect(page.getByTestId('annuaire-tls-disabled')).toHaveCount(0)
+
+  // ADR-0020 : ajouter un utilisateur précis, pas seulement un groupe.
+  await page.getByTestId('map-kind-user').check()
+  await expect(page.getByLabel('Utilisateur', { exact: true })).toBeVisible()
+  await page.getByTestId('map-role').selectOption('auditor')
+  await page.getByTestId('map-group').fill('jdupont-e2e')
+  await press(page.getByTestId('map-add'))
+  if (await dialog.waitFor({ state: 'visible', timeout: 3_000 }).then(() => true).catch(() => false)) {
+    await dialog.getByLabel('Mot de passe').fill(password('admin'))
+    await press(dialog.getByTestId('step-up-confirm'))
+  }
+  const added = page.locator('[data-testid="group-mapping"][data-subject="user"]', { hasText: 'jdupont-e2e' })
+  await expect(added).toContainText('Utilisateur')
+  await expect(added).toContainText('Auditeur')
+  await expectAccessible(page, 'utilisateur ajouté individuellement')
+  const mappings = await api(page, 'GET', '/admin/identity-source')
+  expect(mappings.body.mappings).toContainEqual(expect.objectContaining({ idp_group: 'jdupont-e2e', subject_type: 'user' }))
+  await press(added.getByRole('button', { name: /Retirer/ }))
+  if (await dialog.waitFor({ state: 'visible', timeout: 3_000 }).then(() => true).catch(() => false)) {
+    await dialog.getByLabel('Mot de passe').fill(password('admin'))
+    await press(dialog.getByTestId('step-up-confirm'))
+  }
+  await expect(added).toHaveCount(0)
 })

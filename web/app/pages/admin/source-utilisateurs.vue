@@ -11,6 +11,7 @@ interface Job {
   counts: Record<string, number> | null; skipped: Record<string, number> | null
   samples: Record<string, string[]> | null
   groups: { name: string; members: number; mapped: boolean }[] | null
+  individuals: { name: string; found: boolean; account: string | null }[] | null
   safety: { code: string; message: string } | null
   tls_verified: boolean | null; certificate_sha256: string | null
 }
@@ -20,7 +21,7 @@ interface View {
   ldaps: {
     url: string | null; bind_dn: string | null; base_dn: string | null; user_filter: string | null
     attr_id: string | null; attr_email: string | null; attr_name: string | null; attr_groups: string | null
-    preset: string | null; sync_interval_minutes: number; configured: boolean; password: string | null
+    attr_login: string | null; preset: string | null; sync_interval_minutes: number; configured: boolean; password: string | null
     ca_imported: boolean; verify_certificate: boolean; ready: boolean
     last_test_at: string | null; last_test_result: { status: string; message?: string; code?: string } | null
   }
@@ -30,7 +31,7 @@ interface View {
   last_sync: Job | null
   next_sync_at: string | null
   users_by_source: Record<string, number>
-  mappings: { id: string; idp_group: string; role: string; project_id: string | null }[]
+  mappings: { id: string; idp_group: string; role: string; project_id: string | null; subject_type: 'group' | 'user' }[]
 }
 
 const api = useApi()
@@ -42,7 +43,7 @@ const busy = ref(false)
 const fieldErrors = reactive<Record<string, string>>({})
 const form = reactive({
   preset: 'active_directory', url: '', bind_dn: '', password: '', base_dn: '',
-  user_filter: '', attr_id: '', attr_email: '', attr_name: '', attr_groups: '',
+  user_filter: '', attr_id: '', attr_email: '', attr_name: '', attr_groups: '', attr_login: '',
   caPem: '', verify: true, interval: 0,
 })
 let timer: ReturnType<typeof setTimeout> | null = null
@@ -82,6 +83,7 @@ function fill(v: View) {
   form.attr_email = l.attr_email || form.attr_email
   form.attr_name = l.attr_name || form.attr_name
   form.attr_groups = l.attr_groups || form.attr_groups
+  form.attr_login = l.attr_login || form.attr_login
   form.verify = l.configured ? l.verify_certificate !== false : form.verify
   form.interval = l.sync_interval_minutes
   if (!l.configured && !form.user_filter) applyPreset()
@@ -95,6 +97,7 @@ function applyPreset() {
   form.attr_email = p.attr_email ?? ''
   form.attr_name = p.attr_name ?? ''
   form.attr_groups = p.attr_groups ?? ''
+  form.attr_login = p.attr_login ?? ''
 }
 
 function schedule() {
@@ -151,6 +154,7 @@ function save() {
     preset: form.preset, url: form.url.trim(), bind_dn: form.bind_dn.trim(), base_dn: form.base_dn.trim(),
     user_filter: form.user_filter.trim(), attr_id: form.attr_id.trim(), attr_email: form.attr_email.trim(),
     attr_name: form.attr_name.trim(), attr_groups: form.attr_groups.trim(),
+    attr_login: form.attr_login.trim(),
     verify_certificate: form.verify, sync_interval_minutes: form.interval,
   }
   if (form.password) body.password = form.password
@@ -227,7 +231,7 @@ function intervalLabel(m: number) {
           </header>
           <p class="small">
             Les comptes sont importés de l’annuaire (Active Directory, OpenLDAP), mis à jour et désactivés quand ils
-            quittent l’annuaire. Les rôles suivent ses groupes. La connexion passe toujours par le SSO, qui ne crée
+            quittent l’annuaire. Les rôles suivent ses groupes, ou sont donnés utilisateur par utilisateur. La connexion passe toujours par le SSO, qui ne crée
             alors plus de compte.
           </p>
           <p class="small muted">
@@ -300,7 +304,7 @@ function intervalLabel(m: number) {
           >
           <p v-if="fieldErrors.base_dn" class="field-error">{{ fieldErrors.base_dn }}</p>
         </div>
-        <details class="field" :open="Boolean(fieldErrors.user_filter || fieldErrors.attr_id || fieldErrors.attr_email || fieldErrors.attr_name || fieldErrors.attr_groups)">
+        <details class="field" :open="Boolean(fieldErrors.user_filter || fieldErrors.attr_id || fieldErrors.attr_email || fieldErrors.attr_name || fieldErrors.attr_groups || fieldErrors.attr_login)">
           <summary>Filtre et attributs</summary>
           <div class="field">
             <label for="ld-filter">Filtre des utilisateurs</label>
@@ -313,8 +317,10 @@ function intervalLabel(m: number) {
             <div class="field"><label for="ld-mail">E-mail</label><input id="ld-mail" v-model="form.attr_email" class="mono" spellcheck="false"></div>
             <div class="field"><label for="ld-name">Nom affiché</label><input id="ld-name" v-model="form.attr_name" class="mono" spellcheck="false"></div>
             <div class="field"><label for="ld-groups">Groupes</label><input id="ld-groups" v-model="form.attr_groups" class="mono" spellcheck="false"></div>
+            <div class="field"><label for="ld-login">Identifiant de connexion</label><input id="ld-login" v-model="form.attr_login" class="mono" spellcheck="false" data-testid="annuaire-attr-login"></div>
           </div>
-          <p v-for="k in ['attr_id', 'attr_email', 'attr_name', 'attr_groups']" v-show="fieldErrors[k]" :key="k" class="field-error">{{ fieldErrors[k] }}</p>
+          <p class="hint">L’identifiant de connexion sert à désigner un utilisateur ajouté individuellement (plus bas).</p>
+          <p v-for="k in ['attr_id', 'attr_email', 'attr_name', 'attr_groups', 'attr_login']" v-show="fieldErrors[k]" :key="k" class="field-error">{{ fieldErrors[k] }}</p>
         </details>
         <TlsVerifyToggle id="annuaire" v-model="form.verify" server="de l’annuaire" :saved="view.ldaps.configured ? view.ldaps.verify_certificate : null" />
         <details class="field" :open="view.last_preview?.code === 'unknown_ca'">
@@ -386,6 +392,16 @@ function intervalLabel(m: number) {
             <li v-for="g in shownJob.groups" :key="g.name">
               <code>{{ g.name }}</code> <span class="muted small">{{ g.members }}</span>
               <span class="badge" :class="g.mapped ? 'ok' : 'neutral'">{{ g.mapped ? 'donne un rôle' : 'sans rôle' }}</span>
+            </li>
+          </ul>
+        </div>
+        <div v-if="shownJob.individuals?.length" class="groups" data-testid="annuaire-individuals">
+          <h3 class="small">Utilisateurs ajoutés individuellement</h3>
+          <ul>
+            <li v-for="i in shownJob.individuals" :key="i.name" :data-found="i.found">
+              <code>{{ i.name }}</code>
+              <span v-if="i.found && i.account && i.account !== i.name.toLowerCase()" class="muted small">{{ i.account }}</span>
+              <span class="badge" :class="i.found ? 'ok' : 'warn'">{{ i.found ? 'trouvé' : 'introuvable' }}</span>
             </li>
           </ul>
         </div>

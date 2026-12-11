@@ -16,10 +16,11 @@ from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import urlsplit
 
-from ldap3 import NONE, SIMPLE, SUBTREE, Connection, Server
+from ldap3 import BASE, NONE, SIMPLE, SUBTREE, Connection, Server
 from ldap3.core.exceptions import LDAPException, LDAPInvalidFilterError
 from ldap3.operation.search import parse_filter
 from ldap3.strategy.sync import SyncStrategy
+from ldap3.utils.conv import escape_filter_chars
 from pydantic import BaseModel, ConfigDict, field_validator
 
 from . import vsphere
@@ -27,6 +28,8 @@ from . import vsphere
 DEFAULT_PORT = 636
 PAGE_SIZE = 500
 MAX_ENTRIES = 10000
+# Utilisateurs ajoutés un par un (ADR-0020) : une recherche chacun, d'où la borne.
+MAX_INDIVIDUALS = 200
 TIMEOUT = 10.0
 PAGED_OID = "1.2.840.113556.1.4.319"
 # Active Directory : userAccountControl, bit ACCOUNTDISABLE.
@@ -65,6 +68,7 @@ PRESETS: dict[str, dict[str, str]] = {
         "attr_email": "mail",
         "attr_name": "displayName",
         "attr_groups": "memberOf",
+        "attr_login": "sAMAccountName",
     },
     "openldap": {
         "user_filter": "(&(objectClass=inetOrgPerson)(mail=*))",
@@ -72,6 +76,7 @@ PRESETS: dict[str, dict[str, str]] = {
         "attr_email": "mail",
         "attr_name": "cn",
         "attr_groups": "memberOf",
+        "attr_login": "uid",
     },
 }
 
@@ -115,6 +120,7 @@ class DirectoryConfig(BaseModel):
     attr_email: str | None = None
     attr_name: str | None = None
     attr_groups: str | None = None
+    attr_login: str | None = None
     ca_pem: str | None = None
 
     @field_validator("url")
@@ -151,7 +157,7 @@ class DirectoryConfig(BaseModel):
         text = _text(value, maximum=1024, label="filtre", required=False)
         return check_filter(text) if text else None
 
-    @field_validator("attr_id", "attr_email", "attr_name", "attr_groups")
+    @field_validator("attr_id", "attr_email", "attr_name", "attr_groups", "attr_login")
     @classmethod
     def _attr(cls, value: str | None) -> str | None:
         text = _text(value, maximum=64, label="attribut", required=False)
@@ -178,11 +184,17 @@ class Entry:
     display_name: str | None
     groups: list[str] = field(default_factory=list)
     disabled: bool = False
+    login: str | None = None
+
+    def keys(self) -> set[str]:
+        """Ce par quoi un administrateur désigne ce compte (ADR-0020) : identifiant de connexion, e-mail, DN."""
+        return {k.strip().lower() for k in (self.login, self.email, self.dn) if k and k.strip()}
 
 
 @dataclass
 class SearchResult:
     entries: list[Entry]
+    missing: list[str] = field(default_factory=list)
     tls_version: str | None = None
     tls_verified: bool = True
     certificate_sha256: str | None = None
@@ -319,6 +331,7 @@ def to_entry(dn: str, raw: dict[str, Any], cfg: dict[str, Any]) -> Entry:
     names = _texts(get(cfg["attr_name"]))
     email = emails[0] if emails else None
     name = names[0] if names else None
+    logins = _texts(get(cfg["attr_login"])) if cfg.get("attr_login") else []
     uac = _texts(get("userAccountControl"))
     disabled = bool(uac and uac[0].isdigit() and int(uac[0]) & AD_DISABLED)
     return Entry(
@@ -328,16 +341,56 @@ def to_entry(dn: str, raw: dict[str, Any], cfg: dict[str, Any]) -> Entry:
         display_name=name,
         groups=_texts(get(cfg["attr_groups"])),
         disabled=disabled,
+        login=logins[0] if logins else None,
     )
 
 
+def looks_like_dn(value: str) -> bool:
+    return "=" in value and "," in value
+
+
+def _lookup(conn: Connection, cfg: dict[str, Any], attrs: list[str], who: str) -> list[Entry]:
+    """Un utilisateur désigné nommément : par son DN (lecture de l'entrée), sinon par identifiant ou e-mail
+    sous la base de recherche. Seules les personnes comptent ; plusieurs réponses = ambigu, rien n'est pris."""
+    if looks_like_dn(who):
+        ok = conn.search(who, "(objectClass=person)", search_scope=BASE, attributes=attrs)
+    else:
+        value = escape_filter_chars(who)
+        clauses = f"({cfg['attr_email']}={value})"
+        if cfg.get("attr_login"):
+            clauses = f"(|({cfg['attr_login']}={value}){clauses})"
+        ok = conn.search(
+            cfg["base_dn"], f"(&(objectClass=person){clauses})", search_scope=SUBTREE, attributes=attrs, size_limit=2
+        )
+    code = conn.result.get("result")
+    if not ok and code not in (0, 4, 32, None):  # 4 : plus de réponses que size_limit ; 32 : DN absent
+        raise LdapsError("search_failed", str(conn.result.get("description") or "")[:80])
+    found = [
+        to_entry(str(item.get("dn") or ""), item.get("raw_attributes") or {}, cfg)
+        for item in conn.response or []
+        if item.get("type") == "searchResEntry"
+    ]
+    return found if len(found) == 1 and code != 4 else []
+
+
 def search_users(
-    cfg: dict[str, Any], password: str, ca_pem: str | None, *, verify: bool = True, timeout: float = TIMEOUT
+    cfg: dict[str, Any],
+    password: str,
+    ca_pem: str | None,
+    *,
+    verify: bool = True,
+    timeout: float = TIMEOUT,
+    individuals: list[str] | None = None,
 ) -> SearchResult:
-    """Bind puis recherche paginée sous `base_dn`. Lecture seule ; aucune écriture dans l'annuaire."""
-    attrs = sorted({cfg["attr_id"], cfg["attr_email"], cfg["attr_name"], cfg["attr_groups"], "userAccountControl"})
+    """Bind puis recherche paginée sous `base_dn`, plus les utilisateurs désignés nommément (`individuals`)
+    que le filtre n'a pas ramenés. Lecture seule ; aucune écriture dans l'annuaire."""
+    attrs = sorted(
+        {cfg["attr_id"], cfg["attr_email"], cfg["attr_name"], cfg["attr_groups"], "userAccountControl"}
+        | ({cfg["attr_login"]} if cfg.get("attr_login") else set())
+    )
     conn = _connect(cfg["url"], cfg["bind_dn"], password, ca_pem, timeout, verify)
     entries: list[Entry] = []
+    missing: list[str] = []
     try:
         cookie: bytes | None = None
         while True:
@@ -363,6 +416,21 @@ def search_users(
             cookie = (control.get("value") or {}).get("cookie")
             if not cookie:
                 break
+        known: set[str] = set()
+        for e in entries:
+            known |= e.keys()
+        seen_dns = {e.dn.lower() for e in entries}
+        for who in (individuals or [])[:MAX_INDIVIDUALS]:
+            if who.strip().lower() in known:
+                continue
+            found = _lookup(conn, cfg, attrs, who.strip())
+            if not found:
+                missing.append(who)
+                continue
+            if found[0].dn.lower() not in seen_dns:
+                entries.append(found[0])
+                seen_dns.add(found[0].dn.lower())
+            known |= found[0].keys()
         peer = conn.strategy.peer
     except LDAPInvalidFilterError:
         raise LdapsError("invalid_filter") from None
@@ -370,4 +438,6 @@ def search_users(
         raise LdapsError("protocol_error") from None
     finally:
         conn.unbind()
-    return SearchResult(entries=entries, tls_version=peer[0], tls_verified=verify, certificate_sha256=peer[1])
+    return SearchResult(
+        entries=entries, missing=missing, tls_version=peer[0], tls_verified=verify, certificate_sha256=peer[1]
+    )

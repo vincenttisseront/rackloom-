@@ -34,20 +34,35 @@ def _entry(uid: str, email: str | None, groups: list[str] | None = None, *, disa
         display_name=uid.capitalize(),
         groups=groups or [],
         disabled=disabled,
+        login=uid,
     )
 
 
 class FakeDirectory:
+    """`entries` : ce que ramène le filtre ; `others` : présents dans l'annuaire, hors filtre (ADR-0020)."""
+
     def __init__(self) -> None:
         self.entries: list[ldaps.Entry] = []
+        self.others: list[ldaps.Entry] = []
         self.calls: list[dict] = []
         self.error: str | None = None
 
-    def __call__(self, cfg, password, ca_pem, *, verify=True, timeout=10.0):
-        self.calls.append({"cfg": cfg, "password": password, "verify": verify, "ca": bool(ca_pem)})
+    def __call__(self, cfg, password, ca_pem, *, verify=True, timeout=10.0, individuals=None):
+        self.calls.append({"cfg": cfg, "password": password, "verify": verify, "ca": bool(ca_pem),
+                           "individuals": list(individuals or [])})
         if self.error:
             raise ldaps.LdapsError(self.error)
-        return ldaps.SearchResult(entries=list(self.entries), tls_version="TLSv1.3", tls_verified=verify,
+        entries, missing = list(self.entries), []
+        for who in individuals or []:
+            key = who.strip().lower()
+            if any(key in e.keys() for e in entries):
+                continue
+            match = [e for e in self.others if key in e.keys()]
+            if match:
+                entries.append(match[0])
+            else:
+                missing.append(who)
+        return ldaps.SearchResult(entries=entries, missing=missing, tls_version="TLSv1.3", tls_verified=verify,
                                   certificate_sha256="AA:BB")
 
 
@@ -271,6 +286,81 @@ def test_synchronisation_periodique_planifiee_et_annulee(api, conn, demo, worker
     assert admin.get(f"{API}/admin/identity-source").json()["next_sync_at"] is None
 
 
+def test_utilisateurs_ajoutes_individuellement(api, conn, demo, worker_env, worker, fake_dir):
+    """ADR-0020 : un utilisateur de l'annuaire reçoit un rôle sans passer par un groupe, même hors du filtre."""
+    admin = api("admin")
+    _configure(admin)
+    vitrine = str(demo.project("vitrine")["id"])
+    for body in (
+        {"subject_type": "user", "idp_group": "dave", "role": "operator", "project_id": vitrine},
+        {"subject_type": "user", "idp_group": "Zoe@Corp.demo.invalid", "role": "auditor"},
+        {"subject_type": "user", "idp_group": "uid=eve,ou=people,dc=demo,dc=invalid", "role": "auditor"},
+        {"subject_type": "user", "idp_group": "fantome", "role": "auditor"},
+        {"idp_group": "Rackloom Admins", "role": "platform_admin"},
+    ):
+        r = admin.post(f"{API}/admin/oidc/mappings", json=body)
+        assert r.status_code == 200, r.text
+    mappings = admin.get(f"{API}/admin/identity-source").json()["mappings"]
+    assert {(m["subject_type"], m["idp_group"]) for m in mappings} >= {("user", "dave"), ("group", "Rackloom Admins")}
+    # Même libellé pour un groupe et un utilisateur : deux correspondances distinctes ; doublon exact refusé.
+    assert admin.post(f"{API}/admin/oidc/mappings", json={"idp_group": "dave", "role": "auditor"}).status_code == 200
+    dup = admin.post(f"{API}/admin/oidc/mappings", json={"subject_type": "user", "idp_group": "dave",
+                                                          "role": "operator", "project_id": vitrine})
+    assert dup.status_code == 409
+    bad = admin.post(f"{API}/admin/oidc/mappings", json={"subject_type": "compte", "idp_group": "x",
+                                                          "role": "auditor"})
+    assert bad.status_code == 422 and bad.json()["field"] == "/subject_type"
+
+    fake_dir.entries = [_entry("zoe", "zoe@corp.demo.invalid"), _entry("yann", "yann@corp.demo.invalid", [ADMINS])]
+    fake_dir.others = [_entry("dave", "dave@corp.demo.invalid"), _entry("eve", "eve@corp.demo.invalid")]
+    admin.put(f"{API}/admin/identity-source", json={"source": "ldaps"})
+    assert worker.drain(kinds=["directory_sync"]) == ["directory_sync"]
+    assert sorted(fake_dir.calls[-1]["individuals"]) == sorted(
+        ["dave", "Zoe@Corp.demo.invalid", "uid=eve,ou=people,dc=demo,dc=invalid", "fantome"])
+
+    def roles(email):
+        return {(r["role"], r["binding_source"]) for r in conn.execute(
+            "SELECT b.role, b.binding_source FROM role_bindings b JOIN users u ON u.id = b.user_id "
+            "WHERE u.email = %s AND b.revoked_at IS NULL", (email,))}
+
+    assert roles("dave@corp.demo.invalid") == {("operator", "ldap")}  # hors filtre, importé par son identifiant
+    assert roles("eve@corp.demo.invalid") == {("auditor", "ldap")}  # par son DN
+    assert roles("zoe@corp.demo.invalid") == {("auditor", "ldap")}  # par son e-mail, sans tenir compte de la casse
+    assert roles("yann@corp.demo.invalid") == {("platform_admin", "ldap")}  # le groupe marche toujours
+    view = admin.get(f"{API}/admin/identity-source").json()
+    found = {i["name"]: i for i in view["last_sync"]["individuals"]}
+    assert found["fantome"] == {"name": "fantome", "found": False, "account": None}
+    assert found["dave"]["found"] is True and found["dave"]["account"] == "dave@corp.demo.invalid"
+    assert "1 utilisateur(s) ajouté(s) individuellement introuvable(s)" in view["last_sync"]["message"]
+
+    # Retirer la correspondance de Dave : il n'est plus cherché, donc absent de l'annuaire vu par Rackloom.
+    dave_map = next(m for m in view["mappings"] if m["idp_group"] == "dave" and m["subject_type"] == "user")
+    assert admin.delete(f"{API}/admin/oidc/mappings/{dave_map['id']}").status_code == 200
+    admin.post(f"{API}/admin/directory/sync")
+    worker.drain(kinds=["directory_sync"])
+    dave = conn.execute("SELECT * FROM users WHERE email = 'dave@corp.demo.invalid'").fetchone()
+    assert dave["status"] == "disabled" and roles("dave@corp.demo.invalid") == set()
+    actions = [r["targets"] for r in conn.execute(
+        "SELECT targets FROM audit_log WHERE action = 'oidc.mapping.create' ORDER BY id")]
+    assert actions[0]["subject_type"] == "user"
+
+
+def test_correspondance_utilisateur_au_sso(conn, demo):
+    """Source SSO : une correspondance d'utilisateur s'applique par e-mail ou identifiant du jeton."""
+    me = demo.principal("admin", step_up=True)
+    vitrine = demo.project("vitrine")["id"]
+    oidc.add_group_mapping(conn, me, idp_group="Bruno@demo.invalid", role="approver", project_id=vitrine,
+                           subject_type="user")
+    oidc.add_group_mapping(conn, me, idp_group="bruno@demo.invalid", role="auditor")  # un groupe homonyme
+    bruno = demo.user("bruno")["id"]
+    applied = oidc.sync_group_bindings(conn, bruno, [], {"bruno@demo.invalid", "bruno"})
+    assert [(a["role"], a["idp_group"]) for a in applied] == [("approver", "Bruno@demo.invalid")]
+    assert oidc.sync_group_bindings(conn, bruno, [], {"autre@demo.invalid"}) == []
+    with pytest.raises(Exception) as bad:
+        oidc.add_group_mapping(conn, me, idp_group="x\nlogin", role="auditor", subject_type="user")
+    assert getattr(bad.value, "code", None) == "invalid_user"
+
+
 @pytest.fixture
 def oidc_keys(tmp_path, monkeypatch):
     from rackloom import security
@@ -390,6 +480,20 @@ def test_annuaire_ldaps_reel_openldap(tmp_path: Path):
             ldaps.search_users({**cfg, "base_dn": "ou=absent,dc=demo,dc=invalid"}, srv["bind_password"],
                                srv["ca_pem"])
         assert bad_filter.value.code == "base_not_found"
+
+        # ADR-0020 : utilisateurs désignés nommément, cherchés même hors du filtre.
+        narrow = {**cfg, "user_filter": "(uid=alice)"}
+        named = ldaps.search_users(
+            narrow, srv["bind_password"], srv["ca_pem"],
+            individuals=["alice", "BOB", "uid=carol,ou=people,dc=demo,dc=invalid", "rackloom-admins", "absent",
+                         "uid=absent,ou=people,dc=demo,dc=invalid"],
+        )
+        assert sorted(e.login for e in named.entries) == ["alice", "bob", "carol"]
+        assert named.missing == ["rackloom-admins", "absent", "uid=absent,ou=people,dc=demo,dc=invalid"]
+        by_mail = ldaps.search_users(narrow, srv["bind_password"], srv["ca_pem"], individuals=["bob@demo.invalid"])
+        assert [e.email for e in by_mail.entries] == ["alice@demo.invalid", "bob@demo.invalid"]
+        injected = ldaps.search_users(narrow, srv["bind_password"], srv["ca_pem"], individuals=["*"])
+        assert injected.missing == ["*"] and len(injected.entries) == 1
 
 
 @pytest.mark.skipif(not ldap_server.AVAILABLE, reason="slapd et ldap-utils absents")

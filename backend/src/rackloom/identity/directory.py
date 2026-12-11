@@ -193,19 +193,32 @@ def _mappings(conn: Conn) -> list[dict[str, Any]]:
     return [
         dict(m)
         for m in conn.execute(
-            "SELECT idp_group, role, project_id, environment_id FROM oidc_group_mappings ORDER BY idp_group"
+            "SELECT idp_group, role, project_id, environment_id, subject_type FROM oidc_group_mappings "
+            "ORDER BY idp_group"
         ).fetchall()
     ]
 
 
-def desired_roles(groups: list[str], mappings: list[dict[str, Any]]) -> set[tuple[str, UUID | None, UUID | None]]:
+def individuals(conn: Conn) -> list[str]:
+    """Utilisateurs désignés nommément (ADR-0020), à aller chercher même hors du filtre."""
+    rows = conn.execute(
+        "SELECT DISTINCT idp_group FROM oidc_group_mappings WHERE subject_type = 'user' ORDER BY idp_group"
+    ).fetchall()
+    return [str(r["idp_group"]).strip() for r in rows]
+
+
+def desired_roles(
+    groups: list[str], mappings: list[dict[str, Any]], user_keys: set[str] | None = None
+) -> set[tuple[str, UUID | None, UUID | None]]:
+    """Rôles d'une entrée : ceux de ses groupes, plus ceux qui la désignent nommément (ADR-0020)."""
     keys: set[str] = set()
     for g in groups:
         keys |= group_keys(g)
+    mine = user_keys or set()
     return {
         (m["role"], m["project_id"], m["environment_id"])
         for m in mappings
-        if str(m["idp_group"]).strip().lower() in keys
+        if str(m["idp_group"]).strip().lower() in (mine if m.get("subject_type") == "user" else keys)
     }
 
 
@@ -219,6 +232,7 @@ class Plan:
     skipped: Counter[str] = field(default_factory=Counter)
     groups_seen: Counter[str] = field(default_factory=Counter)
     mapped_groups: set[str] = field(default_factory=set)
+    individuals: dict[str, str | None] = field(default_factory=dict)
     entries: int = 0
 
     def counts(self) -> dict[str, int]:
@@ -237,8 +251,11 @@ def plan(conn: Conn, entries: list[Any]) -> Plan:
     """Compare les entrées lues dans l'annuaire aux comptes Rackloom. N'écrit rien."""
     production = get_settings().profile == "production"
     mappings = _mappings(conn)
-    mapped_keys = {str(m["idp_group"]).strip().lower() for m in mappings}
+    mapped_keys = {str(m["idp_group"]).strip().lower() for m in mappings if m.get("subject_type") != "user"}
+    named = {str(m["idp_group"]).strip().lower(): str(m["idp_group"]).strip() for m in mappings
+             if m.get("subject_type") == "user"}
     result = Plan(entries=len(entries))
+    result.individuals = {label: None for label in named.values()}
     users = [dict(u) for u in conn.execute("SELECT * FROM users").fetchall()]
     by_external = {u["external_id"]: u for u in users if u.get("external_id")}
     by_email = {u["email"]: u for u in users}
@@ -252,6 +269,9 @@ def plan(conn: Conn, entries: list[Any]) -> Plan:
             result.groups_seen[label] += 1
             if keys & mapped_keys:
                 result.mapped_groups.add(label)
+        user_keys: set[str] = entry.keys()
+        for key in user_keys & named.keys():
+            result.individuals[named[key]] = (entry.email or entry.dn or "").strip().lower()
         email = (entry.email or "").strip().lower()
         if not email or "@" not in email or len(email) > 200:
             result.skipped["no_email"] += 1
@@ -274,7 +294,7 @@ def plan(conn: Conn, entries: list[Any]) -> Plan:
             "external_id": external,
             "dn": entry.dn,
             "disabled": entry.disabled,
-            "roles": desired_roles(entry.groups, mappings),
+            "roles": desired_roles(entry.groups, mappings, user_keys),
         }
         if user is None:
             if entry.disabled:
@@ -361,6 +381,10 @@ def preview(result: Plan) -> dict[str, Any]:
         "groups": [
             {"name": name, "members": n, "mapped": name in result.mapped_groups}
             for name, n in result.groups_seen.most_common(25)
+        ],
+        "individuals": [
+            {"name": name, "found": match is not None, "account": match}
+            for name, match in sorted(result.individuals.items(), key=lambda kv: kv[0].lower())
         ],
     }
 
