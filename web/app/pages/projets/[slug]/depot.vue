@@ -51,6 +51,21 @@ const facts = computed<any[]>(() => (result.value?.facts || []).filter((f: any) 
 const infos = computed<any[]>(() => (result.value?.facts || []).filter((f: any) => !f.selectable))
 const usedPaths = computed(() => new Set(files.value.map(f => f.path)))
 
+// ADR-0023 : brouillon sans contenu de fichier (seuls la source et les chemins sont repris).
+const draft = useDraft({
+  wizard: 'repo_read',
+  project: () => slug.value,
+  step,
+  snapshot: () => ({ source: source.value, demo: demoId.value, paths: files.value.map(f => f.path) }),
+  restore: (d, st) => {
+    if (d.source === 'demo' || d.source === 'pasted') source.value = d.source
+    if (d.demo) demoId.value = d.demo
+    if (Array.isArray(d.paths) && d.paths.length) files.value = d.paths.map((p: string) => ({ path: p, content: '' }))
+    step.value = Math.min(st, 1)
+  },
+  title: () => 'Lecture du dépôt',
+})
+
 function body() {
   return source.value === 'demo'
     ? { source: 'demo', demo: demoId.value }
@@ -81,6 +96,7 @@ async function load() {
 onMounted(async () => {
   try {
     await load()
+    await draft.check()
   } catch (e) {
     error.value = errorText(e)
   }
@@ -115,6 +131,7 @@ async function keep() {
     recorded.value = recorded.value || (await api.post(`/projects/${slug.value}/repo-profiles`, body()))
     suggestion.value = await api.post(`/projects/${slug.value}/repo-profiles/${recorded.value.id}/suggest`, { facts: selected.value })
     notice.value = 'Lecture enregistrée. Ouvrez l’assistant pour relire et publier les suggestions.'
+    await draft.clear()
     data.value = await api.get(`/projects/${slug.value}/repo-profiles`)
   } catch (e) {
     error.value = errorText(e)
@@ -166,6 +183,7 @@ function openFiche() {
     </div>
 
     <div v-if="error" class="banner bad" role="alert" data-testid="rp-error">{{ error }}</div>
+    <DraftBanner :draft="draft" :steps="steps" />
     <div v-if="notice" class="banner ok" role="status" data-testid="rp-notice">{{ notice }}</div>
 
     <section class="card" aria-labelledby="src-title" data-testid="rp-sources">
@@ -313,12 +331,11 @@ function openFiche() {
             </div>
           </template>
         </div>
-        <aside class="q-help" :aria-label="`Accompagnement : ${steps[step]?.title}`">
-          <p v-for="(h, i) in help[stepId]" :key="i" class="small">{{ h }}</p>
-        </aside>
+        <StepCoach wizard="repo_read" :step="stepId" :title="steps[step]?.title" :project="slug" :help="help[stepId]" />
       </div>
 
       <div class="actions wizard-actions">
+        <DraftStatus :draft="draft" />
         <button type="button" :disabled="step === 0 || busy" @click="step -= 1">Précédent</button>
         <button v-if="step < 2" type="button" class="primary" :disabled="busy" data-testid="rp-next" @click="next">
           {{ step === 1 ? 'Lire les fichiers' : 'Suivant' }}

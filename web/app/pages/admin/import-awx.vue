@@ -35,9 +35,25 @@ async function load() {
   data.value = await api.get('/admin/awx-imports')
   if (!demo.value) demo.value = demos.value[0]?.id || ''
 }
+// ADR-0023 : brouillon sans contenu de fichier (source, exemple et chemins seulement).
+const draft = useDraft({
+  wizard: 'awx_import',
+  step,
+  snapshot: () => ({ source: source.value, demo: demo.value, paths: files.value.map(f => f.path) }),
+  restore: (d, st) => {
+    if (d.source === 'demo' || d.source === 'pasted') source.value = d.source
+    if (d.demo) demo.value = d.demo
+    if (Array.isArray(d.paths) && d.paths.length) files.value = d.paths.map((p: string) => ({ path: p, content: '' }))
+    step.value = Math.min(st, 1)
+  },
+  title: () => 'Import d’un rôle AWX',
+})
+const coachValues = computed(() => (choices.value?.slug ? { component: choices.value.slug } : {}))
+const coachObserved = computed<string[]>(() => (analysis.value?.findings || []).filter((f: any) => f.severity === 'blocking').map((f: any) => f.code))
 onMounted(async () => {
   try {
     await load()
+    await draft.check()
   } catch (e) {
     error.value = errorText(e)
   }
@@ -121,6 +137,7 @@ async function record() {
     notice.value = recorded.value.blocked
       ? 'Import consigné comme bloqué : corrigez le rôle à la source, puis relisez-le.'
       : `Import de ${recorded.value.component} consigné (empreinte ${recorded.value.digest.slice(0, 12)}). Téléchargez le dossier pour l’ajouter au dépôt.`
+    await draft.clear()
     await load()
   } catch (e) {
     error.value = errorText(e)
@@ -180,6 +197,7 @@ const fmtDefault = (v: any) => (v === null || v === undefined ? '—' : typeof v
       </div>
     </div>
     <div v-if="error" class="banner bad" role="alert" data-testid="awx-error">{{ error }}</div>
+    <DraftBanner :draft="draft" :steps="steps" />
     <div v-if="notice" class="banner ok" role="status" data-testid="awx-notice">{{ notice }}</div>
 
     <section v-if="data" class="card" aria-labelledby="src-title" data-testid="awx-sources">
@@ -414,11 +432,14 @@ const fmtDefault = (v: any) => (v === null || v === undefined ? '—' : typeof v
             </div>
           </template>
         </div>
-        <aside class="q-help" :aria-label="`Accompagnement : ${steps[step]?.title}`">
-          <p v-for="(h, i) in data.steps[step]?.help || []" :key="i" class="small">{{ h }}</p>
-        </aside>
+        <StepCoach
+          wizard="awx_import" :step="stepId" :title="steps[step]?.title" :help="data.steps[step]?.help"
+          :values="coachValues" :observed="coachObserved"
+          @apply="(f: string, v: any) => { if (f === 'component' && choices) choices.slug = v }"
+        />
       </div>
       <div class="actions wizard-actions">
+        <DraftStatus :draft="draft" />
         <button type="button" :disabled="step === 0 || busy" @click="step -= 1">Précédent</button>
         <button v-if="nextLabel" type="button" class="primary" :disabled="busy || (stepId === 'source' && source === 'demo' && !demo)" data-testid="awx-next" @click="next">{{ nextLabel }}</button>
       </div>

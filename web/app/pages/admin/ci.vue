@@ -71,9 +71,24 @@ async function publishOrgs() {
 function settingValue(t: any, key: string): string {
   return t.settings.find((x: any) => x.key === key)?.value || '—'
 }
+// ADR-0023 : l'émetteur en cours de saisie (clés publiques comprises) est repris sur un autre appareil.
+const draft = useDraft({
+  wizard: 'ci_issuer',
+  step,
+  snapshot: () => (editing.value ? { editing: JSON.parse(JSON.stringify(editing.value)) } : {}),
+  restore: (d, st) => {
+    if (!d.editing) return
+    editing.value = { ...d.editing, reason: d.editing.reason || '' }
+    step.value = Math.min(st, 1)
+    preview.value = null
+  },
+  title: () => editing.value?.title || 'Émetteur OIDC',
+})
+const issuerStepIds = ['emetteur', 'cles', 'verifier']
 onMounted(async () => {
   try {
     await load()
+    await draft.check()
   } catch (e) {
     error.value = errorText(e)
   }
@@ -131,6 +146,7 @@ async function publishIssuer() {
       }))
     notice.value = `Émetteur ${row.slug} : version ${row.version} publiée.`
     editing.value = null
+    await draft.clear()
     preview.value = null
     await load()
   } catch (e) {
@@ -191,6 +207,7 @@ const contractRows = [
       </div>
     </div>
     <div v-if="error" class="banner bad" role="alert" data-testid="admin-ci-error">{{ error }}</div>
+    <DraftBanner :draft="draft" :steps="issuerStepIds.map(id => ({ title: id === 'emetteur' ? 'Émetteur' : id === 'cles' ? 'Clés publiques' : 'Vérifier' }))" />
     <div v-if="notice" class="banner ok" role="status" data-testid="admin-ci-notice">{{ notice }}</div>
 
     <section class="card" aria-labelledby="iss-title" data-testid="ci-issuers">
@@ -245,22 +262,30 @@ const contractRows = [
               </tbody>
             </table>
           </div>
-          <aside class="q-help" aria-label="Accompagnement : émetteur">
-            <p class="small">L’émetteur est l’URL qui signe les jetons de la CI (pour GitHub Actions : token.actions.githubusercontent.com).</p>
-            <p class="small">L’audience est la valeur que le pipeline demande ; un jeton émis pour une autre audience est refusé.</p>
-            <p class="small">Les revendications disent où lire le dépôt et la branche dans le jeton ; le modèle les remplit.</p>
-          </aside>
+          <StepCoach
+            wizard="ci_issuer" step="emetteur" title="Émetteur" :values="{ title: editing.title }"
+            :help="[
+              'L’émetteur est l’URL qui signe les jetons de la CI (pour GitHub Actions : token.actions.githubusercontent.com).',
+              'L’audience est la valeur que le pipeline demande ; un jeton émis pour une autre audience est refusé.',
+              'Les revendications disent où lire le dépôt et la branche dans le jeton ; le modèle les remplit.',
+            ]"
+            @apply="(f: string, v: any) => { if (f === 'title') editing.title = v }"
+          />
         </div>
         <div v-else-if="step === 1" class="question">
           <div class="q-main">
             <label for="is-jwks" class="q-label">Clés publiques (JWKS)</label>
             <textarea id="is-jwks" v-model="editing.jwks" rows="12" class="mono" placeholder="{&quot;keys&quot;: [ … ]}" data-testid="ci-issuer-jwks" />
+            <FieldCheck kind="yaml" :value="editing.jwks" testid="live-jwks" />
           </div>
-          <aside class="q-help" aria-label="Accompagnement : clés">
-            <p class="small">Collez le document JWKS publié par l’émetteur (adresse « jwks_uri » de sa configuration OIDC).</p>
-            <p class="small">Seules des clés publiques sont acceptées : une clé privée est refusée et n’est pas enregistrée.</p>
-            <p class="small">Récupération automatique des clés : non disponible ; une rotation se fait ici, avec comparaison.</p>
-          </aside>
+          <StepCoach
+            wizard="ci_issuer" step="cles" title="Clés publiques"
+            :help="[
+              'Collez le document JWKS publié par l’émetteur (adresse « jwks_uri » de sa configuration OIDC).',
+              'Seules des clés publiques sont acceptées : une clé privée est refusée et n’est pas enregistrée.',
+              'Récupération automatique des clés : non disponible ; une rotation se fait ici, avec comparaison.',
+            ]"
+          />
         </div>
         <div v-else-if="preview" data-testid="ci-issuer-review">
           <div class="banner info" data-testid="ci-issuer-snapshot">
@@ -273,8 +298,13 @@ const contractRows = [
           <CompareTable :rows="preview.rows" testid="ci-issuer-compare" />
           <label for="is-reason" class="q-label">Motif</label>
           <input id="is-reason" v-model="editing.reason" type="text" maxlength="500" data-testid="ci-issuer-reason">
+          <StepCoach
+            wizard="ci_issuer" step="verifier" title="Vérifier et publier" :values="{ reason: editing.reason }" class="step-coach-wide"
+            @apply="(f: string, v: any) => { if (f === 'reason') editing.reason = v }"
+          />
         </div>
         <div class="actions wizard-actions">
+          <DraftStatus :draft="draft" />
           <button type="button" :disabled="busy" @click="step === 0 ? (editing = null) : (step -= 1)">{{ step === 0 ? 'Annuler' : 'Précédent' }}</button>
           <button v-if="step < 2" type="button" class="primary" :disabled="busy" data-testid="ci-issuer-next" @click="nextIssuer">
             {{ step === 1 ? 'Comparer avec l’instantané' : 'Suivant' }}

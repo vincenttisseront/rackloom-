@@ -52,6 +52,30 @@ function declaration(): Record<string, any> {
   }
 }
 
+// ADR-0023 : brouillon repris sur un autre appareil et accompagnement de chaque étape.
+const draft = useDraft({
+  wizard: 'access',
+  project: () => slug.value,
+  step,
+  snapshot: () => JSON.parse(JSON.stringify(form)),
+  restore: (d, st) => {
+    form.grants = (d.grants || []).map((g: any) => ({ ...g, environments: [...(g.environments || [])] }))
+    form.service_accounts = (d.service_accounts || []).map((x: any) => ({ ...x, environments: [...(x.environments || [])] }))
+    step.value = Math.min(st, Math.max(0, steps.value.length - 2))
+  },
+  title: () => 'Déclaration d’accès',
+  enabled: () => !!data.value?.can_edit,
+})
+function applyCoach(field: string, value: any) {
+  if (field === 'grants' && value?.subject) {
+    form.grants.push({ kind: value.subject.kind, ref: value.subject.ref, level: value.level, environments: [...(value.environments || [])] })
+  } else if (field === 'service_accounts' && value?.name) {
+    if (!form.service_accounts.some((x: any) => x.name === value.name)) {
+      form.service_accounts.push({ name: value.name, purpose: value.purpose, environments: [...(value.environments || [])], data_dir: !!value.data_dir, credential: !!value.credential })
+    }
+  }
+}
+
 function addGrant() {
   form.grants.push({ kind: 'role', ref: 'operator', level: 'read', environments: [] })
 }
@@ -86,6 +110,7 @@ onMounted(async () => {
   try {
     await load()
     applyPrefill()
+    await draft.check()
   } catch (e) {
     error.value = errorText(e)
   }
@@ -127,6 +152,7 @@ async function publish() {
     reason.value = ''
     preview.value = null
     step.value = 0
+    await draft.clear()
     notice.value = row.previous_version
       ? `Version ${row.version} publiée. L’instantané de la version ${row.previous_version} reste consultable et rétablissable. Appliquez-la machine par machine.`
       : `Version ${row.version} publiée. Appliquez-la machine par machine.`
@@ -287,6 +313,7 @@ const sudoLabels: Record<string, string> = { none: 'Aucun', operate: 'Exploitati
     </div>
 
     <div v-if="error" class="banner bad" role="alert" data-testid="access-error">{{ error }}</div>
+    <DraftBanner :draft="draft" :steps="steps" />
     <div v-if="notice" class="banner ok" role="status" data-testid="access-notice">{{ notice }}</div>
 
     <section class="card" aria-labelledby="hosts-title" data-testid="access-hosts">
@@ -413,9 +440,10 @@ const sudoLabels: Record<string, string> = { none: 'Aucun', operate: 'Exploitati
                   <p class="small muted">Identifiant posé : <span class="mono">svc-{{ data.project.code }}-&lt;nom&gt;</span>, sans shell, sans SSH, sans sudo.</p>
                 </template>
               </div>
-              <aside class="q-help" :aria-label="`Accompagnement : ${steps[step]?.title}`">
-                <p v-for="(h, i) in schema.steps[step]?.help || []" :key="i" class="small">{{ h }}</p>
-              </aside>
+              <StepCoach
+                wizard="access" :step="stepId || 'personnes'" :title="steps[step]?.title" :project="slug"
+                :help="schema.steps[step]?.help" :values="declaration()" @apply="applyCoach"
+              />
             </div>
           </div>
 
@@ -433,9 +461,11 @@ const sudoLabels: Record<string, string> = { none: 'Aucun', operate: 'Exploitati
               <label for="access-reason" class="q-label reason-label">Motif de la modification</label>
               <input id="access-reason" v-model="reason" type="text" maxlength="500" placeholder="Ex. : arrivée de l’équipe d’exploitation" data-testid="access-reason">
             </template>
+            <StepCoach wizard="access" step="verifier" title="Vérifier et publier" :project="slug" :values="declaration()" class="step-coach-wide" />
           </div>
 
           <div class="actions wizard-actions">
+            <DraftStatus :draft="draft" />
             <button type="button" :disabled="step === 0 || busy" data-testid="access-prev" @click="step -= 1">Précédent</button>
             <button v-if="!isReview" type="button" class="primary" :disabled="busy" data-testid="access-next" @click="next">
               {{ step === steps.length - 2 ? 'Comparer avec la version actuelle' : 'Suivant' }}
@@ -506,12 +536,10 @@ const sudoLabels: Record<string, string> = { none: 'Aucun', operate: 'Exploitati
             <option v-for="h in envHosts" :key="h.deployment_id" :value="h.deployment_id">{{ h.label }} ({{ h.template }})</option>
           </select>
         </div>
-        <aside class="q-help" aria-label="Accompagnement : machine">
-          <p class="small">
-            Rackloom calcule les comptes de la version {{ data.current.version }} pour cette machine et les compare à ce qui
-            y est posé. Rien n’est écrit avant la demande, rien n’est posé avant l’approbation.
-          </p>
-        </aside>
+        <StepCoach
+          wizard="access_apply" step="machine" title="Machine" :project="slug"
+          :help="`Rackloom calcule les comptes de la version ${data.current.version} pour cette machine et les compare à ce qui y est posé. Rien n’est écrit avant la demande, rien n’est posé avant l’approbation.`"
+        />
       </div>
 
       <div v-else-if="appStep === 1 && appPreview" data-testid="apply-step-comptes">
@@ -583,6 +611,11 @@ const sudoLabels: Record<string, string> = { none: 'Aucun', operate: 'Exploitati
 
         <label for="ap-reason" class="q-label reason-label">Motif de l’application</label>
         <input id="ap-reason" v-model="app.reason" type="text" maxlength="500" placeholder="Ex. : accès de l’équipe d’exploitation" data-testid="apply-reason">
+        <StepCoach
+          wizard="access_apply" step="comptes" title="Comptes et instantané" :project="slug" class="step-coach-wide"
+          :values="{ reason: app.reason }" :observed="appPreview.blocked.map((b: any) => b.code)"
+          @apply="(f: string, v: any) => { if (f === 'reason') app.reason = v }"
+        />
       </div>
 
       <div v-else-if="appStep === 2 && appResult" class="banner ok" data-testid="apply-created">

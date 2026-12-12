@@ -43,6 +43,26 @@ function addRepo() {
     environment: env,
   })
 }
+// ADR-0023 : brouillon et accompagnement (la suggestion vise le dernier dépôt de la liste).
+const draft = useDraft({
+  wizard: 'repos',
+  project: () => slug.value,
+  step,
+  snapshot: () => JSON.parse(JSON.stringify(form)),
+  restore: (d, st) => {
+    form.repositories = (d.repositories || []).map((e: any) => ({ ...e }))
+    step.value = Math.min(st, Math.max(0, steps.value.length - 2))
+  },
+  title: () => 'Dossier de dépôts',
+  enabled: () => !!data.value?.can_edit,
+})
+const lastRepo = computed(() => form.repositories[form.repositories.length - 1] || null)
+const coachValues = computed(() => (lastRepo.value ? { name: lastRepo.value.name, environment: lastRepo.value.environment } : {}))
+function applyCoach(field: string, value: any) {
+  if (!lastRepo.value) addRepo()
+  const r = lastRepo.value
+  if (r && (field === 'name' || field === 'environment')) r[field] = value
+}
 const tpl = (ref: string) => schema.value.templates.find((t: any) => t.ref === ref)
 const envName = (s: string) => schema.value.environments.find((e: any) => e.slug === s)?.name || s
 
@@ -69,6 +89,7 @@ onMounted(async () => {
   try {
     await load()
     applyPrefill()
+    if (!notice.value) await draft.check()
   } catch (e) {
     error.value = errorText(e)
   }
@@ -107,6 +128,7 @@ async function publish() {
     preview.value = null
     step.value = 0
     opened.value = null
+    await draft.clear()
     await load()
   } catch (e: any) {
     error.value = errorText(e)
@@ -187,6 +209,7 @@ async function confirmRestore() {
     </div>
 
     <div v-if="error" class="banner bad" role="alert" data-testid="repos-error">{{ error }}</div>
+    <DraftBanner :draft="draft" :steps="steps" />
     <div v-if="notice" class="banner ok" role="status" data-testid="repos-notice">{{ notice }}</div>
     <div class="banner info" data-testid="repos-creation">
       <strong>{{ schema.creation.label }}.</strong> {{ schema.creation.reason }}
@@ -312,7 +335,7 @@ async function confirmRestore() {
                         <option v-for="o in schema.organizations" :key="o" :value="o">{{ o }}</option>
                       </select>
                     </td>
-                    <td><input v-model="r.name" type="text" :aria-label="`Nom du dépôt ${i + 1}`" :data-testid="`repos-name-${i}`"></td>
+                    <td><input v-model="r.name" type="text" :aria-label="`Nom du dépôt ${i + 1}`" :data-testid="`repos-name-${i}`"><FieldCheck kind="repo_name" :value="r.name" :testid="`live-repo-name-${i}`" @fix="v => (r.name = v)" /></td>
                     <td><button type="button" @click="form.repositories.splice(i, 1)">Retirer</button></td>
                   </template>
                   <template v-else>
@@ -351,9 +374,10 @@ async function confirmRestore() {
             </div>
           </div>
         </div>
-        <aside class="q-help" :aria-label="`Accompagnement : ${steps[step]?.title}`">
-          <p v-for="(h, i) in schema.steps[step]?.help || []" :key="i" class="small">{{ h }}</p>
-        </aside>
+        <StepCoach
+          wizard="repos" :step="stepId || 'depot'" :title="steps[step]?.title" :project="slug"
+          :help="schema.steps[step]?.help" :values="coachValues" :readonly="!data?.can_edit" @apply="applyCoach"
+        />
       </div>
 
       <div v-else data-testid="repos-step-verifier">
@@ -387,9 +411,14 @@ async function confirmRestore() {
           <label for="repos-reason" class="q-label">Motif de la modification</label>
           <input id="repos-reason" v-model="reason" type="text" maxlength="500" placeholder="Ex. : dépôt du portail" data-testid="repos-reason">
         </template>
+        <StepCoach
+          wizard="repos" step="verifier" title="Vérifier et publier" :project="slug" :values="coachValues" class="step-coach-wide"
+          :observed="(preview?.rendered || []).flatMap((r: any) => r.blocked.map((b: any) => b.code))"
+        />
       </div>
 
       <div class="actions wizard-actions">
+        <DraftStatus :draft="draft" />
         <button type="button" :disabled="step === 0 || busy" @click="step -= 1">Précédent</button>
         <button v-if="!isReview" type="button" class="primary" :disabled="busy" data-testid="repos-next" @click="next">
           {{ step === steps.length - 2 ? 'Comparer avec l’instantané' : 'Suivant' }}

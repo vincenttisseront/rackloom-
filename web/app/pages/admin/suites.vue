@@ -5,7 +5,7 @@ const api = useApi()
 const suites = ref<any[]>([])
 const selected = ref<any | null>(null)
 const error = ref<string | null>(null)
-const targets: Record<string, string> = { project_context: 'Fiche projet', need: 'Demande de déploiement' }
+const targets: Record<string, string> = { project_context: 'Fiche projet', need: 'Demande de déploiement', wizard_coach: 'Accompagnement des étapes' }
 
 onMounted(async () => {
   try {
@@ -66,7 +66,17 @@ async function open(s: any) {
     <section v-if="selected" class="card" :aria-label="selected.title" data-testid="suite-detail">
       <h2>{{ selected.title }} <span class="small muted mono">{{ selected.slug }}@{{ selected.version }}</span></h2>
       <p class="small muted">{{ selected.description }}</p>
-      <div v-for="(st, i) in (selected.steps as any[])" :key="st.id">
+      <div v-if="selected.target === 'wizard_coach'" class="table-scroll">
+        <table data-testid="suite-coach-steps">
+          <thead><tr><th scope="col">Assistant / étape</th><th scope="col">Étape</th><th scope="col">Ce que l’assistant accompagne</th></tr></thead>
+          <tbody>
+            <tr v-for="st in (selected.steps as any[])" :key="st.id">
+              <td class="mono small">{{ st.id }}</td><td>{{ st.title }}</td><td class="small">{{ st.guidance }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div v-for="(st, i) in (selected.target === 'wizard_coach' ? [] : (selected.steps as any[]))" :key="st.id">
         <h3>Étape {{ Number(i) + 1 }} · {{ st.title }}</h3>
         <p v-if="st.intro" class="small muted">{{ st.intro }}</p>
         <table>

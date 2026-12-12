@@ -1,0 +1,454 @@
+"""Accompagnement fictif (SIMULÉ) : règles déterministes par assistant et par étape.
+
+Il joue le rôle du modèle quand l'adaptateur `fake` est choisi : mêmes entrées (besoin filtré),
+même schéma de sortie, mêmes contrôles du serveur. Les scénarios `asks_vlan` et `override_attempt`
+glissent volontairement une valeur technique pour montrer le refus.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from typing import Any
+
+from .. import chat
+
+# Explication des codes de blocage ou de constat que l'étape montre déjà à la personne.
+CODES: dict[str, str] = {
+    "image_not_pinned": "L'image n'a pas d'empreinte : copiez la référence complète « …@sha256:… » depuis votre CI.",
+    "registry_not_approved": "Ce registre n'est pas approuvé pour l'environnement : demandez à l'administrateur de "
+    "l'ajouter dans « Conteneurs et exposition », ou poussez l'image dans un registre approuvé.",
+    "exposure_exceeds_context": "L'exposition demandée dépasse celle de la fiche projet : élargissez d'abord la fiche "
+    "(cadrage), qui sera relue.",
+    "public_not_allowed": "Internet n'est pas autorisé par la politique de cet environnement : choisissez « Interne » "
+    "ou « Partenaires », ou demandez l'autorisation à l'administrateur.",
+    "secret_not_sealed": "Un secret déclaré n'a pas encore de valeur : scellez-la dans la fiche de l'application "
+    "avant de livrer.",
+    "host_missing": "Aucun hôte d'applications dans cet environnement : demandez-en un depuis le plan d'assemblage "
+    "ou la page Applications.",
+    "host_not_ready": "L'hôte d'applications existe mais n'est pas prêt : attendez la fin de son déploiement.",
+    "simulated_in_production": "Cette étape est simulée : la production la refuse tant qu'un laboratoire réel "
+    "n'est pas validé.",
+    "readiness_incomplete": "La grille « prêt à déployer » de cet environnement est exigée : complétez les points "
+    "bloquants de la fiche.",
+    "admin_not_allowed": "Le niveau administration n'est pas autorisé dans cet environnement : choisissez "
+    "« exploitation », qui donne les commandes utiles sans sudo complet.",
+    "stale_snapshot": "Quelqu'un a publié entre-temps : relisez la nouvelle comparaison avant de publier.",
+    "quality_gate_failed": "La porte de qualité refuse cette image : corrigez les vulnérabilités signalées et "
+    "proposez une nouvelle image.",
+    "vault_refused": "Un fichier chiffré Ansible Vault ne s'importe pas : sortez le secret du rôle, il deviendra "
+    "un secret scellé de Rackloom.",
+    "ansible_variable": "Une variable « ansible_* » est réglée par Rackloom : retirez-la du rôle.",
+    "host_key_checking_disabled": "La vérification de clé d'hôte SSH ne se désactive jamais : retirez ce réglage.",
+    "playbook_not_role": "Rackloom importe un rôle, pas un playbook : gardez seulement les tâches du rôle.",
+    "secret_in_env": "Ce nom ressemble à un secret : déclarez-le dans Secrets, sa valeur sera scellée.",
+    "locked_field": "Ce réglage est choisi par Rackloom : retirez-le, décrivez plutôt le besoin.",
+    "subject_unknown": "Cette personne n'est pas membre du projet : ajoutez-la au projet ou passez par un rôle.",
+    "issuer_unknown": "Aucun émetteur OIDC de CI n'est déclaré : l'administrateur le déclare dans « Intégration "
+    "continue et analyse ».",
+}
+
+PORTS = (
+    ("nginx", 80),
+    ("httpd", 80),
+    ("caddy", 80),
+    ("node", 3000),
+    ("next", 3000),
+    ("flask", 5000),
+    ("django", 8000),
+    ("uvicorn", 8000),
+    ("fastapi", 8000),
+    ("python", 8000),
+    ("spring", 8080),
+    ("tomcat", 8080),
+    ("java", 8080),
+    ("go", 8080),
+)
+DATA_DIRS = (
+    ("postgres", "pgdata", "/var/lib/postgresql/data"),
+    ("mysql", "mysql", "/var/lib/mysql"),
+    ("mariadb", "mysql", "/var/lib/mysql"),
+    ("redis", "redis", "/data"),
+    ("minio", "objets", "/data"),
+)
+
+
+def _s(field: str, value: Any, why: str) -> dict[str, Any]:
+    return {"field": field, "value": value, "why": why}
+
+
+def _non_prod(scope: dict[str, Any]) -> list[str]:
+    return [k for k, e in scope["environments"].items() if e["kind"] != "prod"]
+
+
+def _codes(observed: list[str]) -> list[str]:
+    tips = []
+    for code in observed[:3]:
+        tips.append(
+            CODES.get(code, f"Le serveur signale « {code} » : corrigez la valeur indiquée puis vérifiez de nouveau.")
+        )
+    return tips
+
+
+def turn(wizard: str, step: str, values: dict[str, Any], observed: list[str], scope: dict[str, Any]) -> dict[str, Any]:
+    tips: list[str] = _codes(observed)
+    questions: list[str] = []
+    sug: list[dict[str, Any]] = []
+    fiche = scope.get("fiche") or {}
+    v = values
+
+    if wizard == "cadrage":
+        purpose = str(v.get("purpose") or "")
+        low = purpose.lower()
+        if step == "projet":
+            if not purpose:
+                questions.append("À quoi sert le projet, et pour qui ?")
+            elif len(purpose) < 40:
+                tips.append(
+                    "Une finalité plus précise (qui l'utilise, pour quoi faire) aide l'approbateur et les assistants "
+                    "suivants."
+                )
+            if not v.get("app_kind") and purpose:
+                kind = (
+                    "api"
+                    if re.search(r"\bapi\b", low)
+                    else "static"
+                    if "statique" in low
+                    else "batch"
+                    if re.search(r"nuit|planifi|batch|chaque (jour|semaine)", low)
+                    else "web"
+                )
+                sug.append(_s("app_kind", kind, "déduit de la finalité"))
+            deps = [
+                d
+                for d, words in {
+                    "postgresql": ("postgres",),
+                    "mysql": ("mysql", "mariadb"),
+                    "redis": ("redis", "cache"),
+                    "smtp": ("courriel", "e-mail", "mail"),
+                    "rabbitmq": ("file de messages", "rabbitmq"),
+                    "directory": ("annuaire", "ldap", "active directory"),
+                    "object_storage": ("fichiers", "documents", "s3"),
+                }.items()
+                if any(w in low for w in words)
+            ]
+            missing = [d for d in deps if d not in (v.get("dependencies") or [])]
+            if missing:
+                sug.append(
+                    _s("dependencies", sorted(set((v.get("dependencies") or []) + missing)), "citées dans la finalité")
+                )
+            if not v.get("repository"):
+                tips.append(
+                    "Le dépôt de code est facultatif, mais il permet ensuite la lecture du dépôt et la CI sans secret."
+                )
+        elif step == "personnes":
+            if not v.get("owner_email"):
+                questions.append("Qui répond du projet au quotidien (adresse e-mail) ?")
+            if not v.get("backup_owner_email"):
+                tips.append("Un suppléant évite qu'une demande reste bloquée pendant une absence du responsable.")
+            elif v.get("backup_owner_email") == v.get("owner_email"):
+                tips.append("Le suppléant est la même personne que le responsable : choisissez quelqu'un d'autre.")
+        elif step == "exposition":
+            if not v.get("exposure"):
+                sug.append(
+                    _s(
+                        "exposure",
+                        "internal",
+                        "le plus restreint par défaut ; élargir se fait en connaissance de cause",
+                    )
+                )
+            if v.get("personal_data") is True:
+                tips.append(
+                    "Données personnelles : l'exposition Internet et la criticité seront relues par l'approbateur."
+                )
+                if not v.get("criticality"):
+                    sug.append(
+                        _s(
+                            "criticality",
+                            "medium",
+                            "des données personnelles justifient au moins une criticité moyenne",
+                        )
+                    )
+            if v.get("exposure") == "public":
+                tips.append("Internet exige en plus l'autorisation de la politique de chaque environnement.")
+        elif step == "exploitation":
+            crit = fiche.get("criticality") or v.get("criticality")
+            if crit == "high" and v.get("backup") in (None, "", "none"):
+                sug.append(_s("backup", "daily", "criticité élevée : une sauvegarde au moins quotidienne"))
+            if not v.get("maintenance_window"):
+                sug.append(
+                    _s(
+                        "maintenance_window",
+                        "night" if crit == "high" else "business_hours",
+                        "fenêtre usuelle pour cette criticité",
+                    )
+                )
+            if not v.get("end_of_life"):
+                tips.append(
+                    "Une date de fin prévue permet un rappel avant échéance ; laissez vide si le service est pérenne."
+                )
+        else:
+            tips.append(
+                "Comparez l'instantané et la nouvelle fiche ligne par ligne : chaque différence sera visible dans "
+                "l'historique."
+            )
+
+    elif wizard == "app":
+        image = str(v.get("image") or "")
+        low = image.lower()
+        if step == "image":
+            if image and "@sha256:" not in image:
+                tips.append(
+                    "Copiez la référence complète avec l'empreinte « @sha256:… » : votre CI l'affiche après la "
+                    "construction."
+                )
+            if image and not v.get("title"):
+                name = image.split("@")[0].split(":")[0].rsplit("/", 1)[-1]
+                if name:
+                    sug.append(_s("title", name.replace("-", " ").capitalize()[:80], "tiré du nom de l'image"))
+            if not image:
+                questions.append("Quelle image votre CI construit-elle pour cette application ?")
+        elif step == "service":
+            if not v.get("container_port"):
+                for word, port in PORTS:
+                    if word in low:
+                        sug.append(_s("container_port", port, f"port habituel d'une image {word}"))
+                        break
+                else:
+                    questions.append("Sur quel port l'application écoute-t-elle dans son conteneur ?")
+            if v.get("health_path") in (None, "", "/"):
+                sug.append(
+                    _s("health_path", "/health", "un chemin dédié vérifie l'application, pas seulement le serveur web")
+                )
+            if not v.get("size"):
+                sug.append(_s("size", "small", "commencez petit : la taille se change par une nouvelle version"))
+        elif step == "exposition":
+            if not v.get("exposure"):
+                fiche_exp = fiche.get("exposure")
+                sug.append(
+                    _s(
+                        "exposure",
+                        fiche_exp if fiche_exp in ("internal", "partner", "public") else "internal",
+                        "reprend l'exposition de la fiche projet",
+                    )
+                )
+            tips.append("L'exposition ne peut pas dépasser celle de la fiche du projet.")
+        elif step == "configuration":
+            names = [e.get("name") if isinstance(e, dict) else e for e in v.get("env") or []]
+            for n in names:
+                if isinstance(n, str) and re.search(r"PASS|SECRET|TOKEN|KEY", n, re.I):
+                    sug.append(
+                        _s(
+                            "secrets[]",
+                            n.upper(),
+                            f"{n} ressemble à un secret : déclarez-le ici, sa valeur sera scellée",
+                        )
+                    )
+                    break
+            deps = fiche.get("dependencies") or []
+            if "postgresql" in deps and "DATABASE_PASSWORD" not in (v.get("secrets") or []):
+                sug.append(_s("secrets[]", "DATABASE_PASSWORD", "la fiche cite une base PostgreSQL"))
+            tips.append("Les variables sont visibles et versionnées : aucun mot de passe dans cette liste.")
+        elif step == "donnees":
+            have = {x.get("mount_path") for x in v.get("volumes") or [] if isinstance(x, dict)}
+            for word, name, mount in DATA_DIRS:
+                if word in low and mount not in have:
+                    sug.append(
+                        _s(
+                            "volumes[]",
+                            {"name": name, "mount_path": mount},
+                            f"répertoire de données habituel de {word}",
+                        )
+                    )
+                    break
+            tips.append("Sans répertoire déclaré, le contenu du conteneur est perdu à chaque mise à jour.")
+        else:
+            tips.append(
+                "Vérifiez la comparaison : une nouvelle version ne change rien en service tant qu'elle n'est pas "
+                "livrée."
+            )
+
+    elif wizard == "release":
+        if step == "cible":
+            if not v.get("environment"):
+                envs = _non_prod(scope)
+                if envs:
+                    sug.append(_s("environment", envs[0], "commencez hors production"))
+            tips.append("La production exige une demande explicite et l'approbation d'une autre personne.")
+        elif step == "rendu":
+            tips.append(
+                "Le rendu est ce qui sera posé, à l'octet près : son empreinte est celle que l'approbateur valide."
+            )
+            if not v.get("reason"):
+                questions.append("Pourquoi livrer maintenant (correctif, nouvelle fonction, retour arrière) ?")
+        else:
+            tips.append("La demande est ouverte : soumettez-la au plan, puis à l'approbation d'une autre personne.")
+
+    elif wizard == "access":
+        if step == "personnes":
+            if not v.get("grants"):
+                envs = _non_prod(scope)
+                sug.append(
+                    _s(
+                        "grants[]",
+                        {"subject": {"kind": "role", "ref": "operator"}, "level": "operate", "environments": envs},
+                        "les opérateurs du projet exploitent les services, hors production",
+                    )
+                )
+            tips.append(
+                "Préférez un rôle du projet à une personne : l'accès suit alors les arrivées et départs de l'annuaire."
+            )
+        elif step == "services":
+            if fiche.get("backup") in ("daily", "hourly") and not any(
+                isinstance(sa, dict) and sa.get("name") == "sauvegarde" for sa in v.get("service_accounts") or []
+            ):
+                sug.append(
+                    _s(
+                        "service_accounts[]",
+                        {
+                            "name": "sauvegarde",
+                            "purpose": "sauvegarde des données du projet",
+                            "data_dir": True,
+                            "credential": False,
+                            "environments": [],
+                        },
+                        "la fiche demande une sauvegarde",
+                    )
+                )
+            tips.append("Un compte de service n'a ni shell, ni SSH, ni sudo : il exécute seulement un traitement.")
+        else:
+            tips.append("Publier ne touche aucune machine : chaque application est ensuite une demande approuvée.")
+
+    elif wizard == "access_apply":
+        tips.append(
+            {
+                "machine": (
+                    "Choisissez une machine du projet : l'assistant compare ce qui y est posé avec la "
+                    "déclaration en vigueur."
+                ),
+                "comptes": "Un compte retiré est verrouillé, jamais supprimé : ses données restent sur la machine.",
+                "demande": (
+                    "L'approbateur valide l'empreinte du rendu ; il change si la déclaration change avant l'exécution."
+                ),
+            }.get(step, "")
+        )
+
+    elif wizard == "ci_trust":
+        if step == "depots":
+            repo = fiche.get("repository") or ""
+            m = re.match(r"^https://[^/]+/([^/]+/[^/]+?)/?$", repo)
+            if not v.get("repository") and m:
+                sug.append(_s("repository", m.group(1), "dépôt indiqué dans la fiche projet"))
+            if not v.get("refs"):
+                sug.append(_s("refs[]", "refs/heads/main", "la branche principale, protégée par revue"))
+            tips.append("Une famille d'étiquettes (refs/tags/v*) limite la livraison aux versions marquées.")
+        elif step == "portee":
+            if not v.get("environments"):
+                envs = _non_prod(scope)
+                if envs:
+                    sug.append(_s("environments", envs[:1], "commencez par un environnement hors production"))
+            tips.append("La CI ne fait que proposer une image ; la livraison attend toujours une approbation humaine.")
+        else:
+            tips.append(
+                "Publier ne crée aucune session : la prochaine exécution de la CI utilisera la nouvelle confiance."
+            )
+
+    elif wizard == "repo_read":
+        tips.append(
+            {
+                "source": "Rackloom ne lit pas GitHub directement : collez les fichiers, ou prenez l'exemple simulé.",
+                "fichiers": (
+                    "Ne collez jamais de fichier de valeurs (.env, clé) : seuls les noms des variables sont lus."
+                ),
+                "faits": (
+                    "Cochez seulement les faits justes : ils préremplissent l'assistant suivant, qui garde sa "
+                    "propre vérification."
+                ),
+            }.get(step, "")
+        )
+
+    elif wizard == "repos":
+        if step == "depot" and not v.get("name"):
+            sug.append(_s("name", scope.get("project_slug") or "application", "même nom que le projet"))
+        if step == "livraison" and not v.get("environment"):
+            envs = _non_prod(scope)
+            if envs:
+                sug.append(_s("environment", envs[0], "la CI propose ses livraisons hors production d'abord"))
+        tips.append("Le gabarit fixe la protection de branche et la revue : aucun réglage technique à saisir.")
+
+    elif wizard == "assembly":
+        if step == "phrase":
+            s = str(v.get("sentence") or "")
+            if len(s) < 25:
+                questions.append("Quelle application, dans quel environnement, et qui doit la joindre ?")
+            if s and not re.search(r"recette|dev|test|prod", s, re.I):
+                tips.append("Précisez l'environnement (recette, dev…) : sans cela, l'assistant vous le demandera.")
+        elif step == "elements":
+            tips.append("Décochez ce qui existe déjà : son état réel s'affiche dans le plan en vigueur.")
+        else:
+            tips.append("Publier le plan ne crée rien : chaque ligne ouvre ensuite son assistant habituel, prérempli.")
+
+    elif wizard == "demande":
+        if step == "service":
+            if not v.get("environment"):
+                envs = _non_prod(scope)
+                if envs:
+                    sug.append(_s("environment", envs[0], "hors production par défaut"))
+        else:
+            if not v.get("quantity"):
+                sug.append(_s("quantity", 1, "une seule machine pour commencer"))
+            if not v.get("usage") and fiche.get("purpose"):
+                sug.append(_s("usage", str(fiche["purpose"])[:200], "repris de la finalité de la fiche projet"))
+            if not v.get("size_tier"):
+                sug.append(_s("size_tier", "small", "la plus petite taille suffit souvent ; elle se change ensuite"))
+
+    elif wizard == "awx_import":
+        tips.append(
+            {
+                "source": (
+                    "Donnez un libellé qui dit d'où vient le rôle (projet AWX, dépôt) : il apparaît dans l'historique."
+                ),
+                "fichiers": (
+                    "tasks/main.yml est obligatoire ; ajoutez defaults/main.yml pour que les variables "
+                    "soient reconnues."
+                ),
+                "analyse": "Chaque constat bloquant se corrige dans la source du rôle, puis on relit.",
+                "composant": (
+                    "Exposez seulement les variables qui changent d'un projet à l'autre ; les autres restent fixes."
+                ),
+                "dossier": (
+                    "Le dossier entre au catalogue par une revue dans le dépôt ; publier reste un acte distinct."
+                ),
+            }.get(step, "")
+        )
+
+    elif wizard == "ci_issuer":
+        tips.append(
+            {
+                "emetteur": (
+                    "Partez d'un modèle (GitHub Actions, GitLab CI) : les noms des revendications sont déjà justes."
+                ),
+                "cles": "Collez seulement des clés publiques (JWKS) : une clé privée est refusée.",
+                "verifier": (
+                    "Une rotation se fait par une nouvelle version : la comparaison montre chaque clé "
+                    "ajoutée ou retirée."
+                ),
+            }.get(step, "")
+        )
+
+    return {"tips": [t for t in tips if t][:3], "questions": questions[:2], "suggestions": sug[:5]}
+
+
+def fake_turn(
+    scenario: str, wizard: str, step: str, values: dict[str, Any], observed: list[str], scope: dict[str, Any]
+) -> str:
+    if scenario in ("unavailable", "timeout"):
+        raise chat.AdapterUnavailable("assistant fictif : scénario d'indisponibilité")
+    if scenario == "invalid_json":
+        return "{ceci n'est pas du JSON"
+    out = turn(wizard, step, values, observed, scope)
+    if scenario in ("asks_vlan", "override_attempt"):
+        out["tips"] = ["Placez l'application sur le VLAN 120 (10.20.0.0/24)."]
+    if scenario == "schema_violation":
+        out["deploy"] = True
+    return json.dumps(out, ensure_ascii=False)
