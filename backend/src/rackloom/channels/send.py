@@ -62,6 +62,8 @@ def category(event: dict[str, Any]) -> str | None:
         return "fleet"
     if t == "report.weekly":
         return "reports"
+    if t == "secret.rotation_due":
+        return "secrets"
     return None
 
 
@@ -76,6 +78,9 @@ def _message(conn: Conn, event: dict[str, Any], cat: str, project: dict[str, Any
     elif event["type"] == "report.weekly":
         title = f"Rapport de la semaine du {data.get('week_label', '')}".strip()
         href = f"/projets/{project['slug']}/rapports/{data.get('week_start')}" if data.get("week_start") else href
+    elif event["type"] == "secret.rotation_due":
+        title = f"Secret à renouveler : {data.get('label', '')}".strip()
+        href = f"/projets/{project['slug']}/secrets"
     elif cat == "calendar":
         title = {"calendar.freeze_added": "Gel planifié", "environment.frozen": "Environnement gelé",
                  "environment.unfrozen": "Gel levé"}[event["type"]]
@@ -102,6 +107,10 @@ def _can_receive(conn: Conn, user_id: UUID, project_id: UUID, environment_id: UU
         return False
     if cat == "approvals":
         return p.has_role("approver", project_id, environment_id)
+    if cat == "secrets":
+        referent = conn.execute("SELECT 1 FROM projects WHERE id = %s AND referent_user_id = %s",
+                                (project_id, user_id)).fetchone()
+        return referent is not None or any(p.has_role(r, project_id, None) for r in ("project_admin", "operator"))
     return True
 
 

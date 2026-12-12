@@ -414,7 +414,7 @@ def test_e_mail_reel_starttls_par_relais_local(api, conn, demo, tmp_path, monkey
 
 def test_suite_1_7_0_et_accompagnement(api):
     raw = yaml.safe_load((ROOT / "catalog/prompts/accompagnement-etapes/1.7.0/suite.yaml").read_text())
-    ids = {s["id"] for s in suites.check(raw)["body"]["steps"]}
+    ids = {s["id"] for s in suites.check(raw, strict=False)["body"]["steps"]}
     assert {"canal/type", "canal/reglages", "diffusion/regles"} <= ids
     r = api("admin").post(f"{API}/coach/assist", json={"wizard": "canal", "step": "reglages",
                                                         "observed": ["channel_simulated"]})

@@ -98,6 +98,7 @@ def render(
     host: dict[str, Any] | None,
     previous: dict[str, Any] | None,
     credentials_present: set[str],
+    credential_versions: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     code = project["code"]
     env_slug, env_kind = environment["slug"], environment["kind"]
@@ -280,6 +281,10 @@ def render(
         "authentication": "Certificats SSH courts signés par l'autorité de Rackloom (F15) ; aucun mot de passe.",
         "notices": notices,
     }
+    # Identifiant renouvelé (ADR-0023, vague 6b) : la version emportée entre dans l'empreinte approuvée.
+    renewed = {k: v for k, v in sorted((credential_versions or {}).items()) if v != "initial"}
+    if renewed:
+        rendered["credential_versions"] = renewed
     return {"blocked": blocked, "rendered": rendered, "digest": digest(rendered)}
 
 

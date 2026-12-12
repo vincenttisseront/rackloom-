@@ -192,6 +192,10 @@ function envChanged(updated: any) {
           <NuxtLink :to="`/projets/${slug}/notifications`" data-testid="open-notifications">Notifications</NuxtLink>
           <span class="small muted">Ce qui part vers Teams ou Slack : demandes à approuver, échecs, gels, écarts, rapport.</span>
         </li>
+        <li>
+          <NuxtLink :to="`/projets/${slug}/secrets`" data-testid="open-secrets">Secrets</NuxtLink>
+          <span class="small muted">Âge des secrets d’applications et de comptes de service, renouvellement livré par demande.</span>
+        </li>
       </ul>
     </section>
 

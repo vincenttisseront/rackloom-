@@ -87,8 +87,13 @@ def render(
     host: dict[str, Any] | None,
     declared_exposure: str | None,
     secrets_present: set[str],
+    secret_versions: dict[str, str] | None = None,
 ) -> dict[str, Any]:
-    """Valeurs techniques, fichiers et motifs de blocage d'une livraison d'application."""
+    """Valeurs techniques, fichiers et motifs de blocage d'une livraison d'application.
+
+    `secret_versions` : version de chaque secret emportée par la livraison (référence, jamais la valeur) ;
+    une valeur renouvelée change l'empreinte, donc ce que l'approbation couvre (ADR-0023, vague 6b).
+    """
     blocked: list[dict[str, Any]] = []
     values: list[dict[str, Any]] = []
     env_kind = str(environment["kind"])
@@ -293,6 +298,9 @@ def render(
         "values": values,
         "files": files,
     }
+    renewed = {k: v for k, v in sorted((secret_versions or {}).items()) if v != "initial"}
+    if renewed:
+        rendered["secret_versions"] = renewed
     return {"blocked": blocked, "rendered": rendered, "digest": digest(rendered)}
 
 

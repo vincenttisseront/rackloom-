@@ -36,8 +36,9 @@ CATEGORIES = {
     "calendar": "Gels et calendrier",
     "fleet": "Écarts de configuration et baux",
     "reports": "Rapport hebdomadaire",
+    "secrets": "Secrets à renouveler",
 }
-PERSONAL = ("approvals", "failures", "successes", "calendar", "fleet")
+PERSONAL = ("approvals", "failures", "successes", "calendar", "fleet", "secrets")
 SLUG_RE = re.compile(r"^[a-z][a-z0-9-]{1,40}$")
 HOST_RE = re.compile(r"^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$")
 EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[a-z0-9.-]{1,190}\.[a-z]{2,}$", re.IGNORECASE)
@@ -228,6 +229,25 @@ def _approve_endpoint(conn: Conn, connector_id: UUID, scheme: str, host: str, po
                      (scheme, host, port, row["id"]))
 
 
+def parse_webhook(value: str) -> tuple[str, int]:
+    """Hôte et port d'une adresse de webhook https sans identifiant ; jamais le chemin (secret)."""
+    parts = urlsplit(value.strip())
+    host = (parts.hostname or "").lower()
+    if parts.scheme != "https" or not host or parts.username or parts.password or not HOST_RE.match(host):
+        raise _bad("/value", "adresse https du webhook attendue (sans identifiant)", "invalid_secret")
+    return host, parts.port or 443
+
+
+def set_destination(conn: Conn, connector_id: UUID, host: str, port: int) -> None:
+    """Destination approuvée d'un canal webhook (relais de sortie)."""
+    row = conn.execute("SELECT config FROM connectors WHERE id = %s", (connector_id,)).fetchone()
+    cfg = dict((row or {}).get("config") or {})
+    cfg["host"] = host
+    _approve_endpoint(conn, connector_id, "https", host, port)
+    conn.execute("UPDATE connectors SET config = %s WHERE id = %s", (Jsonb(cfg), connector_id))
+    egress.sync_allowlist(conn)
+
+
 def put_secret(conn: Conn, principal: Principal, channel_id: UUID, body: Any,
                request_id: str | None = None) -> dict[str, Any]:
     """Adresse du webhook (Teams, Slack) ou mot de passe SMTP : scellé, jamais relu ni réaffiché."""
@@ -238,16 +258,14 @@ def put_secret(conn: Conn, principal: Principal, channel_id: UUID, body: Any,
     if not isinstance(value, str) or not value or len(value) > 2048:
         raise _bad("/value", "valeur attendue (2048 caractères au plus)", "invalid_secret")
     name = _secret_name(row["kind"])
+    if conn.execute("SELECT 1 FROM connector_credential_rotations WHERE connector_id = %s "
+                    "AND status IN ('proposed', 'validated', 'cutover')", (row["connector_id"],)).fetchone():
+        raise ApiError(409, "rotation_in_progress", "un renouvellement est en cours : terminez-le dans « Secrets »")
     cfg = dict(row["config"] or {})
     if row["kind"] != "email":
-        parts = urlsplit(value.strip())
-        host = (parts.hostname or "").lower()
-        if parts.scheme != "https" or not host or parts.username or parts.password or not HOST_RE.match(host):
-            raise _bad("/value", "adresse https du webhook attendue (sans identifiant)", "invalid_secret")
-        port = parts.port or 443
+        host, port = parse_webhook(value)
         cfg["host"] = host
-        _approve_endpoint(conn, row["connector_id"], "https", host, port)
-        conn.execute("UPDATE connectors SET config = %s WHERE id = %s", (Jsonb(cfg), row["connector_id"]))
+        set_destination(conn, row["connector_id"], host, port)
     ref = f"secret://channels/{row['slug']}/{name}"
     secrets.put(conn, ref, value.strip().encode() if row["kind"] != "email" else value.encode(), principal.user_id)
     conn.execute(

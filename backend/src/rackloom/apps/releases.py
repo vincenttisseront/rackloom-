@@ -25,6 +25,7 @@ from ..executions import queue
 from ..identity.authz import Principal, require_role
 from ..ids import uuid7
 from ..resolver import containers
+from ..secrets import versions as secret_versions_mod
 from . import compare as compare_definition
 from . import current, get_version, require_app, require_editor, short_image
 from . import exposure as exposure_mod
@@ -41,6 +42,20 @@ STATE_LABELS = {
 
 def secret_ref(project_slug: str, app_slug: str, name: str) -> str:
     return f"secret://projects/{project_slug}/apps/{app_slug}/{name.lower()}"
+
+
+def secret_versions(
+    conn: Conn, project: dict[str, Any], app: dict[str, Any], definition: dict[str, Any]
+) -> dict[str, str]:
+    """Version courante de chaque secret déclaré qui a une valeur (ADR-0023, vague 6b)."""
+    out: dict[str, str] = {}
+    for name in definition.get("secrets") or []:
+        cur = secret_versions_mod.current(
+            conn, project["id"], "app", app["slug"], name, secret_ref(project["slug"], app["slug"], name)
+        )
+        if cur is not None:
+            out[name] = cur[1]
+    return out
 
 
 def _container_capable(contract: dict[str, Any]) -> bool:
@@ -124,11 +139,8 @@ def _render(
     rules = dict((policy or {}).get("rules") or {})
     profile_row = exposure_mod.for_level(conn, definition["exposure"]) if definition["exposure"] != "none" else None
     ctx = intake.current(conn, project["id"])
-    present = {
-        name
-        for name in definition.get("secrets") or []
-        if secrets_mod.exists(conn, secret_ref(project["slug"], app["slug"], name))
-    }
+    in_use = secret_versions(conn, project, app, definition)
+    present = set(in_use)
     result = containers.render(
         app_slug=app["slug"],
         app_version=version_row["version"],
@@ -140,6 +152,7 @@ def _render(
         host=host,
         declared_exposure=(ctx["context"].get("exposure") if ctx else None),
         secrets_present=present,
+        secret_versions=in_use,
     )
     if env["kind"] == "prod" or env.get("is_production"):
         result["blocked"].append(
@@ -324,8 +337,8 @@ def create(
     release = conn.execute(
         "INSERT INTO app_releases (id, app_id, app_version, project_id, environment_id, host_deployment_id, "
         "change_id, exposure_profile, rendered, rendered_digest, previous_release_id, snapshot, rollback_of, reason, "
-        "state, simulated, created_by) "
-        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'planned', true, %s) RETURNING *",
+        "state, simulated, created_by, secret_versions) "
+        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'planned', true, %s, %s) RETURNING *",
         (
             uuid7(),
             app["id"],
@@ -342,6 +355,7 @@ def create(
             rollback_of,
             reason,
             principal.user_id,
+            Jsonb(secret_versions(conn, project, app, version_row["definition"])),
         ),
     ).fetchone()
     assert release is not None
@@ -557,9 +571,8 @@ def app_summary(conn: Conn, project: dict[str, Any], app: dict[str, Any]) -> dic
 def secrets_status(conn: Conn, project: dict[str, Any], app: dict[str, Any]) -> list[dict[str, Any]]:
     cur = current(conn, app["id"])
     names = list((cur["definition"] if cur else {}).get("secrets") or [])
-    return [
-        {"name": n, "present": secrets_mod.exists(conn, secret_ref(project["slug"], app["slug"], n))} for n in names
-    ]
+    cur_versions = secret_versions(conn, project, app, cur["definition"] if cur else {})
+    return [{"name": n, "present": n in cur_versions} for n in names]
 
 
 def set_secret(
@@ -582,8 +595,14 @@ def set_secret(
     if not isinstance(value, str) or not value or len(value) > 4096:
         raise ApiError(422, "invalid_value", "valeur requise (4096 caractères au plus)", field="/value")
     ref = secret_ref(project["slug"], app["slug"], name)
-    existed = secrets_mod.exists(conn, ref)
-    secrets_mod.put(conn, ref, value.encode("utf-8"), principal.user_id)
+    existed = secret_versions_mod.current(conn, project["id"], "app", app["slug"], name, ref) is not None
+    if existed:
+        # Une valeur en service n'est jamais écrasée : nouvelle version, livrée par une demande approuvée.
+        secret_versions_mod.add(conn, project_id=project["id"], kind="app", owner=app["slug"], name=name,
+                                legacy_ref=ref, value=value, reason="Valeur remplacée depuis la fiche",
+                                created_by=principal.user_id)
+    else:
+        secrets_mod.put(conn, ref, value.encode("utf-8"), principal.user_id)
     audit.record(
         conn,
         actor_type="user",

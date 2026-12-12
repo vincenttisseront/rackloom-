@@ -20,6 +20,7 @@ from .core import JobContext
 from .launcher_client import Launcher, from_settings
 
 log = logging.getLogger("rackloom.worker")
+SECRETS_SWEEP_SECONDS = 3600.0
 
 
 class Worker:
@@ -240,6 +241,17 @@ class Worker:
                             reports.sweep(conn)
                     except Exception:  # noqa: BLE001
                         log.exception("rapports : tour en erreur")
+                    # ADR-0023 (vague 6b) : secrets proches de leur âge maximal, au plus une fois par heure.
+                    from .. import rotation
+
+                    if time.monotonic() - getattr(self, "_secrets_swept", -SECRETS_SWEEP_SECONDS) \
+                            >= SECRETS_SWEEP_SECONDS:
+                        try:
+                            with conn.transaction():
+                                rotation.sweep(conn)
+                            self._secrets_swept = time.monotonic()
+                        except Exception:  # noqa: BLE001
+                            log.exception("secrets : tour en erreur")
             except Exception:  # noqa: BLE001
                 log.exception("faucheuse en erreur")
             # ADR-0023 (vague 6a) : messages Teams, Slack et e-mail. Préparation en transaction, expédition
