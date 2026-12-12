@@ -24,7 +24,7 @@ from . import FIELDS
 from . import validate as validate_context
 
 SCHEMA = "rackloom.prompt-suite/v1"
-TARGETS = ("project_context", "need")
+TARGETS = ("project_context", "need", "wizard_coach")
 # Chemins du besoin que la suite `need` peut accompagner : ceux du chat (invariant 13).
 NEED_POINTERS = (
     "/service/template",
@@ -60,6 +60,18 @@ def check(raw: Any) -> dict[str, Any]:
     target = raw["target"]
     if target not in TARGETS:
         raise SuiteInvalid(f"cible inconnue : {target}")
+    if target == "wizard_coach":
+        from ..coach import check_suite
+
+        coached = check_suite(raw)
+        body = {
+            "title": raw["title"],
+            "description": raw.get("description", ""),
+            "target": target,
+            "steps": coached["steps"],
+            "evaluation": coached["evaluation"],
+        }
+        return {"slug": str(raw["slug"]), "version": str(raw["version"]), "body": body}
     seen: list[str] = []
     steps = []
     for step in raw["steps"]:

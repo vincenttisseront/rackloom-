@@ -280,3 +280,31 @@ dialog::backdrop { background: rgba(3, 5, 10, 0.7); }
 .trail a { color: var(--muted); text-decoration: none; }
 .trail a:hover { color: var(--text); text-decoration: underline; }
 .trail [aria-current] { color: var(--muted); }
+
+/* ---------- Accompagnement des étapes (ADR-0023) ---------- */
+.q-help, .coach { background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius); padding: 0.7rem 0.85rem; align-self: start; min-width: 0; }
+.q-help p, .coach p { margin: 0 0 0.4rem; }
+.coach-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.45rem; }
+.coach-title { font-size: 0.62rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.coach-ask { width: 100%; justify-content: center; margin-top: 0.35rem; border-color: var(--primary-soft); background: var(--primary-soft); color: var(--primary-text); }
+.coach-ask:hover { border-color: var(--primary-hover); background: var(--primary-soft); color: var(--text); }
+.coach-body { margin-top: 0.7rem; border-top: 1px solid var(--border); padding-top: 0.6rem; }
+.coach-list { list-style: none; margin: 0 0 0.6rem; padding: 0; display: grid; gap: 0.45rem; }
+.coach-list > li.small { padding-left: 0.85rem; position: relative; }
+.coach-list > li.small::before { content: "•"; position: absolute; left: 0; color: var(--faint); }
+.coach-question { color: var(--info); }
+.coach-check { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: baseline; }
+.coach-sugg { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 0.5rem 0.6rem; }
+.coach-sugg > div:first-child { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: baseline; }
+.coach-sugg p { margin: 0.25rem 0; }
+.coach-sugg .row { display: flex; gap: 0.6rem; align-items: center; }
+.coach-foot { margin-top: 0.4rem; font-size: 0.62rem; }
+.small-btn { min-height: 28px; padding: 0.2rem 0.65rem; font-size: 0.68rem; }
+.bad-text { color: var(--bad); }
+.live-check { font-size: 0.68rem; margin-top: 0.25rem; display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: baseline; }
+.live-check.bad { color: var(--bad); }
+.live-check.note { color: var(--muted); }
+.draft-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; justify-content: space-between; }
+.draft-saved { font-size: 0.62rem; color: var(--faint); }
+.step-coach-wide { margin-top: 1rem; }
+.wizard-actions .draft-saved { flex-basis: 100%; order: 3; text-align: right; }

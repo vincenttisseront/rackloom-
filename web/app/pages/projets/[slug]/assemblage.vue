@@ -61,9 +61,24 @@ function valueLabel(kind: string, key: string, v: any): string {
 async function load() {
   data.value = await api.get(`/projects/${slug.value}/assembly`)
 }
+// ADR-0023 : la phrase et les éléments en cours de relecture sont repris sur un autre appareil.
+const draft = useDraft({
+  wizard: 'assembly',
+  project: () => slug.value,
+  step,
+  snapshot: () => ({ sentence: sentence.value, rows: JSON.parse(JSON.stringify(rows.value)) }),
+  restore: (d, st) => {
+    sentence.value = d.sentence || ''
+    rows.value = Array.isArray(d.rows) ? d.rows : []
+    step.value = rows.value.length ? Math.min(st, 1) : 0
+  },
+  title: () => sentence.value.slice(0, 60) || 'Plan d’assemblage',
+  enabled: () => !!data.value?.can_edit,
+})
 onMounted(async () => {
   try {
     await load()
+    await draft.check()
   } catch (e) {
     error.value = errorText(e)
   }
@@ -172,6 +187,8 @@ async function publish() {
     proposal.value = null
     rows.value = []
     step.value = 0
+    sentence.value = ''
+    await draft.clear()
     await load()
   } catch (e: any) {
     error.value = errorText(e)
@@ -237,6 +254,7 @@ const OUTCOME: Record<string, string> = { ok: 'Retenue pour relecture', rejected
       </div>
     </div>
     <div v-if="error" class="banner bad" role="alert" data-testid="asm-error">{{ error }}</div>
+    <DraftBanner :draft="draft" :steps="steps" />
     <div v-if="notice" class="banner ok" role="status" data-testid="asm-notice">{{ notice }}</div>
 
     <section class="card" aria-labelledby="plan-title" data-testid="asm-current">
@@ -396,11 +414,15 @@ const OUTCOME: Record<string, string> = { ok: 'Retenue pour relecture', rejected
             </template>
           </template>
         </div>
-        <aside class="q-help" :aria-label="`Accompagnement : ${steps[step]?.title}`">
-          <p v-for="(h, i) in schema.steps[step]?.help || []" :key="i" class="small">{{ h }}</p>
-        </aside>
+        <StepCoach
+          wizard="assembly" :step="stepId" :title="steps[step]?.title" :project="slug"
+          :help="schema.steps[step]?.help" :values="{ sentence }" :readonly="!data?.can_edit"
+          :observed="proposal?.code ? [proposal.code] : []"
+          @apply="(f: string, v: any) => { if (f === 'sentence') sentence = v }"
+        />
       </div>
       <div class="actions wizard-actions">
+        <DraftStatus :draft="draft" />
         <button type="button" :disabled="step === 0 || busy" @click="step -= 1">Précédent</button>
         <button v-if="stepId === 'elements'" type="button" class="primary" :disabled="busy || !kept.length" data-testid="asm-next" @click="toReview">Comparer avec l’instantané</button>
         <button v-if="stepId === 'verifier'" type="button" class="primary" :disabled="busy || !preview || !reason.trim() || preview.changed === 0" data-testid="asm-publish" @click="publish">Publier le plan</button>

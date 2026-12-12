@@ -38,6 +38,36 @@ function declaration() {
     })),
   }
 }
+// ADR-0023 : brouillon et accompagnement (la suggestion vise le dernier dépôt de la liste).
+const draft = useDraft({
+  wizard: 'ci_trust',
+  project: () => slug.value,
+  step,
+  snapshot: () => JSON.parse(JSON.stringify(form)),
+  restore: (d, st) => {
+    form.trusts = (d.trusts || []).map((t: any) => ({ ...t, environments: [...(t.environments || [])], apps: [...(t.apps || [])] }))
+    step.value = Math.min(st, Math.max(0, steps.value.length - 2))
+  },
+  title: () => 'Confiance CI',
+  enabled: () => !!data.value?.can_edit,
+})
+const lastTrust = computed(() => form.trusts[form.trusts.length - 1] || null)
+const coachValues = computed(() => {
+  const t = lastTrust.value
+  if (!t) return {}
+  return { repository: t.repository, refs: String(t.refsText || '').split(/[\n,]/).map((x: string) => x.trim()).filter(Boolean), environments: t.environments }
+})
+function applyCoach(field: string, value: any) {
+  if (!lastTrust.value) addTrust()
+  const t = lastTrust.value
+  if (!t) return
+  if (field === 'repository') t.repository = value
+  else if (field === 'refs') {
+    const refs = String(t.refsText || '').split(/[\n,]/).map((x: string) => x.trim()).filter(Boolean)
+    if (!refs.includes(value)) t.refsText = [...refs, value].join('\n')
+  } else if (field === 'environments') t.environments = [...value]
+}
+
 function addTrust() {
   form.trusts.push({ issuer: schema.value.issuers[0]?.slug || '', repository: '', refsText: 'refs/heads/main', environments: [], apps: [] })
 }
@@ -60,7 +90,7 @@ onMounted(async () => {
       const issuer = schema.value.issuers.find((i: any) => i.issuer === 'https://token.actions.githubusercontent.com') || schema.value.issuers[0]
       form.trusts.push({ issuer: issuer?.slug || '', repository: v.repository, refsText: (v.refs || []).join('\n'), environments: [...(v.environments || [])], apps: [...(v.apps || [])] })
       prefillFrom.value = pre?.from || 'le dossier de dépôts'
-    }
+    } else await draft.check()
   } catch (e) {
     error.value = errorText(e)
   }
@@ -98,6 +128,7 @@ async function publish() {
     reason.value = ''
     preview.value = null
     step.value = 0
+    await draft.clear()
     await load()
   } catch (e: any) {
     error.value = errorText(e)
@@ -160,6 +191,7 @@ const envName = (s: string) => schema.value.environments.find((e: any) => e.slug
     </div>
 
     <div v-if="error" class="banner bad" role="alert" data-testid="ci-error">{{ error }}</div>
+    <DraftBanner :draft="draft" :steps="steps" />
     <div v-if="notice" class="banner ok" role="status" data-testid="ci-notice">{{ notice }}</div>
     <div v-if="prefillFrom" class="banner info" role="status" data-testid="prefill-banner">
       Un dépôt a été ajouté depuis « {{ prefillFrom }} » : vérifiez les références et la portée, puis comparez avec l’instantané avant de publier.
@@ -216,7 +248,7 @@ const envName = (s: string) => schema.value.environments.find((e: any) => e.slug
                         <option v-for="is in schema.issuers" :key="is.slug" :value="is.slug">{{ is.title }}</option>
                       </select>
                     </td>
-                    <td><input v-model="t.repository" type="text" placeholder="equipe/depot" :aria-label="`Dépôt ${i + 1}`" :data-testid="`ci-repo-${i}`"></td>
+                    <td><input v-model="t.repository" type="text" placeholder="equipe/depot" :aria-label="`Dépôt ${i + 1}`" :data-testid="`ci-repo-${i}`"><FieldCheck kind="ci_repo" :value="t.repository" :testid="`live-ci-repo-${i}`" @fix="v => (t.repository = v)" /></td>
                     <td><textarea v-model="t.refsText" rows="2" class="mono" :aria-label="`Références du dépôt ${i + 1}`" :data-testid="`ci-refs-${i}`" /></td>
                     <td><button type="button" @click="form.trusts.splice(i, 1)">Retirer</button></td>
                   </template>
@@ -246,9 +278,10 @@ const envName = (s: string) => schema.value.environments.find((e: any) => e.slug
           </div>
           <button v-if="stepId === 'depots'" type="button" data-testid="ci-add" :disabled="!schema.issuers.length" @click="addTrust">Ajouter un dépôt</button>
         </div>
-        <aside class="q-help" :aria-label="`Accompagnement : ${steps[step]?.title}`">
-          <p v-for="(h, i) in schema.steps[step]?.help || []" :key="i" class="small">{{ h }}</p>
-        </aside>
+        <StepCoach
+          wizard="ci_trust" :step="stepId || 'depots'" :title="steps[step]?.title" :project="slug"
+          :help="schema.steps[step]?.help" :values="coachValues" :readonly="!data?.can_edit" @apply="applyCoach"
+        />
       </div>
 
       <div v-else data-testid="ci-step-verifier">
@@ -265,9 +298,11 @@ const envName = (s: string) => schema.value.environments.find((e: any) => e.slug
           <label for="ci-reason" class="q-label">Motif de la modification</label>
           <input id="ci-reason" v-model="reason" type="text" maxlength="500" placeholder="Ex. : pipeline de l’équipe portail" data-testid="ci-reason">
         </template>
+        <StepCoach wizard="ci_trust" step="verifier" title="Vérifier et publier" :project="slug" :values="coachValues" class="step-coach-wide" />
       </div>
 
       <div class="actions wizard-actions">
+        <DraftStatus :draft="draft" />
         <button type="button" :disabled="step === 0 || busy" @click="step -= 1">Précédent</button>
         <button v-if="!isReview" type="button" class="primary" :disabled="busy" data-testid="ci-next" @click="next">
           {{ step === steps.length - 2 ? 'Comparer avec l’instantané' : 'Suivant' }}

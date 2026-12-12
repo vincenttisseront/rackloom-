@@ -193,6 +193,7 @@ async function load() {
       }
     }
     await refreshCompareAndSimilar()
+    if (!route.query.change && !route.query.example && !route.query.template) await draft.check()
   } catch (e) {
     error.value = errorText(e)
   } finally {
@@ -200,6 +201,33 @@ async function load() {
   }
 }
 onMounted(load)
+
+// ADR-0023 : brouillon de la demande neuve (pas d'une modification, qui a déjà sa version enregistrée)
+// et accompagnement de l'étape ; une suggestion de l'assistant reste « à confirmer ».
+const draft = useDraft({
+  wizard: 'demande',
+  project: () => slug.value,
+  step: step as unknown as Ref<number>,
+  snapshot: () => JSON.parse(JSON.stringify(form)),
+  restore: d => {
+    for (const k of Object.keys(form) as (keyof typeof form)[]) if (k in d) (form as any)[k] = d[k]
+  },
+  title: () => service.value?.title || 'Nouvelle demande',
+  enabled: () => !route.query.change && step.value === 1,
+})
+const coachStep = computed(() => (form.template.value ? 'besoin' : 'service'))
+const coachValues = computed(() => {
+  const v: Record<string, any> = {}
+  if (form.environment.value && (form.confirm_production || !env.value?.is_production)) v.environment = form.environment.value
+  for (const k of ['quantity', 'size_tier', 'usage', 'lifetime_until'] as const) {
+    const f = (form as any)[k] as Field<any>
+    if (f.value !== null && f.value !== '') v[k] = f.value
+  }
+  return v
+})
+function applyCoach(field: string, value: any) {
+  applySuggestion({ path: field === 'environment' ? '/environment' : `/inputs/${field}`, value })
+}
 
 async function save() {
   saving.value = true
@@ -217,6 +245,7 @@ async function save() {
     })
     change.value = res.change
     step.value = 2
+    await draft.clear()
     window.scrollTo({ top: 0 })
   } catch (e) {
     if (e instanceof ApiError && e.field) fieldErrors.value[e.field] = e.message
@@ -254,6 +283,7 @@ const inputs = computed(() => service.value?.inputs || {})
     </div>
     <StepIndicator :current="step" />
     <div v-if="error" class="banner bad" role="alert" data-testid="error">{{ error }}</div>
+    <DraftBanner :draft="draft" />
     <p v-if="loading" class="empty">Chargement…</p>
 
     <!-- Étape 1 -->
@@ -262,6 +292,10 @@ const inputs = computed(() => service.value?.inputs || {})
         <QuestionnairePanel
           :project="slug" :template="form.template.value" :environment="env?.slug || form.environment.value"
           :inputs="(buildNeed(true) as any).inputs" @apply="applySuggestion"
+        />
+        <StepCoach
+          wizard="demande" :step="coachStep" :title="coachStep === 'service' ? 'Service et environnement' : 'Besoin'"
+          :project="slug" :values="coachValues" class="card" @apply="applyCoach"
         />
         <AssistantPanel :project="slug" :need="() => buildNeed(true)" @apply="applySuggestion" @used="usedChat = true" />
         <RequestExamples
@@ -369,6 +403,7 @@ const inputs = computed(() => service.value?.inputs || {})
         <div class="actions" style="margin-top: 1rem">
           <button type="submit" class="primary" :disabled="saving || !form.template.value" data-testid="continue">Continuer</button>
           <span class="small muted">{{ choices }} choix de votre part</span>
+          <DraftStatus :draft="draft" />
         </div>
         <p v-if="unconfirmed" class="banner warn small" role="status" data-testid="unconfirmed">
           {{ unconfirmed }} valeur(s) proposée(s) par l'assistant à confirmer avant de soumettre.

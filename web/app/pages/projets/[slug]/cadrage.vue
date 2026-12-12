@@ -30,6 +30,27 @@ const fieldsByKey = computed<Record<string, any>>(() =>
   Object.fromEntries((data.value?.fields || []).map((f: any) => [f.field, f])),
 )
 const current = computed(() => data.value?.current)
+const coachStep = computed(() => steps.value[step.value]?.id || 'verifier')
+const KINDS: Record<string, string> = { email: 'email', date: 'date', repository: 'repository', text: 'text500' }
+
+const draft = useDraft({
+  wizard: 'cadrage',
+  project: () => slug.value,
+  step,
+  snapshot: () => ({ ...form }),
+  restore: (d, st) => {
+    fillForm(d)
+    step.value = Math.min(st, Math.max(0, steps.value.length - 2))
+  },
+  title: () => 'Fiche de contexte',
+  enabled: () => !!data.value?.can_edit,
+})
+
+function applyCoach(field: string, value: any) {
+  if (!(field in form)) return
+  const f = fieldsByKey.value[field]
+  form[field] = f?.type === 'multi' ? [...(Array.isArray(value) ? value : [value])] : value
+}
 
 function fillForm(ctx: Record<string, any> | null) {
   for (const f of data.value?.fields || []) {
@@ -56,6 +77,7 @@ onMounted(async () => {
       fillForm(pre.values)
       prefillFrom.value = pre.from || 'la lecture du dépôt'
     }
+    if (!pre?.values) await draft.check()
   } catch (e) {
     error.value = errorText(e)
   }
@@ -115,6 +137,7 @@ async function publish() {
     reason.value = ''
     preview.value = null
     step.value = 0
+    await draft.clear()
     await load()
   } catch (e: any) {
     error.value = errorText(e)
@@ -188,6 +211,7 @@ async function confirmRestore() {
 
     <div v-if="error" class="banner bad" role="alert" data-testid="cadrage-error">{{ error }}</div>
     <div v-if="notice" class="banner ok" role="status" data-testid="cadrage-notice">{{ notice }}</div>
+    <DraftBanner :draft="draft" :steps="steps" />
     <div v-if="prefillFrom" class="banner info" role="status" data-testid="prefill-banner">
       Fiche préremplie depuis « {{ prefillFrom }} » (lecture du dépôt) : relisez chaque étape, puis comparez avec l’instantané avant de publier.
     </div>
@@ -237,12 +261,23 @@ async function confirmRestore() {
                   :type="fieldsByKey[q.field]?.type === 'email' ? 'email' : fieldsByKey[q.field]?.type === 'date' ? 'date' : 'url'"
                   :data-testid="`field-${q.field}`"
                 >
+                <FieldCheck
+                  v-if="KINDS[fieldsByKey[q.field]?.type]"
+                  :kind="KINDS[fieldsByKey[q.field]?.type]!"
+                  :value="form[q.field]"
+                  :testid="`live-${q.field}`"
+                  @fix="v => (form[q.field] = v)"
+                />
               </div>
               <aside class="q-help" :aria-label="`Accompagnement : ${q.text}`">
                 <p class="small">{{ q.help }}</p>
                 <p v-if="q.example" class="small muted">Exemple : « {{ q.example }} »</p>
               </aside>
             </div>
+            <StepCoach
+              wizard="cadrage" :step="coachStep" :title="steps[step]?.title" :project="slug"
+              :values="payload()" class="step-coach-wide" @apply="applyCoach"
+            />
           </div>
 
           <div v-else data-testid="step-verifier">
@@ -262,7 +297,12 @@ async function confirmRestore() {
             </template>
           </div>
 
+          <StepCoach
+            v-if="isReview" wizard="cadrage" step="verifier" title="Vérifier et publier" :project="slug"
+            :values="payload()" class="step-coach-wide"
+          />
           <div class="actions wizard-actions">
+            <DraftStatus :draft="draft" />
             <button type="button" :disabled="step === 0 || busy" data-testid="wizard-prev" @click="step -= 1">Précédent</button>
             <button v-if="!isReview" type="button" class="primary" :disabled="busy" data-testid="wizard-next" @click="next">
               {{ step === steps.length - 2 ? 'Comparer avec la version actuelle' : 'Suivant' }}

@@ -7672,6 +7672,217 @@
         ]
       }
     },
+    "/api/v1/coach/assist": {
+      "post": {
+        "description": "Conseils de l'assistant pour une étape, revalidés et consignés ; rien n'est appliqué.",
+        "operationId": "coach_assist_api_v1_coach_assist_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Coach Assist Api V1 Coach Assist Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Coach Assist",
+        "tags": [
+          "accompagnement"
+        ]
+      }
+    },
+    "/api/v1/coach/check": {
+      "post": {
+        "description": "Validation en direct d'un champ (déterministe, sans modèle, sans trace).",
+        "operationId": "coach_check_api_v1_coach_check_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Coach Check Api V1 Coach Check Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Coach Check",
+        "tags": [
+          "accompagnement"
+        ]
+      }
+    },
+    "/api/v1/coach/turns/{turn_id}/feedback": {
+      "post": {
+        "description": "La personne applique ou écarte une suggestion : décision consignée, une seule fois.",
+        "operationId": "coach_feedback_api_v1_coach_turns__turn_id__feedback_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "turn_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Turn Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Coach Feedback Api V1 Coach Turns  Turn Id  Feedback Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Coach Feedback",
+        "tags": [
+          "accompagnement"
+        ]
+      }
+    },
+    "/api/v1/coach/wizards/{wizard}": {
+      "get": {
+        "description": "Accompagnement en vigueur de chaque étape et derniers conseils de la personne.",
+        "operationId": "coach_wizard_api_v1_coach_wizards__wizard__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "wizard",
+            "required": true,
+            "schema": {
+              "title": "Wizard",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "project",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Coach Wizard Api V1 Coach Wizards  Wizard  Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Coach Wizard",
+        "tags": [
+          "accompagnement"
+        ]
+      }
+    },
     "/api/v1/compliance/profiles": {
       "get": {
         "description": "F24 : profils de conformité publiés (versionnés, immuables).",
@@ -9318,6 +9529,243 @@
         ]
       }
     },
+    "/api/v1/drafts/{wizard}": {
+      "delete": {
+        "operationId": "delete_draft_api_v1_drafts__wizard__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "wizard",
+            "required": true,
+            "schema": {
+              "title": "Wizard",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "project",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project"
+            }
+          },
+          {
+            "in": "query",
+            "name": "key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Delete Draft Api V1 Drafts  Wizard  Delete",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Draft",
+        "tags": [
+          "accompagnement"
+        ]
+      },
+      "get": {
+        "operationId": "get_draft_api_v1_drafts__wizard__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "wizard",
+            "required": true,
+            "schema": {
+              "title": "Wizard",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "project",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project"
+            }
+          },
+          {
+            "in": "query",
+            "name": "key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Draft Api V1 Drafts  Wizard  Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Draft",
+        "tags": [
+          "accompagnement"
+        ]
+      },
+      "put": {
+        "description": "Enregistre la saisie en cours (dernière écriture, contrôle de révision facultatif) ; aucun secret.",
+        "operationId": "put_draft_api_v1_drafts__wizard__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "wizard",
+            "required": true,
+            "schema": {
+              "title": "Wizard",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "project",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project"
+            }
+          },
+          {
+            "in": "query",
+            "name": "key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Put Draft Api V1 Drafts  Wizard  Put",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Draft",
+        "tags": [
+          "accompagnement"
+        ]
+      }
+    },
     "/api/v1/environments/{environment_id}": {
       "get": {
         "operationId": "get_environment_api_v1_environments__environment_id__get",
@@ -10524,6 +10972,29 @@
         "summary": "Cancel Job",
         "tags": [
           "suivi"
+        ]
+      }
+    },
+    "/api/v1/me/drafts": {
+      "get": {
+        "operationId": "my_drafts_api_v1_me_drafts_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response My Drafts Api V1 Me Drafts Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "My Drafts",
+        "tags": [
+          "accompagnement"
         ]
       }
     },

@@ -52,6 +52,34 @@ function n(i: string | number): number {
 }
 const canEdit = computed(() => (isNew.value ? schema.value && data.value?.can_edit !== false : data.value?.can_edit))
 
+// ADR-0023 : accompagnement des étapes, brouillon repris sur un autre appareil, validation en direct.
+const draft = useDraft({
+  wizard: 'app',
+  project: () => slug.value,
+  key: () => (isNew.value ? 'nouvelle' : appSlug.value),
+  step,
+  snapshot: () => ({ slug: newSlug.value, definition: JSON.parse(JSON.stringify(form)) }),
+  restore: (d, st) => {
+    if (isNew.value && d.slug) newSlug.value = d.slug
+    fill(d.definition || null)
+    step.value = Math.min(st, Math.max(0, steps.value.length - 2))
+  },
+  title: () => form.title || newSlug.value || appSlug.value,
+  enabled: () => !!canEdit.value,
+})
+function applyCoach(field: string, value: any) {
+  if (field === 'env') {
+    if (!form.env.some((e: any) => e.name === value)) form.env.push({ name: String(value), value: '' })
+  } else if (field === 'secrets') {
+    if (!form.secrets.includes(value)) form.secrets.push(String(value))
+    form.env = form.env.filter((e: any) => e.name !== value)
+  } else if (field === 'volumes') {
+    if (!form.volumes.some((v: any) => v.mount_path === value?.mount_path)) form.volumes.push({ ...value })
+  } else if (field in form) {
+    form[field] = value
+  }
+}
+
 function fill(def: any | null) {
   form.title = def?.title || ''
   form.image = def?.image || ''
@@ -115,6 +143,7 @@ onMounted(async () => {
   try {
     await load()
     applyPrefill()
+    if (!prefillFrom.value) await draft.check()
   } catch (e) {
     error.value = errorText(e)
   }
@@ -165,6 +194,7 @@ async function publish() {
     reason.value = ''
     preview.value = null
     step.value = 0
+    await draft.clear()
     if (isNew.value) {
       await navigateTo(`/projets/${slug.value}/applications/${target}`)
       return
@@ -372,6 +402,7 @@ const stateTone: Record<string, string> = { planned: 'info', approved: 'info', d
       Préremplie depuis « {{ prefillFrom }} » : complétez le nom, l’image et les valeurs des variables,
       puis comparez avec l’instantané avant de publier.<template v-if="!prefillFrom.includes('assemblage')"> Aucune valeur du dépôt n’a été reprise.</template>
     </div>
+    <DraftBanner :draft="draft" :steps="steps" />
 
     <div class="grid-main">
       <section class="card" aria-labelledby="def-title" data-testid="app-wizard">
@@ -389,6 +420,7 @@ const stateTone: Record<string, string> = { planned: 'info', approved: 'info', d
                   <template v-if="isNew">
                     <label for="a-slug" class="q-label">Identifiant de l’application <span class="small muted">(requis)</span></label>
                     <input id="a-slug" v-model="newSlug" type="text" maxlength="31" placeholder="portail" data-testid="app-slug" :class="{ invalid: errorField === '/slug' }">
+                    <FieldCheck kind="app_name" :value="newSlug" testid="live-slug" @fix="v => (newSlug = v)" />
                   </template>
                   <label for="a-title" class="q-label">Nom affiché <span class="small muted">(requis)</span></label>
                   <input id="a-title" v-model="form.title" type="text" maxlength="80" data-testid="app-title">
@@ -397,13 +429,16 @@ const stateTone: Record<string, string> = { planned: 'info', approved: 'info', d
                     id="a-image" v-model="form.image" type="text" class="mono" data-testid="app-image"
                     placeholder="registry.demo.invalid/equipe/app:1.4.2@sha256:…" :class="{ invalid: errorField === '/image' }"
                   >
+                  <FieldCheck kind="image" :value="form.image" testid="live-image" @fix="v => (form.image = v)" />
                 </template>
 
                 <template v-else-if="stepId === 'service'">
                   <label for="a-port" class="q-label">Port d’écoute de l’application (dans le conteneur)</label>
                   <input id="a-port" v-model.number="form.container_port" type="number" min="1" max="65535" data-testid="app-port">
+                  <FieldCheck kind="port" :value="form.container_port" testid="live-port" @fix="v => (form.container_port = v)" />
                   <label for="a-health" class="q-label">Chemin de santé</label>
                   <input id="a-health" v-model="form.health_path" type="text" placeholder="/healthz" data-testid="app-health">
+                  <FieldCheck kind="health_path" :value="form.health_path" testid="live-health" @fix="v => (form.health_path = v)" />
                   <fieldset class="checks">
                     <legend class="q-label">Taille</legend>
                     <label v-for="s in schema.sizes" :key="s.value" class="check">
@@ -446,7 +481,7 @@ const stateTone: Record<string, string> = { planned: 'info', approved: 'info', d
                     <thead><tr><th scope="col">Nom</th><th scope="col">Valeur</th><th scope="col"><span class="sr-only">Retirer</span></th></tr></thead>
                     <tbody>
                       <tr v-for="(e, i) in form.env" :key="i" :class="{ invalid: errorField?.startsWith(`/env/${i}`) }">
-                        <td><input v-model="e.name" type="text" class="mono" :aria-label="`Nom de la variable ${n(i)}`" :data-testid="`app-env-name-${i}`"></td>
+                        <td><input v-model="e.name" type="text" class="mono" :aria-label="`Nom de la variable ${n(i)}`" :data-testid="`app-env-name-${i}`"><FieldCheck kind="env_var" :value="e.name" :testid="`live-env-${i}`" @fix="v => (e.name = v)" /></td>
                         <td><input v-model="e.value" type="text" :aria-label="`Valeur de la variable ${n(i)}`" :data-testid="`app-env-value-${i}`"></td>
                         <td><button type="button" :aria-label="`Retirer la variable ${n(i)}`" @click="form.env.splice(i, 1)">Retirer</button></td>
                       </tr>
@@ -458,7 +493,7 @@ const stateTone: Record<string, string> = { planned: 'info', approved: 'info', d
                     <thead><tr><th scope="col">Nom</th><th scope="col">Dans le conteneur</th><th scope="col"><span class="sr-only">Retirer</span></th></tr></thead>
                     <tbody>
                       <tr v-for="(s, i) in form.secrets" :key="i" :class="{ invalid: errorField === `/secrets/${i}` }">
-                        <td><input v-model="form.secrets[i]" type="text" class="mono" :aria-label="`Nom du secret ${n(i)}`" :data-testid="`app-secret-${i}`"></td>
+                        <td><input v-model="form.secrets[i]" type="text" class="mono" :aria-label="`Nom du secret ${n(i)}`" :data-testid="`app-secret-${i}`"><FieldCheck kind="secret_name" :value="form.secrets[i]" :testid="`live-secret-${i}`" @fix="v => (form.secrets[i] = v)" /></td>
                         <td class="small mono">{{ s ? `${s}_FILE=/run/secrets/${s.toLowerCase()}` : '—' }}</td>
                         <td><button type="button" :aria-label="`Retirer le secret ${n(i)}`" @click="form.secrets.splice(i, 1)">Retirer</button></td>
                       </tr>
@@ -473,7 +508,7 @@ const stateTone: Record<string, string> = { planned: 'info', approved: 'info', d
                     <tbody>
                       <tr v-for="(v, i) in form.volumes" :key="i" :class="{ invalid: errorField?.startsWith(`/volumes/${i}`) }">
                         <td><input v-model="v.name" type="text" class="mono" :aria-label="`Nom de la donnée ${n(i)}`" :data-testid="`app-volume-name-${i}`"></td>
-                        <td><input v-model="v.mount_path" type="text" class="mono" placeholder="/var/lib/app" :aria-label="`Répertoire ${n(i)}`" :data-testid="`app-volume-path-${i}`"></td>
+                        <td><input v-model="v.mount_path" type="text" class="mono" placeholder="/var/lib/app" :aria-label="`Répertoire ${n(i)}`" :data-testid="`app-volume-path-${i}`"><FieldCheck kind="volume" :value="v.mount_path" :testid="`live-volume-${i}`" @fix="x => (v.mount_path = x)" /></td>
                         <td><button type="button" :aria-label="`Retirer la donnée ${n(i)}`" @click="form.volumes.splice(i, 1)">Retirer</button></td>
                       </tr>
                     </tbody>
@@ -481,9 +516,10 @@ const stateTone: Record<string, string> = { planned: 'info', approved: 'info', d
                   <button type="button" data-testid="app-volume-add" @click="form.volumes.push({ name: '', mount_path: '' })">Ajouter une donnée conservée</button>
                 </template>
               </div>
-              <aside class="q-help" :aria-label="`Accompagnement : ${steps[step]?.title}`">
-                <p class="small">{{ defSteps[step]?.help }}</p>
-              </aside>
+              <StepCoach
+                wizard="app" :step="stepId || 'image'" :title="steps[step]?.title" :project="slug"
+                :help="defSteps[step]?.help" :values="definition()" :readonly="!canEdit" @apply="applyCoach"
+              />
             </div>
           </div>
 
@@ -502,9 +538,11 @@ const stateTone: Record<string, string> = { planned: 'info', approved: 'info', d
               <label for="app-reason" class="q-label reason-label">Motif de la modification</label>
               <input id="app-reason" v-model="reason" type="text" maxlength="500" placeholder="Ex. : nouvelle image 1.4.3" data-testid="app-reason">
             </template>
+            <StepCoach wizard="app" step="verifier" title="Vérifier et publier" :project="slug" :values="definition()" class="step-coach-wide" />
           </div>
 
           <div class="actions wizard-actions">
+            <DraftStatus :draft="draft" />
             <button type="button" :disabled="step === 0 || busy" data-testid="app-prev" @click="step -= 1">Précédent</button>
             <button v-if="!isReview" type="button" class="primary" :disabled="busy" data-testid="app-next" @click="next">
               {{ step === steps.length - 2 ? 'Comparer avec la version actuelle' : 'Suivant' }}
@@ -575,12 +613,11 @@ const stateTone: Record<string, string> = { planned: 'info', approved: 'info', d
               <option v-for="v in data.versions" :key="v.version" :value="v.version">v{{ v.version }} · {{ v.image }}</option>
             </select>
           </div>
-          <aside class="q-help" aria-label="Accompagnement : version et cible">
-            <p class="small">
-              Rackloom calcule le rendu (Compose, route Traefik, nom d’hôte) pour l’environnement choisi et le compare
-              à ce qui tourne. Rien n’est écrit avant la demande, et rien n’est exécuté avant l’approbation.
-            </p>
-          </aside>
+          <StepCoach
+            wizard="release" step="cible" title="Version et cible" :project="slug" :values="{ environment: rel.environment }"
+            help="Rackloom calcule le rendu (Compose, route Traefik, nom d’hôte) pour l’environnement choisi et le compare à ce qui tourne. Rien n’est écrit avant la demande, et rien n’est exécuté avant l’approbation."
+            @apply="(f: string, v: any) => { if (f === 'environment') { rel.environment = v; rel.host = '' } }"
+          />
         </div>
 
         <div v-else-if="relStep === 1 && relPreview" data-testid="release-step-rendu">
@@ -646,6 +683,11 @@ const stateTone: Record<string, string> = { planned: 'info', approved: 'info', d
 
           <label for="r-reason" class="q-label reason-label">Motif de la livraison</label>
           <input id="r-reason" v-model="rel.reason" type="text" maxlength="500" placeholder="Ex. : mise en service" data-testid="release-reason">
+          <StepCoach
+            wizard="release" step="rendu" title="Rendu et instantané" :project="slug" class="step-coach-wide"
+            :values="{ environment: rel.environment, reason: rel.reason }"
+            :observed="relPreview.blocked.map((b: any) => b.code)"
+          />
         </div>
 
         <div v-else-if="relStep === 2 && relResult" class="banner ok" data-testid="release-created">

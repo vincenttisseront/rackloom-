@@ -1,0 +1,96 @@
+# ADR-0023 : accompagnement IA de chaque étape et dix-neuf évolutions des assistants
+
+- Statut : **proposé** (Vincent peut l'amender). N'affaiblit aucun invariant : l'accompagnement ne produit que
+  du besoin (catégorie A), chaque suggestion est revalidée comme une saisie, rien n'est appliqué sans un clic
+  humain, et l'assistant n'approuve, ne publie et ne déclenche rien.
+- Décideur : Vincent
+- Liens : ADR-0022 (déploiement assisté, suites de prompts, instantané avant modification), F46 (banc
+  d'évaluation), F47 à F50 (chat) ; invariants 1, 2, 7, 8, 12 à 14, 24, 26.
+
+## Contexte
+
+Le 2026-12-12, vingt évolutions des assistants sont proposées à Vincent. Il retient les dix-neuf autres que le
+circuit de validation configurable (idée 7, abandonnée : l'approbation reste celle des politiques actuelles)
+et demande d'**ajouter dans chaque assistant des appels IA d'accompagnement des étapes**, sur le modèle de
+l'assistant de cadrage. En cours de route, il demande aussi l'état des serveurs et des conteneurs
+d'infrastructure (Traefik…) avec une gestion des mises à jour de conteneurs automatique ou manuelle, puis une
+passe de cohérence visuelle sur tous les écrans.
+
+## Décision
+
+### Accompagnement de chaque étape (module `coach/`)
+
+1. **Registre des assistants.** `coach/registry.py` déclare les douze assistants de la WebUI (cadrage,
+   application, livraison, accès, application des accès, confiance CI, lecture du dépôt, dépôts, plan
+   d'assemblage, demande, import AWX, émetteur OIDC), leurs étapes et, par étape, les **seuls champs de
+   besoin** que l'accompagnement voit et peut suggérer, chacun avec un type de contrôle. Tout autre champ est
+   retiré avant l'appel ; une valeur technique (adresse IP, VLAN, réseau, datastore…) saisie dans un champ
+   déclaré est retirée elle aussi et signalée à la personne.
+2. **Suite versionnée.** Les consignes par étape vivent dans `catalog/prompts/accompagnement-etapes/` (cible
+   `wizard_coach`), immuables une fois chargées. Au chargement, la suite doit couvrir toutes les étapes du
+   registre et ses scénarios sont rejoués contre les mêmes contrôles que les suggestions : une suite qui
+   échoue n'est pas chargée.
+3. **Un conseil = conseils, questions, suggestions.** `POST /coach/assist` renvoie au plus trois conseils,
+   deux questions et cinq suggestions `{champ, valeur, pourquoi}`. Le serveur revalide la réponse entière
+   (schéma strict, champs de l'étape seulement, contrôles `coach/checks.py`, production jamais proposée sans
+   demande explicite) : une seule valeur fautive fait refuser **tout** le conseil (`technical_value`,
+   `locked_field`, `production_not_requested`, `schema_violation`, `invalid_suggestion`), consigné dans
+   l'audit. Une suggestion n'est appliquée que par le bouton « Appliquer » ; l'humain relit le champ et
+   publie lui-même.
+4. **Traces.** Chaque tour est enregistré dans `coach_turns` (ajout seul : entrée filtrée, réponse retenue,
+   contrôles, adaptateur, suite) et chaque décision « appliquée / écartée » dans `coach_feedback` (ajout seul,
+   une fois par suggestion, par son auteur seulement). Ces décisions alimentent les statistiques de qualité
+   de l'IA (évolution 15).
+5. **Indisponibilité.** Assistant désactivé ou injoignable : les contrôles de l'étape restent affichés, le
+   parcours continue sans IA. L'assistant fictif porte le badge « Simulé ». Aucun repli cloud.
+
+### Validation en direct (évolution 5)
+
+6. `POST /coach/check` contrôle un champ pendant la saisie, sans modèle ni trace : image épinglée par
+   empreinte, port, chemin de santé, noms courts, variables (refus d'une valeur qui ressemble à un secret),
+   volumes, dépôt et références Git, YAML (tabulations, coffre Ansible ou clé privée refusés, ligne et colonne
+   de l'erreur), dates, adresses e-mail, texte libre sans adresse IP. Quand une correction sûre existe, le
+   bouton « Corriger » la propose. Ces contrôles ne remplacent pas ceux de la publication, qui restent seuls à
+   faire foi.
+
+### Brouillons repris sur tous les appareils (évolution 1)
+
+7. La saisie en cours de chaque assistant est enregistrée côté serveur (`wizard_drafts`), pour la personne
+   seule, par assistant, projet et clé, avec l'étape atteinte et l'appareil. À l'ouverture, un brouillon plus
+   récent est **proposé, jamais imposé** (« Reprendre » / « Repartir de l'état publié »). Un brouillon n'a
+   aucune valeur : il ne crée, ne publie et ne réserve rien.
+8. Garde-fous : 64 Kio au plus, aucun secret (clé ou contenu qui ressemble à un mot de passe, une clé
+   privée, un coffre Ansible ou un jeton : 422 `secret_in_draft`), pas de contenu de fichier, révision
+   optimiste (409 `draft_conflict` entre deux appareils), purge après 30 jours, hors périmètre du projet :
+   404. L'accueil liste « Reprendre où vous en étiez ».
+
+### Programme par vagues
+
+Une PR, une migration et une version par vague ; chaque nouvel assistant reçoit accompagnement, brouillon et
+validation en direct.
+
+| Vague | Évolutions | État |
+|---|---|---|
+| 1 | Accompagnement de chaque étape, brouillons (1), validation en direct (5) | migration `0047`, 0.13.0 |
+| 2 | Modèles de projets (2), phrase → parcours complet (3), duplication vers un autre environnement (6) | à faire |
+| 3 | Simulation à blanc (4), retour arrière en un clic (9), ordre déduit des dépendances (12) | à faire |
+| 4 | Fenêtres et gel (8), planification et rappels (10), dérive continue (11), état des serveurs et conteneurs d'infrastructure, mises à jour de conteneurs automatiques ou manuelles | à faire |
+| 5 | Tableau de bord (13), capacité (14), qualité de l'IA (15), délai de bout en bout (16), rapport hebdomadaire (17) | à faire |
+| 6 | Recherche globale (18), notifications Teams, Slack, e-mail (19), rotation guidée des secrets (20) | à faire |
+
+Choix déjà pris pour les vagues suivantes : « mise à jour automatique » d'un conteneur signifie que Rackloom
+**ouvre seul la demande de livraison** de la nouvelle empreinte ; l'approbation reste humaine (invariants 9,
+11, 12). Le retour arrière en un clic prépare une demande de retour à la version précédente, approuvée comme
+les autres (invariant 17 : aucun retour automatique).
+
+## Conséquences
+
+- Le modèle ne voit jamais l'inventaire, un secret ni un champ hors registre ; le registre est la liste
+  blanche relue en revue de code, et le contrat `import-linter` interdit à `coach` d'importer inventaire,
+  secrets, exécutions, approbations, connecteurs et worker.
+- Ajouter un assistant impose d'ajouter son entrée au registre **et** à la suite, sinon la suite n'est plus
+  chargée : l'oubli se voit au chargement, pas en production.
+- Les tables `coach_turns` et `coach_feedback` grossissent avec l'usage ; elles ne contiennent que du besoin
+  filtré et masqué.
+- Niveau de preuve de la vague 1 : **testé localement** (`test_adr0023_coach.py`, e2e `115-accompagnement`)
+  avec l'assistant fictif ; **non vérifié** avec un modèle Ollama réel.

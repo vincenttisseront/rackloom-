@@ -105,6 +105,14 @@ forbidden_modules = ["rackloom.inventory", "rackloom.secrets", "rackloom.executi
 allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
+name = "coach : accompagnement sans inventaire, résolveur, secrets, exécutions, approbations ni connecteurs"
+type = "forbidden"
+source_modules = ["rackloom.coach"]
+forbidden_modules = ["rackloom.inventory", "rackloom.secrets", "rackloom.executions", "rackloom.approvals",
+                     "rackloom.connectors", "rackloom.worker"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
 name = "registry : publier ne crée aucun job"
 type = "forbidden"
 source_modules = ["rackloom.registry"]

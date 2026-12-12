@@ -95,6 +95,7 @@ onMounted(async () => {
     <SetupChecklist v-if="isAdmin" compact />
 
     <InboxBox :inbox="inbox" />
+    <DraftsCard />
 
     <section
       v-if="notifications?.items?.length"
