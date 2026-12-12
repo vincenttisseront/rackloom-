@@ -188,6 +188,31 @@ WIZARDS: dict[str, dict[str, Any]] = {
             "verifier": {"title": "Vérifier et préparer", "fields": {"reason": "text500"}},
         },
     },
+    "calendrier": {
+        "label": "Fenêtre ou gel",
+        "scope": "project",
+        "steps": {
+            "type": {"title": "Fenêtre ou gel", "fields": {}},
+            "quand": {"title": "Quand", "fields": {"label": "text120", "reason": "text500"}},
+            "verifier": {"title": "Vérifier l'impact", "fields": {}},
+        },
+    },
+    "planification": {
+        "label": "Heure d'exécution",
+        "scope": "project",
+        "steps": {
+            "heure": {"title": "Heure d'exécution", "fields": {"reason": "text500"}},
+        },
+    },
+    "recurrence": {
+        "label": "Récurrence",
+        "scope": "project",
+        "steps": {
+            "cible": {"title": "Machines", "fields": {}},
+            "rythme": {"title": "Rythme", "fields": {"title": "text120", "reason": "text500"}},
+            "verifier": {"title": "Vérifier", "fields": {}},
+        },
+    },
     "ci_issuer": {
         "label": "Émetteur OIDC de CI",
         "scope": "admin",

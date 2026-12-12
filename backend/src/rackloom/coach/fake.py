@@ -482,6 +482,42 @@ def turn(wizard: str, step: str, values: dict[str, Any], observed: list[str], sc
                 questions.append("Qu'est-ce qui ne va pas avec la version actuelle ? L'approbateur le lira.")
             tips.append("Relisez ce qui change : la demande suit ensuite le dépôt et l'approbation habituels.")
 
+    elif wizard == "calendrier":
+        if step == "type":
+            tips.append(
+                "Une fenêtre dit quand les écritures peuvent démarrer ; un gel planifié les retient pendant une "
+                "période. La première fenêtre ferme tout le reste."
+            )
+        elif step == "quand":
+            if not v.get("reason"):
+                questions.append("Pourquoi cette fenêtre ou ce gel ? Le motif s'affiche sur les demandes retardées.")
+            tips.append("Les heures sont celles du fuseau de l'environnement, changement d'heure compris.")
+        else:
+            tips.append(
+                "Les demandes retardées ne sont ni annulées ni relancées : elles démarrent à l'ouverture suivante, "
+                "après un nouveau contrôle d'admission."
+            )
+    elif wizard == "planification":
+        if not v.get("reason"):
+            questions.append("Pourquoi cette heure (trafic faible, utilisateurs prévenus) ? L'approbateur la lira.")
+        tips.append(
+            "L'heure est un « pas avant » : le démarrage attend aussi la fenêtre suivante, et elle ne bouge plus "
+            "une fois la demande approuvée."
+        )
+    elif wizard == "recurrence":
+        tips.append(
+            {
+                "cible": "Seules les machines enrôlées du déploiement reçoivent la campagne de correctifs.",
+                "rythme": "Choisissez une heure dans une fenêtre de déploiement, sinon la demande attendra.",
+                "verifier": (
+                    "Chaque échéance ouvre un brouillon à relire, déposer puis faire approuver ; rien ne "
+                    "s'exécute tout seul."
+                ),
+            }.get(step, "")
+        )
+        if step == "rythme" and not v.get("reason"):
+            questions.append("Quel est le but de cette récurrence (correctifs de sécurité mensuels…) ?")
+
     elif wizard == "ci_issuer":
         tips.append(
             {

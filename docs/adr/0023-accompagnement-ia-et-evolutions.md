@@ -74,7 +74,8 @@ validation en direct.
 | 1 | Accompagnement de chaque étape, brouillons (1), validation en direct (5) | migration `0047`, 0.13.0 |
 | 2 | Modèles de projets (2), phrase → parcours complet (3), duplication vers un autre environnement (6) | migration `0048`, 0.14.0 |
 | 3 | Simulation à blanc (4), retour arrière en un clic (9), ordre déduit des dépendances (12) | migration `0049`, 0.15.0 |
-| 4 | Fenêtres et gel (8), planification et rappels (10), dérive continue (11), état des serveurs et conteneurs d'infrastructure, mises à jour de conteneurs automatiques ou manuelles | à faire |
+| 4a | Fenêtres et gel (8), planification, rappels et récurrences (10) | migration `0050`, 0.16.0 |
+| 4b | Dérive continue (11), état des serveurs et conteneurs d'infrastructure, mises à jour de conteneurs automatiques ou manuelles | à faire |
 | 5 | Tableau de bord (13), capacité (14), qualité de l'IA (15), délai de bout en bout (16), rapport hebdomadaire (17) | à faire |
 | 6 | Recherche globale (18), notifications Teams, Slack, e-mail (19), rotation guidée des secrets (20) | à faire |
 
@@ -121,6 +122,30 @@ Décisions de la vague 3 :
   (invariant 17). Les documents du projet gardent leur « Revenir à cette version ». Trace `rollbacks`,
   audit `rollback.prepare`.
 
+Décisions de la vague 4a :
+
+- **Calendrier du projet** (`/projets/<p>/calendrier`, `GET /projects/<p>/calendar`) : pour chaque
+  environnement, l'état d'écriture du moment (gel d'urgence, gel planifié, hors fenêtre, ouvert), la
+  prochaine ouverture, sept jours de fenêtres et de gels en heure locale, et les demandes qui attendent
+  (approuvées retenues par `run_after`, ou planifiées pas encore approuvées). L'**impact** d'une fenêtre ou
+  d'un gel se calcule avant l'enregistrement (`POST /projects/<p>/calendar/impact`, lecture seule) : demandes
+  retardées (jamais annulées), première fenêtre qui ferme tout le reste, gel immédiat, production.
+  L'enregistrement reste celui des calendriers F27 (droit approbateur, audit).
+- **Heure d'exécution demandée** (`PUT /changes/<id>/schedule`) : un « pas avant » avec motif et rappel,
+  modifiable tant que la demande n'est pas approuvée ; l'approbateur le voit sur la page de la demande.
+  L'approbation programme le premier job d'écriture à max(heure demandée, prochaine ouverture du
+  calendrier) ; ensuite l'heure est figée (409 `schedule_locked`). L'admission est toujours évaluée au
+  démarrage réel (invariant 10). Historique en ajout seul (`change_schedules`), audit `change.schedule`.
+- **Rappels** : la faucheuse du worker prévient le demandeur et l'approbateur avant le démarrage prévu, et
+  le demandeur quand l'heure demandée est passée sans approbation (notifications dédoublonnées).
+- **Récurrences** (`/projets/<p>/recurrences`) : une campagne de correctifs sur les machines enrôlées d'un
+  déploiement, chaque semaine ou le n-ième jour du mois, à une heure locale. À chaque échéance, la faucheuse
+  **ouvre la campagne en brouillon** au nom de la personne qui porte la récurrence, si elle a toujours le
+  droit d'opérateur ; relecture, dépôt et approbation restent humains (invariants 9 et 12). Une échéance
+  impossible (demande déjà en cours, droit retiré, aucune machine enrôlée) est consignée « ignorée » ; un
+  droit retiré suspend la récurrence. Tables `recurring_plans` et `recurring_runs` (ajout seul), audit
+  `recurrence.*`. Le test `test_faucheuse_sous_le_role_worker` exécute la faucheuse sous `rackloom_worker`.
+
 Choix déjà pris pour les vagues suivantes : « mise à jour automatique » d'un conteneur signifie que Rackloom
 **ouvre seul la demande de livraison** de la nouvelle empreinte ; l'approbation reste humaine (invariants 9,
 11, 12). Le retour arrière en un clic prépare une demande de retour à la version précédente, approuvée comme
@@ -142,3 +167,5 @@ les autres (invariant 17 : aucun retour automatique).
   connecteurs du profil (simulés en démonstration, refusés en production).
 - Niveau de preuve de la vague 3 : **testé localement** (`test_adr0023_vague3.py`, e2e
   `117-simulation-retour-arriere`).
+- Niveau de preuve de la vague 4a : **testé localement** (`test_adr0023_vague4a.py`, e2e
+  `118-calendrier-planification`) ; correctifs des campagnes ouvertes : **simulés**.
