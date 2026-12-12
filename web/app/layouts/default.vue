@@ -42,6 +42,32 @@ const ICONS: Record<string, string> = {
 const menuOpen = ref(false)
 watch(() => route.fullPath, () => { menuOpen.value = false })
 
+// Menu en accordéon : un seul groupe titré ouvert à la fois, pour que la barre tienne dans
+// un écran quel que soit le nombre de pages accessibles. Le groupe de la page courante s'ouvre
+// à chaque navigation ; ailleurs (accueil), le dernier groupe ouvert est conservé, sinon le
+// premier. Valeur '' : l'utilisateur a tout replié.
+const OPEN_KEY = 'rackloom.nav.open'
+const openGroup = ref<string | null>(null)
+onMounted(() => {
+  if (openGroup.value === null) openGroup.value = localStorage.getItem(OPEN_KEY)
+})
+watch(() => current.value?.group.id, (id) => {
+  if (id && id !== 'travail') openGroup.value = id
+}, { immediate: true })
+watch(openGroup, (id) => {
+  if (id !== null) localStorage.setItem(OPEN_KEY, id)
+})
+const openId = computed(() => {
+  const titled = groups.value.filter(g => g.title)
+  if (openGroup.value === '') return ''
+  if (titled.some(g => g.id === openGroup.value)) return openGroup.value as string
+  return titled[0]?.id ?? ''
+})
+function toggleGroup(id: string) {
+  openGroup.value = openId.value === id ? '' : id
+}
+const isOpen = (g: { id: string; title: string }) => !g.title || openId.value === g.id
+
 const initials = computed(() => {
   const name = session.value?.user.display_name || ''
   return name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]?.toUpperCase()).join('') || '?'
@@ -80,8 +106,17 @@ async function logout() {
         <NuxtLink to="/" class="brand brand-desktop"><img src="/rackloom-mark.svg" alt="" width="28" height="28" class="brand-mark">Rackloom</NuxtLink>
         <nav class="side-nav" aria-label="Navigation principale">
           <div v-for="g in groups" :key="g.id" class="nav-group" :data-testid="`nav-${g.id}`">
-            <span v-if="g.title" :id="`nav-title-${g.id}`" class="nav-group-title">{{ g.title }}</span>
-            <ul :aria-labelledby="g.title ? `nav-title-${g.id}` : undefined">
+            <button
+              v-if="g.title"
+              :id="`nav-title-${g.id}`"
+              type="button"
+              class="nav-group-title"
+              :class="{ 'has-active': current?.group.id === g.id }"
+              :aria-expanded="isOpen(g)"
+              :aria-controls="`nav-list-${g.id}`"
+              @click="toggleGroup(g.id)"
+            >{{ g.title }}<span class="nav-count" aria-hidden="true">{{ g.items.length }}</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg></button>
+            <ul v-show="isOpen(g)" :id="`nav-list-${g.id}`" :aria-labelledby="g.title ? `nav-title-${g.id}` : undefined">
               <li v-for="item in g.items" :key="item.to">
                 <NuxtLink
                   :to="item.to"
