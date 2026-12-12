@@ -77,6 +77,7 @@ export function navGroups(c: Capabilities): NavGroup[] {
   if (c.admin) config.push({ to: '/admin/environnements', label: 'Environnements', icon: 'stack', blurb: 'Politiques et gel d’urgence par environnement.' })
   if (c.admin) config.push({ to: '/admin/exposition', label: 'Conteneurs et exposition', icon: 'globe', blurb: 'Profils d’exposition, registres d’images approuvés, autorisation Internet, accès Linux « Administration » et porte de qualité par environnement.' })
   if (c.admin) config.push({ to: '/admin/ci', label: 'Intégration continue', icon: 'plug', blurb: 'Émetteurs OIDC des CI (sans secret long), sources d’analyse des images (Scanoria), organisations GitHub et gabarits de dépôt.' })
+  if (c.admin) config.push({ to: '/admin/notifications', label: 'Notifications', icon: 'bell', blurb: 'Canaux Teams, Slack et e-mail : destination scellée, essai, envois des 7 derniers jours.' })
   if (c.connectors) config.push({ to: '/admin/connecteurs', label: 'Autres connecteurs', icon: 'plug', blurb: 'Matrice de capacités, Rudder, banc d’évaluation de l’assistant.' })
   if (config.length) groups.push({ id: 'configuration', title: 'Configuration', items: config })
 

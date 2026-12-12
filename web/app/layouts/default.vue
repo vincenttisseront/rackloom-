@@ -38,11 +38,18 @@ const ICONS: Record<string, string> = {
   chart: 'M4 20V11M10 20V5M16 20v-6M21 20H3',
   clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2',
   gauge: 'M4 18a8 8 0 1 1 16 0M12 18l4-6M4 18h16',
+  bell: 'M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15zM10 20a2 2 0 0 0 4 0',
   menu: 'M4 7h16M4 12h16M4 17h16',
   close: 'M6 6l12 12M18 6 6 18',
 }
 
 const menuOpen = ref(false)
+const paletteOpen = ref(false)
+const shortcut = ref('Ctrl K')
+onMounted(() => {
+  if (/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)) shortcut.value = '⌘K'
+})
+watch(paletteOpen, (v) => { if (v) menuOpen.value = false })
 watch(() => route.fullPath, () => { menuOpen.value = false })
 
 // Menu en accordéon : un seul groupe titré ouvert à la fois, pour que la barre tienne dans
@@ -93,6 +100,11 @@ async function logout() {
     <template v-if="session">
       <header class="mobile-bar">
         <NuxtLink to="/" class="brand"><img src="/rackloom-mark.svg" alt="" width="26" height="26" class="brand-mark">Rackloom</NuxtLink>
+        <span class="mobile-actions">
+        <button type="button" data-testid="open-palette-mobile" @click="paletteOpen = true">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+          <span class="sr-only">Rechercher</span>
+        </button>
         <button
           type="button"
           :aria-expanded="menuOpen"
@@ -102,11 +114,16 @@ async function logout() {
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path :d="menuOpen ? ICONS.close : ICONS.menu" /></svg>
           <span class="sr-only">{{ menuOpen ? 'Fermer le menu' : 'Ouvrir le menu' }}</span>
         </button>
+        </span>
       </header>
       <button v-if="menuOpen" type="button" class="scrim" tabindex="-1" aria-hidden="true" @click="menuOpen = false" />
 
       <aside id="barre-laterale" class="sidebar" :class="{ open: menuOpen }" @keydown.esc="menuOpen = false">
         <NuxtLink to="/" class="brand brand-desktop"><img src="/rackloom-mark.svg" alt="" width="28" height="28" class="brand-mark">Rackloom</NuxtLink>
+        <button type="button" class="search-open" data-testid="open-palette" @click="menuOpen = false; paletteOpen = true">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+          <span>Rechercher…</span><kbd aria-hidden="true">{{ shortcut }}</kbd>
+        </button>
         <nav class="side-nav" aria-label="Navigation principale">
           <div v-for="g in groups" :key="g.id" class="nav-group" :data-testid="`nav-${g.id}`">
             <button
@@ -132,12 +149,13 @@ async function logout() {
         </nav>
         <div class="who">
           <span class="avatar" aria-hidden="true">{{ initials }}</span>
-          <span class="who-name">{{ session.user.display_name }}</span>
+          <span class="who-name">{{ session.user.display_name }}<NuxtLink to="/mes-notifications" class="who-link" data-testid="my-notifications">Mes notifications</NuxtLink></span>
           <button type="button" @click="logout">Se déconnecter</button>
         </div>
       </aside>
     </template>
 
+    <CommandPalette v-if="session" v-model:open="paletteOpen" :groups="groups" />
     <main id="contenu" :key="route.path" tabindex="-1">
       <nav v-if="session && trail" class="trail" aria-label="Fil d’Ariane" data-testid="trail">
         <NuxtLink v-if="caps.admin || caps.publisher || caps.connectors" :to="`/admin#${trail.group.id}`">{{ trail.group.title }}</NuxtLink>

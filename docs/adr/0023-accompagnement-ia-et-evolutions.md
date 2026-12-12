@@ -78,7 +78,8 @@ validation en direct.
 | 4b | Dérive continue (11), état des serveurs et conteneurs d'infrastructure, mises à jour de conteneurs automatiques ou manuelles | migration `0051`, 0.17.0 |
 | 5a | Tableau de bord (13), capacité et coût (14), délai de bout en bout (16) | migration `0052`, 0.18.0 |
 | 5b | Qualité de l'IA (15), rapport hebdomadaire (17) | migration `0053`, 0.19.0 |
-| 6 | Recherche globale (18), notifications Teams, Slack, e-mail (19), rotation guidée des secrets (20) | à faire |
+| 6a | Recherche globale (18), notifications Teams, Slack, e-mail (19) | migration `0054`, 0.20.0 |
+| 6b | Rotation guidée des secrets (20) | à faire |
 
 Décisions de la vague 2 :
 
@@ -225,6 +226,43 @@ Décisions de la vague 5b :
   `reports` n'importe ni exécutions, ni approbations, ni worker, ni secrets. Migration `0053` : tables
   `weekly_reports` et `report_subscriptions`, type de notification `weekly_report`, lecture de
   `coach_turns` et `coach_feedback` par le worker.
+
+Décisions de la vague 6a :
+
+- **Recherche globale** (`GET /search?q=`, palette ⌘K ou Ctrl K, bouton « Rechercher… » du menu et de la
+  barre mobile) : projets, demandes (titre ou référence `CHG-`), machines actives et applications, **limités
+  aux projets visibles** de la personne (l'administrateur de plateforme sans rôle projet n'y trouve aucune
+  donnée projet, D7), six résultats par groupe, plus les pages du menu auxquelles elle a droit. Une phrase de
+  trois mots ou plus propose « Composer ce besoin avec l'assistant » : la phrase préremplit le plan
+  d'assemblage du projet choisi, rien n'est créé. Lecture seule, sans index plein texte (`pg_trgm` écarté :
+  extension non garantie sur l'appliance).
+- **Canaux de notification** (`/admin/notifications`, administrateur) : Microsoft Teams (webhook de
+  workflow, carte adaptative), Slack (webhook entrant) et e-mail (relais SMTP **avec STARTTLS ou TLS
+  implicite seulement**). Un canal est aussi une ligne `connectors` : le profil `production` refuse un canal
+  simulé (`simulated_in_production`) comme tout connecteur simulé. L'adresse du webhook et le mot de passe
+  SMTP sont des **secrets scellés** (`secret://channels/<canal>/…`, réauthentification exigée), jamais
+  relus par l'interface ; seul l'hôte est affiché et inscrit aux destinations approuvées (HTTPS 443, ou
+  `smtp` sur le port du relais) : la sortie passe par le relais de sortie de l'appliance comme les autres
+  connecteurs. Bouton « Envoyer un essai ».
+- **Diffusion par projet** (`/projets/<p>/notifications`, administrateur du projet ou opérateur) : règles
+  canal → catégories (demandes à approuver, échecs, réussites, calendrier, parc, rapports), retirables,
+  jamais supprimées. **E-mails personnels** (`/mes-notifications`) : chacun choisit ses catégories, l'adresse
+  est celle du compte (masquée à l'écran). Le rapport hebdomadaire peut désormais partir par e-mail.
+- **Envoi** : la faucheuse du worker lit le journal d'événements après un curseur (verrou consultatif),
+  **relit les droits au moment de l'envoi** (compte actif, projet visible, rôle approbateur pour « à
+  approuver »), dédoublonne par canal et destinataire, puis envoie **hors transaction** (invariant 15) avec
+  cinq essais espacés (2, 4, 8, 16 min) ; un envoi bloqué plus de 10 minutes est repris. Un message ne porte
+  que le titre, le projet et un lien vers Rackloom : aucun journal, aucune valeur technique, aucun secret, et
+  la mention « ce message n'approuve rien » (invariant 12). Les textes venant des demandes sont échappés pour
+  Teams et Slack (invariant 14). Un canal simulé est consigné « simulé » sans rien envoyer (invariant 26).
+- Accompagnement des deux assistants (suite `accompagnement-etapes@1.7.0`) ; contrats `import-linter` :
+  `search` n'importe ni exécutions, ni approbations, ni worker, ni secrets, ni chat, ni connecteurs ;
+  `channels` n'importe ni exécutions, ni approbations, ni worker, ni chat, ni demandes, ni résolveur.
+  Migration `0054` : tables `notification_channels`, `notification_routes`, `email_preferences` (ajout
+  seul), `channel_deliveries`, `channel_cursor`, schéma `smtp` des destinations approuvées.
+- Niveau de preuve : webhooks Teams et Slack **testés localement** avec un transport HTTP de test, e-mail
+  **testé localement** avec un relais SMTP local à STARTTLS ; envoi vers les vrais services Microsoft,
+  Slack ou un relais d'entreprise **non vérifié**.
 
 Choix déjà pris pour les vagues suivantes : « mise à jour automatique » d'un conteneur signifie que Rackloom
 **ouvre seul la demande de livraison** de la nouvelle empreinte ; l'approbation reste humaine (invariants 9,

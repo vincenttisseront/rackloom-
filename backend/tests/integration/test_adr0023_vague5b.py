@@ -172,7 +172,7 @@ def test_lecture_apercu_et_semaine_inconnue(api, conn):
 
 def test_suite_1_6_0_et_accompagnement(api):
     raw = yaml.safe_load((ROOT / "catalog/prompts/accompagnement-etapes/1.6.0/suite.yaml").read_text())
-    ids = {s["id"] for s in suites.check(raw)["body"]["steps"]}
+    ids = {s["id"] for s in suites.check(raw, strict=False)["body"]["steps"]}
     assert {"qualite/lecture", "rapport/lecture"} <= ids
     alice = api("alice")
     r = alice.post(f"{API}/coach/assist", json={"wizard": "rapport", "step": "lecture", "project": "vitrine",

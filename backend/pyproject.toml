@@ -148,6 +148,22 @@ forbidden_modules = ["rackloom.executions", "rackloom.approvals", "rackloom.work
 allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
+name = "recherche : lecture seule, sans exécution, approbation ni secret"
+type = "forbidden"
+source_modules = ["rackloom.search"]
+forbidden_modules = ["rackloom.executions", "rackloom.approvals", "rackloom.worker", "rackloom.secrets",
+                     "rackloom.chat", "rackloom.connectors"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "canaux : préviennent seulement, sans exécution, approbation ni modèle"
+type = "forbidden"
+source_modules = ["rackloom.channels"]
+forbidden_modules = ["rackloom.executions", "rackloom.approvals", "rackloom.worker", "rackloom.chat",
+                     "rackloom.changes", "rackloom.resolver"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
 name = "registry : publier ne crée aucun job"
 type = "forbidden"
 source_modules = ["rackloom.registry"]

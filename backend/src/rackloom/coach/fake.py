@@ -32,6 +32,11 @@ CODES: dict[str, str] = {
     "concernée et ajustez la suite.",
     "report_failed": "Des demandes ont échoué cette semaine : chacune s'examine depuis sa page ; une relance "
     "d'écriture reste une décision humaine.",
+    "channel_simulated": "Canal « Simulé » : rien ne part réellement, chaque envoi est noté « simulé ». Le profil "
+    "production refuse un canal simulé : créez un canal réel avant la mise en service.",
+    "channel_secret_missing": "L'adresse du webhook (ou le mot de passe SMTP) n'est pas définie : saisissez-la ; "
+    "elle est scellée et ne sera jamais réaffichée.",
+    "channel_unavailable": "Aucun canal e-mail n'est configuré : l'envoi par e-mail reste « non disponible ».",
     "drift": "Un écart a été lu (modification faite hors Rackloom) : « Remettre en conformité » ouvre une demande "
     "qui réapplique la configuration attendue, approuvée comme les autres.",
     "update_available": "Une version plus récente est publiée : la mise à jour passe par une demande ordinaire ; "
@@ -555,6 +560,26 @@ def turn(wizard: str, step: str, values: dict[str, Any], observed: list[str], sc
         tips.append(
             "Seuls des comptes figurent ici : aucune saisie ni aucun conseil. Un refus du serveur est une protection "
             "qui a fonctionné ; une suggestion écartée est un conseil qui n'a pas aidé."
+        )
+
+    elif wizard == "canal":
+        if step == "type":
+            tips.append(
+                "Un nom qui dit qui lit le canal (« Exploitation », « Astreinte ») aide les projets à choisir ; un "
+                "message ne porte qu'un titre, le projet et un lien vers Rackloom."
+            )
+            if not v.get("title"):
+                questions.append("Qui lira ce canal : une équipe d'exploitation, une astreinte, un projet ?")
+        else:
+            tips.append(
+                "Envoyez un message d'essai : il part par le relais de sortie, vers la seule destination approuvée "
+                "de ce canal. Répondre à un message n'approuve rien."
+            )
+
+    elif wizard == "diffusion":
+        tips.append(
+            "Commencez par « Demandes à approuver » et « Échecs » : ce sont les messages qui appellent une action. "
+            "Chaque personne choisit aussi ses propres e-mails dans « Mes notifications »."
         )
 
     elif wizard == "rapport":
