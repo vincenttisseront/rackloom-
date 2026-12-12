@@ -132,7 +132,8 @@ def test_retour_arriere_d_une_application_en_un_clic(api, conn, demo, worker):
     assert _publish(alice, {**APP, "size": "medium"}, 1, reason="Plus de mémoire").status_code == 200
     _, r2 = _release(alice)
     _approve(api, worker, r2["change_id"])
-    item = next(i for i in alice.get(f"{API}/projects/vitrine/rollback").json()["items"] if i["id"] == "app:portail:dev")
+    items = alice.get(f"{API}/projects/vitrine/rollback").json()["items"]
+    item = next(i for i in items if i["id"] == "app:portail:dev")
     assert item["eligible"] and (item["current"], item["target"]) == ("version 2", "version 1")
 
     pv = alice.post(f"{API}/projects/vitrine/rollback/preview", json={"item": "app:portail:dev"})
@@ -173,7 +174,10 @@ def _vm(conn, demo, alice, *, instances, needs):
     ids = []
     for i, need in enumerate(needs):
         c = alice.post(f"{API}/projects/vitrine/changes", json={"title": f"Étape {i}"}).json()
-        v = alice.post(f"{API}/changes/{c['id']}/versions", json={"need": need, "base_version_no": 0, "source": "webui"})
+        v = alice.post(
+            f"{API}/changes/{c['id']}/versions",
+            json={"need": need, "base_version_no": 0, "source": "webui"},
+        )
         assert v.status_code == 200, v.text
         ids.append(c["id"])
     stack_id, dep_id = uuid7(), uuid7()
