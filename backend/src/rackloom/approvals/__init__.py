@@ -138,7 +138,11 @@ def decide(conn: Conn, principal: Principal, change_id: UUID, body: dict[str, An
     change = transition(conn, change, "approved", reason_code="approved", actor_type="user",
                         actor_id=str(principal.user_id),
                         detail={"bundle_digest": plan["bundle_digest"][:12]}, request_id=request_id)
-    run_after = calendars.schedule_run_after(conn, change["environment_id"])
+    # ADR-0023 (évolution 10) : l'heure demandée, visible avec le plan, retarde le premier job d'écriture.
+    from ..scheduling import start as scheduled_start
+
+    requested = scheduled_start.requested_start(conn, change_id)
+    run_after = calendars.schedule_run_after(conn, change["environment_id"], requested)
     # F40 : restauration → vm_restore ; F58 : redémarrage → service_restart ;
     # F06 : retrait → lease_retire ; sinon tf_apply.
     if change["kind"] == "restore":

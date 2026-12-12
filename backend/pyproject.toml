@@ -120,6 +120,13 @@ forbidden_modules = ["rackloom.executions", "rackloom.approvals", "rackloom.work
 allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
+name = "planification : retarde ou ouvre des demandes, n'approuve ni n'exécute"
+type = "forbidden"
+source_modules = ["rackloom.scheduling"]
+forbidden_modules = ["rackloom.executions", "rackloom.approvals", "rackloom.worker", "rackloom.secrets"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
 name = "registry : publier ne crée aucun job"
 type = "forbidden"
 source_modules = ["rackloom.registry"]

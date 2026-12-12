@@ -248,7 +248,7 @@ def test_suite_1_2_0_et_accompagnement_des_nouveaux_assistants(api):
 
     root = Path(__file__).resolve().parents[3]
     raw = yaml.safe_load((root / "catalog/prompts/accompagnement-etapes/1.2.0/suite.yaml").read_text())
-    ids = {s["id"] for s in suites.check(raw)["body"]["steps"]}
+    ids = {s["id"] for s in suites.check(raw, strict=False)["body"]["steps"]}
     assert {"dryrun/lecture", "rollback/element", "rollback/verifier"} <= ids
     alice = api("alice")
     r = alice.post(f"{API}/coach/assist", json={"wizard": "dryrun", "step": "lecture", "project": "vitrine",

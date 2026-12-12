@@ -365,6 +365,8 @@ async function syncItsm() {
           </p>
         </PlanPanel>
 
+        <SchedulePanel v-if="change.environment" :change-id="id" :project="change.project.slug" :state="change.state" />
+
         <AppReleasePanel v-if="change.kind === 'app_deploy'" :change-id="id" />
         <AccessApplyPanel v-if="change.kind === 'access_apply'" :change-id="id" />
 

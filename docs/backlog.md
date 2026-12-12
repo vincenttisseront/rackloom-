@@ -274,10 +274,10 @@ visuelle.
 | EV05 | Validation en direct avec correction proposée | 1 | testé localement |
 | EV06 | Duplication vers un autre environnement | 2 | testé localement |
 | EV07 | Circuit de validation configurable | — | abandonnée (Vincent, 2026-12-12) |
-| EV08 | Fenêtres de déploiement et gel | 4 | à faire |
+| EV08 | Fenêtres de déploiement et gel | 4a | testé localement |
 | EV09 | Retour arrière en un clic (demande approuvée) | 3 | testé localement |
-| EV10 | Planification différée ou récurrente, rappel | 4 | à faire |
-| EV11 | Dérive continue (vCenter, Docker, Traefik) et réconciliation proposée | 4 | à faire |
+| EV10 | Planification différée ou récurrente, rappel | 4a | testé localement |
+| EV11 | Dérive continue (vCenter, Docker, Traefik) et réconciliation proposée | 4b | à faire |
 | EV12 | Ordre déduit des dépendances entre composants | 3 | testé localement |
 | EV13 | Tableau de bord des déploiements | 5 | à faire |
 | EV14 | Capacité CPU, mémoire, disque par projet, alerte de saturation | 5 | à faire |
@@ -287,6 +287,6 @@ visuelle.
 | EV18 | Recherche globale ⌘K | 6 | à faire |
 | EV19 | Notifications Teams, Slack, e-mail | 6 | à faire |
 | EV20 | Rotation guidée des secrets | 6 | à faire |
-| EV21 | État des serveurs et conteneurs d'infrastructure (Traefik…) | 4 | à faire |
-| EV22 | Mises à jour de conteneurs automatiques (demande ouverte seule) ou manuelles | 4 | à faire |
+| EV21 | État des serveurs et conteneurs d'infrastructure (Traefik…) | 4b | à faire |
+| EV22 | Mises à jour de conteneurs automatiques (demande ouverte seule) ou manuelles | 4b | à faire |
 

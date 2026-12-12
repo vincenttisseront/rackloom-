@@ -176,6 +176,10 @@ function envChanged(updated: any) {
           <NuxtLink :to="`/projets/${slug}/retour-arriere`" data-testid="open-rollback">Retour arrière</NuxtLink>
           <span class="small muted">Version précédente d’une application ou configuration précédente d’une machine, en une demande à approuver.</span>
         </li>
+        <li>
+          <NuxtLink :to="`/projets/${slug}/calendrier`" data-testid="open-calendar">Calendrier</NuxtLink>
+          <span class="small muted">Fenêtres de déploiement, gels planifiés, demandes qui attendent leur heure, récurrences.</span>
+        </li>
       </ul>
     </section>
 

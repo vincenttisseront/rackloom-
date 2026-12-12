@@ -43,6 +43,7 @@ from . import (
     routes_resources,
     routes_runners,
     routes_safety,
+    routes_schedule,
     routes_studio,
     routes_telemetry,
 )
@@ -176,6 +177,7 @@ def create_app() -> FastAPI:
         routes_coach,
         routes_blueprints,
         routes_safety,
+        routes_schedule,
     ):
         app.include_router(module.router, prefix=PREFIX)
     app.include_router(routes_identity_audit.scim_router, prefix=PREFIX)
