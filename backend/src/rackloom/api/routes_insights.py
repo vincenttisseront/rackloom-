@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, Query, Request
 
 from .. import insights, projects
 from ..errors import ApiError
-from ..insights import capacity, leadtime
+from ..insights import ai_quality, capacity, leadtime
 from .deps import csrf_guard, unit_of_work
 
 router = APIRouter(tags=["tableau de bord et indicateurs"], dependencies=[Depends(csrf_guard)])
@@ -42,3 +42,10 @@ def capacity_overview(request: Request) -> dict[str, Any]:
     """Allocation, demandes en attente et coût déclaré par projet ; marge de la plateforme pour l'administrateur."""
     with unit_of_work(request) as u:
         return capacity.overview(u.conn, u.p, capacity.visible_projects(u.conn, u.p))
+
+
+@router.get("/insights/ai-quality")
+def ai_quality_report(request: Request, days: int = Query(30)) -> dict[str, Any]:
+    """Qualité de l'IA : refus du serveur, suggestions retenues ou écartées, banc d'évaluation. Comptes seuls."""
+    with unit_of_work(request) as u:
+        return ai_quality.report(u.conn, u.p, days=_days(days))

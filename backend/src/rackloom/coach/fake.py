@@ -25,6 +25,13 @@ CODES: dict[str, str] = {
     "tarif se déclare dans « Consommation ».",
     "capacity_low": "Une ressource approche de la marge minimale : prévoyez l'extension avec l'équipe "
     "plateforme ; Rackloom refusera une demande qui la dépasserait (contrôle de capacité à l'admission).",
+    "rejection_high": "Le serveur refuse souvent les conseils de cette étape : c'est la protection qui joue "
+    "(valeur technique ou champ hors étape). Revoir les consignes de la suite d'accompagnement, puis rejouer le "
+    "banc d'évaluation.",
+    "acceptance_low": "Les suggestions sont souvent écartées : elles n'aident pas encore ; regardez l'étape "
+    "concernée et ajustez la suite.",
+    "report_failed": "Des demandes ont échoué cette semaine : chacune s'examine depuis sa page ; une relance "
+    "d'écriture reste une décision humaine.",
     "drift": "Un écart a été lu (modification faite hors Rackloom) : « Remettre en conformité » ouvre une demande "
     "qui réapplique la configuration attendue, approuvée comme les autres.",
     "update_available": "Une version plus récente est publiée : la mise à jour passe par une demande ordinaire ; "
@@ -542,6 +549,18 @@ def turn(wizard: str, step: str, values: dict[str, Any], observed: list[str], sc
                 "capacite": "L'allocation vient des déploiements actifs ; « en attente », des demandes résolues pas "
                 "encore exécutées. Rien n'est réservé.",
             }[wizard]
+        )
+
+    elif wizard == "qualite":
+        tips.append(
+            "Seuls des comptes figurent ici : aucune saisie ni aucun conseil. Un refus du serveur est une protection "
+            "qui a fonctionné ; une suggestion écartée est un conseil qui n'a pas aidé."
+        )
+
+    elif wizard == "rapport":
+        tips.append(
+            "Le rapport est composé chaque lundi à 7 h (heure du projet) pour la semaine écoulée ; l'aperçu montre "
+            "la semaine en cours et n'envoie rien."
         )
 
     elif wizard == "etat":

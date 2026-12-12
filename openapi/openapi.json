@@ -10970,6 +10970,52 @@
         ]
       }
     },
+    "/api/v1/insights/ai-quality": {
+      "get": {
+        "description": "Qualité de l'IA : refus du serveur, suggestions retenues ou écartées, banc d'évaluation. Comptes seuls.",
+        "operationId": "ai_quality_report_api_v1_insights_ai_quality_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "title": "Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Ai Quality Report Api V1 Insights Ai Quality Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ai Quality Report",
+        "tags": [
+          "tableau de bord et indicateurs"
+        ]
+      }
+    },
     "/api/v1/insights/capacity": {
       "get": {
         "description": "Allocation, demandes en attente et coût déclaré par projet ; marge de la plateforme pour l'administrateur.",
@@ -16261,6 +16307,207 @@
         "summary": "Suggest From Profile",
         "tags": [
           "dépôts"
+        ]
+      }
+    },
+    "/api/v1/projects/{project}/reports": {
+      "get": {
+        "description": "Rapports des dernières semaines, abonnement de la personne connectée et heure d'envoi.",
+        "operationId": "report_list_api_v1_projects__project__reports_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Report List Api V1 Projects  Project  Reports Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Report List",
+        "tags": [
+          "rapports hebdomadaires"
+        ]
+      }
+    },
+    "/api/v1/projects/{project}/reports/preview": {
+      "get": {
+        "description": "Aperçu de la semaine en cours jusqu'à maintenant ; rien n'est enregistré ni envoyé.",
+        "operationId": "report_preview_api_v1_projects__project__reports_preview_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Report Preview Api V1 Projects  Project  Reports Preview Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Report Preview",
+        "tags": [
+          "rapports hebdomadaires"
+        ]
+      }
+    },
+    "/api/v1/projects/{project}/reports/subscription": {
+      "put": {
+        "description": "S'abonner ou se désabonner du rapport dans Rackloom ; l'e-mail n'est pas encore disponible.",
+        "operationId": "report_subscription_api_v1_projects__project__reports_subscription_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Report Subscription Api V1 Projects  Project  Reports Subscription Put",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Report Subscription",
+        "tags": [
+          "rapports hebdomadaires"
+        ]
+      }
+    },
+    "/api/v1/projects/{project}/reports/{week}": {
+      "get": {
+        "description": "Rapport enregistré d'une semaine (lundi au format AAAA-MM-JJ).",
+        "operationId": "report_get_api_v1_projects__project__reports__week__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "week",
+            "required": true,
+            "schema": {
+              "title": "Week",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Report Get Api V1 Projects  Project  Reports  Week  Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Report Get",
+        "tags": [
+          "rapports hebdomadaires"
         ]
       }
     },

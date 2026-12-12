@@ -281,9 +281,9 @@ visuelle.
 | EV12 | Ordre déduit des dépendances entre composants | 3 | testé localement |
 | EV13 | Tableau de bord des déploiements | 5a | testé localement |
 | EV14 | Capacité CPU, mémoire, disque par projet, alerte de saturation | 5a | testé localement (inventaire simulé) |
-| EV15 | Qualité des propositions de l'IA | 5b | à faire (données collectées dès la vague 1) |
+| EV15 | Qualité des propositions de l'IA | 5b | testé localement (`/admin/qualite-ia`, comptes seulement) |
 | EV16 | Délai de bout en bout | 5a | testé localement |
-| EV17 | Rapport hebdomadaire par e-mail | 5b | à faire (envoi par e-mail avec la vague 6) |
+| EV17 | Rapport hebdomadaire par e-mail | 5b | testé localement dans Rackloom ; e-mail « non disponible » (vague 6) |
 | EV18 | Recherche globale ⌘K | 6 | à faire |
 | EV19 | Notifications Teams, Slack, e-mail | 6 | à faire |
 | EV20 | Rotation guidée des secrets | 6 | à faire |

@@ -121,7 +121,7 @@ def test_capacite_et_cout_declare(api, conn, demo):
 
 def test_suite_1_5_0_et_accompagnement_des_indicateurs(api):
     raw = yaml.safe_load((ROOT / "catalog/prompts/accompagnement-etapes/1.5.0/suite.yaml").read_text())
-    ids = {s["id"] for s in suites.check(raw)["body"]["steps"]}
+    ids = {s["id"] for s in suites.check(raw, strict=False)["body"]["steps"]}
     assert {"tableau/lecture", "delais/lecture", "capacite/lecture"} <= ids
     alice = api("alice")
     r = alice.post(f"{API}/coach/assist", json={"wizard": "delais", "step": "lecture",

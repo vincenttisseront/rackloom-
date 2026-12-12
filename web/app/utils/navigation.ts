@@ -62,6 +62,9 @@ export function navGroups(c: Capabilities): NavGroup[] {
   if (c.author || c.publisher || c.admin) {
     catalog.push({ to: '/admin/suites', label: 'Suites de questions', icon: 'spark', blurb: 'Questions et accompagnements versionnés du cadrage et des demandes.' })
   }
+  // L'auditeur sans rôle d'auteur la retrouve à côté du journal d'audit (premier groupe ouvert pour lui).
+  const aiQuality: NavItem = { to: '/admin/qualite-ia', label: 'Qualité de l’IA', icon: 'spark', blurb: 'Refus du serveur, suggestions retenues ou écartées par étape, banc d’évaluation. Comptes seulement.' }
+  if (c.author || c.admin) catalog.push(aiQuality)
   if (c.author || c.admin) {
     catalog.push({ to: '/admin/import-awx', label: 'Import de rôles AWX', icon: 'puzzle', blurb: 'Analyser un rôle Ansible existant et le transformer en composant Rackloom à publier.' })
   }
@@ -88,6 +91,7 @@ export function navGroups(c: Capabilities): NavGroup[] {
     )
   }
   if (c.auditor || c.admin) access.push({ to: '/audit', label: 'Journal d’audit', icon: 'audit', blurb: 'Journal en ajout seul, chaîné par hachage.' })
+  if (c.auditor && !c.author && !c.admin) access.push(aiQuality)
   if (access.length) groups.push({ id: 'acces', title: 'Accès et sécurité', items: access })
 
   if (c.admin) {
