@@ -109,6 +109,10 @@ test('Assistant IA : serveur Ollama externe, test lisible, activation refusée t
     await press(page.getByTestId('ollama-test'))
     await expect(page.getByTestId('ollama-test-result')).toContainText('échec')
     await expect(page.getByTestId('ollama-test-result')).toContainText(/injoignable|refusé|délai/)
+    // Un second test au même échec doit s'annoncer : avant, l'écran restait identique (« ne fait rien »).
+    await expect(page.getByRole('alert')).toContainText(/Test terminé à .* : échec/)
+    await page.getByTestId('ollama-models-refresh').click()
+    await expect(page.getByTestId('ollama-models-at')).toBeVisible()
     // Test en échec : pas de bouton d'activation à côté du résultat, mais l'activation reste possible.
     await expect(page.getByTestId('ollama-activate')).toHaveCount(0)
     const activate = page.getByTestId('assistant-activate')
