@@ -6,6 +6,7 @@ const LABELS: Record<string, string> = {
   template_default: 'Défaut du profil',
   environment_default: 'Seul environnement disponible',
   deployment_pinned: 'Version du déploiement',
+  upgrade_requested: 'Mise à jour du socle',
 }
 const text = computed(() => props.label || (props.source ? LABELS[props.source] || props.source : 'Défaut du profil'))
 </script>

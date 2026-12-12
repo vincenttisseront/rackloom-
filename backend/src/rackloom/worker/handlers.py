@@ -510,6 +510,15 @@ def _vms_from_state(state: dict[str, Any] | None) -> list[dict[str, Any]]:
     return [vms[k] for k in sorted(vms) if "uuid" in vms[k]]
 
 
+def _record_upgrade(conn: Conn, change: dict[str, Any]) -> None:
+    """ADR-0023 (vague 4b) : un plan de mise à jour du socle appliqué épingle la nouvelle version du template."""
+    target = change.get("target_template_version_id")
+    if target and change.get("deployment_id"):
+        conn.execute(
+            "UPDATE deployments SET template_version_id = %s WHERE id = %s", (target, change["deployment_id"])
+        )
+
+
 def _record_instances(
     conn: Conn, change: dict[str, Any], resolution: dict[str, Any], vms: list[dict[str, Any]]
 ) -> None:
@@ -595,6 +604,8 @@ def finish_apply(r: JobContext, run_id: str, status: dict[str, Any], *, job: dic
             )
         if outcome in ("applied", "failed", "cancelled_partial"):
             _record_instances(conn, change, ctx["resolution"], vms)
+        if outcome == "applied":
+            _record_upgrade(conn, change)
         if change["state"] == "reconciling":
             change = transition(
                 conn,
@@ -1734,6 +1745,7 @@ def handle_reconcile(r: JobContext) -> None:
             admission.release_stack(conn, target)
             conn.execute("UPDATE plans SET status = 'applied' WHERE id = %s", (plan["id"],))
             _record_instances(conn, change, resolution, vms)
+            _record_upgrade(conn, change)
             change = transition(
                 conn,
                 change,
@@ -3117,6 +3129,41 @@ def handle_app_observe(r: JobContext) -> None:
         )
 
 
+def handle_infra_observe(r: JobContext) -> None:
+    """ADR-0023, vague 4b : lecture des conteneurs d'infrastructure d'un hôte (simulée), aucune correction."""
+    from .. import fleet
+
+    with r.tx() as conn:
+        ctx = _load(conn, r.job)
+        _admit(r, conn, ctx)
+        payload = r.job["payload"] or {}
+        dep = conn.execute(
+            "SELECT * FROM deployments WHERE id = %s", (UUID(str(payload["deployment_id"])),)
+        ).fetchone()
+        if dep is None or str(dep["project_id"]) != str(r.job["project_id"]):
+            raise Refused("hôte introuvable pour l'observation", "observe_target_missing")
+        observed = fleet.simulate_infra(conn, dep)
+        row = fleet.record_infra(conn, dep, observed, simulated=True, source="simulated", job_id=r.job["id"])
+        r.step(
+            conn,
+            "Lecture des conteneurs d'infrastructure (simulé)",
+            "succeeded",
+            simulated=True,
+            summary={"components": [c["slug"] for c in observed["components"]]},
+        )
+        r.fenced(
+            conn,
+            "state = 'succeeded', finished_at = now(), result = %s",
+            (Jsonb({"simulated": True, "observation_id": str(row["id"]), "correction": False}),),
+        )
+        r.event(
+            conn,
+            "infra.observed",
+            {"message": "Observation des conteneurs d'infrastructure (simulée) : aucune correction",
+             "correction": False},
+        )
+
+
 HANDLERS = {
     "preflight": handle_preflight,
     "tf_plan": handle_tf_plan,
@@ -3139,6 +3186,7 @@ HANDLERS = {
     "app_deploy": handle_app_deploy,
     "access_apply": handle_access_apply,
     "app_observe": handle_app_observe,
+    "infra_observe": handle_infra_observe,
 }
 
 

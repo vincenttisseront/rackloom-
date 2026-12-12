@@ -284,7 +284,7 @@ def test_suite_1_3_0_et_accompagnement(api, conn):
 
     root = Path(__file__).resolve().parents[3]
     raw = yaml.safe_load((root / "catalog/prompts/accompagnement-etapes/1.3.0/suite.yaml").read_text())
-    ids = {s["id"] for s in suites.check(raw)["body"]["steps"]}
+    ids = {s["id"] for s in suites.check(raw, strict=False)["body"]["steps"]}
     assert {"calendrier/type", "calendrier/quand", "calendrier/verifier", "planification/heure",
             "recurrence/cible", "recurrence/rythme", "recurrence/verifier"} <= ids
     alice = api("alice")

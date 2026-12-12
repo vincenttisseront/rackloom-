@@ -459,6 +459,7 @@ def resolve(
     deployment: dict[str, Any] | None = None,
     change_kind: str = "create",
     now: datetime | None = None,
+    upgrade_to: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     now = now or datetime.now(UTC)
     today = now.date()
@@ -503,11 +504,13 @@ def resolve(
     if deployment is not None:
         if slug != deployment["template_slug"]:
             raise _bad("/service/template", "une modification garde le service du déploiement", "field_not_allowed")
-        tpl_row = registry.template_by_id(conn, deployment["template_version_id"])
-        if tpl_row is None or tpl_row["status"] == "withdrawn":
+        # Mise à jour du socle (ADR-0023, vague 4b) : la version cible est fixée sur la demande, choisie par
+        # Rackloom (dernière version promue) ; elle n'est jamais recalculée ensuite.
+        tpl_row = upgrade_to or registry.template_by_id(conn, deployment["template_version_id"])
+        if tpl_row is None or tpl_row["status"] == "withdrawn" or tpl_row["slug"] != deployment["template_slug"]:
             out["blocks"].append(_block("no_published_version", referent, "/service/template"))
             return finish("blocked")
-        version_source = "deployment_pinned"
+        version_source = "upgrade_requested" if upgrade_to else "deployment_pinned"
         contract = tpl_row["contract"]
         admissible = set(contract["deployment_policy"]["admissible_environment_kinds"]) & set(contract["environments"])
         env = next(e for e in envs if e["id"] == deployment["environment_id"])

@@ -13,7 +13,7 @@ from uuid import UUID
 
 import psycopg
 
-from .. import audit, events, projects, resolver
+from .. import audit, events, projects, registry, resolver
 from ..canonical import digest
 from ..db import Conn, Jsonb
 from ..errors import ApiError, not_found
@@ -101,6 +101,32 @@ def create_modify_change(conn: Conn, principal: Principal, deployment_id: UUID,
     return row
 
 
+def create_upgrade_change(conn: Conn, principal: Principal, deployment_id: UUID, target: dict[str, Any],
+                          request_id: str | None = None) -> dict[str, Any]:
+    """Mise à jour du socle (ADR-0023, vague 4b) : même besoin, version de template plus récente choisie par
+    Rackloom et fixée sur la demande. Elle suit le plan et l'approbation d'une modification."""
+    dep = get_deployment(conn, principal, deployment_id, for_update=True)
+    require_role(principal, "operator", dep["project_id"], dep["environment_id"])
+    if dep["status"] != "active":
+        raise ApiError(409, "deployment_not_active", "seul un déploiement actif peut être mis à jour")
+    if target["slug"] != dep["template_slug"] or target["id"] == dep["template_version_id"]:
+        raise ApiError(409, "no_upgrade", "aucune version plus récente de ce service")
+    busy = conn.execute("SELECT id FROM changes WHERE deployment_id = %s AND state = ANY(%s)",
+                        (deployment_id, list(ACTIVE_STATES | EDITABLE - {"rejected", "plan_failed"}))).fetchone()
+    if busy:
+        raise ApiError(409, "change_in_progress", "un changement est déjà en cours sur ce déploiement",
+                       details={"change_id": str(busy["id"])})
+    names = ", ".join(i["name"] for i in dep["instances"])
+    title = f"Mettre à jour {names} vers {target['slug']} {target['version']}"[:120]
+    row = conn.execute(
+        "INSERT INTO changes (id, kind, deployment_id, project_id, environment_id, title, state, created_by, "
+        "target_template_version_id) VALUES (%s, 'modify', %s, %s, %s, %s, 'draft', %s, %s) RETURNING *",
+        (uuid7(), deployment_id, dep["project_id"], dep["environment_id"], title, principal.user_id,
+         target["id"])).fetchone()
+    _created(conn, principal, row, request_id)
+    return row
+
+
 def add_version(conn: Conn, principal: Principal, change_id: UUID, body: dict[str, Any],
                 request_id: str | None = None) -> dict[str, Any]:
     """Enregistre une version du besoin et sa révision. Révoque toute approbation non consommée."""
@@ -141,6 +167,8 @@ def add_version(conn: Conn, principal: Principal, change_id: UUID, body: dict[st
         change_id=change_id,
         deployment=deployment,
         change_kind=change["kind"],
+        upgrade_to=registry.template_by_id(conn, change["target_template_version_id"])
+        if change.get("target_template_version_id") else None,
     )
     version_no = change["current_version_no"] + 1
     revision_no = change["current_revision_no"] + 1
