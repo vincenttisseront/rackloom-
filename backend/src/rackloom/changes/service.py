@@ -499,8 +499,14 @@ def submit(conn: Conn, principal: Principal, change_id: UUID, revision_no: int,
 
 
 def duplicate(conn: Conn, principal: Principal, change_id: UUID,
-              request_id: str | None = None) -> dict[str, Any]:
-    """Nouveau changement avec le même besoin : nouvelle résolution avec les versions courantes."""
+              request_id: str | None = None, *, environment: str | None = None,
+              confirm_production: bool = False) -> dict[str, Any]:
+    """Nouveau changement avec le même besoin : nouvelle résolution avec les versions courantes.
+
+    Avec `environment` (ADR-0023, évolution 6), le besoin est repris tel quel pour un autre environnement
+    du projet : seule la cible change, le résolveur recalcule toute la technique pour elle. La production
+    n'est jamais implicite.
+    """
     original = get_change(conn, principal, change_id)
     if original["kind"] != "create":
         raise ApiError(409, "not_duplicable", "seule une demande de création peut être dupliquée")
@@ -508,9 +514,24 @@ def duplicate(conn: Conn, principal: Principal, change_id: UUID,
     if version is None:
         raise ApiError(409, "no_version", "aucun besoin à dupliquer")
     project = _project(conn, original["project_id"])
-    new = create_change(conn, principal, project, f"Copie de {change_ref(original)}", request_id)
+    need = dict(version["need"])
     provenance = {p: e for p, e in version["provenance"].items() if p in resolver.POINTERS}
-    result = add_version(conn, principal, new["id"], {"need": version["need"], "provenance": provenance,
+    title = f"Copie de {change_ref(original)}"
+    if environment is not None:
+        env = next((e for e in projects.environments(conn, project["id"]) if e["slug"] == environment), None)
+        if env is None:
+            raise ApiError(422, "unknown_environment", "environnement du projet attendu", field="/environment")
+        production = env["kind"] == "prod" or bool(env.get("is_production"))
+        if production and confirm_production is not True:
+            raise ApiError(422, "production_not_confirmed",
+                           "la production n'est jamais choisie par défaut : confirmez-la explicitement",
+                           field="/confirm_production")
+        need["environment"] = env["slug"]
+        need["confirm_production"] = production
+        provenance["/environment"] = {"source": "user"}
+        title = f"Copie de {change_ref(original)} vers {env['name']}"
+    new = create_change(conn, principal, project, title, request_id)
+    result = add_version(conn, principal, new["id"], {"need": need, "provenance": provenance,
                                                       "base_version_no": 0, "source": "duplicate"}, request_id)
     return result
 

@@ -95,13 +95,18 @@ def submit(change_id: UUID, request: Request, body: dict[str, Any] = Body(...)) 
 
 @router.post("/changes/{change_id}/duplicate")
 def duplicate(change_id: UUID, request: Request, body: dict[str, Any] = Body(default={})) -> dict[str, Any]:
-    _only(body, set())
+    """Même besoin, nouvelle résolution ; `environment` reprend le besoin pour un autre environnement."""
+    _only(body, {"environment", "confirm_production"})
+    target = body.get("environment")
+    if target is not None and not isinstance(target, str):
+        raise ApiError(422, "invalid_value", "environnement attendu", field="/environment")
     with unit_of_work(request, write=True) as u:
         change = service.get_change(u.conn, u.p, change_id)
 
         def act() -> dict[str, Any]:
             workflow.require_action(u.conn, u.p, "change", change, "duplicate")
-            result = service.duplicate(u.conn, u.p, change_id, u.request_id)
+            result = service.duplicate(u.conn, u.p, change_id, u.request_id, environment=target,
+                                       confirm_production=body.get("confirm_production") is True)
             return {"change": change_view(u.conn, u.p, result["change"])}
 
         return idempotent(u, request, body, act)

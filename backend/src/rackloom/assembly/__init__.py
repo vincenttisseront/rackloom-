@@ -538,6 +538,12 @@ def _env_id(conn: Conn, project: dict[str, Any], slug: str) -> UUID | None:
     return None
 
 
+def _blueprint_use(conn: Conn, project: dict[str, Any]) -> dict[str, Any] | None:
+    from ..blueprints import last_use
+
+    return last_use(conn, project["id"])
+
+
 def element_status(
     conn: Conn, project: dict[str, Any], element: dict[str, Any], elements: list[dict[str, Any]]
 ) -> dict[str, Any]:
@@ -557,6 +563,10 @@ def element_status(
                 merged[key] = need[key]
         if need.get("dependencies"):
             merged["dependencies"] = sorted(set(fiche.get("dependencies") or []) | set(need["dependencies"]))
+        # Un modèle de projet utilisé complète ce que le plan ne porte pas (criticité, sauvegarde…).
+        used = _blueprint_use(conn, project)
+        for key, value in ((used or {}).get("context") or {}).items():
+            merged.setdefault(key, value)
         missing = [k for k in ("purpose", "app_kind", "exposure") if k in need and fiche.get(k) != need[k]]
         if cur and not missing and set(need.get("dependencies") or []) <= set(fiche.get("dependencies") or []):
             return {"status": "done", "label": f"Fiche publiée (version {cur['version']})", "action": None}
@@ -605,7 +615,14 @@ def element_status(
                     "prefill": None,
                 },
             }
+        used = _blueprint_use(conn, project)
+        skeleton = (used or {}).get("app") or {}
         values = {
+            **(
+                {k: skeleton[k] for k in ("container_port", "health_path", "size") if k in skeleton}
+                if skeleton.get("name") == need["name"]
+                else {}
+            ),
             "slug": need["name"],
             "exposure": need["exposure"],
             **({"title": need["title"]} if need.get("title") else {}),
@@ -952,4 +969,63 @@ def view(conn: Conn, principal: Principal, project: dict[str, Any]) -> dict[str,
             "dependencies": scope["dependencies"],
             "steps": STEPS,
         },
+    }
+
+
+# --- Parcours guidé (ADR-0023, vague 2, évolution 3) --------------------------------------------
+
+
+def _summary(e: dict[str, Any]) -> str:
+    n = e["need"]
+    parts = []
+    for key in ("name", "title", "subject", "app", "repository", "environment"):
+        if n.get(key):
+            parts.append(str(n[key]))
+    if n.get("exposure"):
+        parts.append(APP_EXPOSURES.get(n["exposure"]) or str(n["exposure"]))
+    return " · ".join(parts)
+
+
+def journey(conn: Conn, principal: Principal, project: dict[str, Any]) -> dict[str, Any]:
+    """Étapes du plan publié dans l'ordre de leurs dépendances, avec leur état réel et la suivante.
+
+    Une étape attend celles dont elle dépend (`after`) tant qu'elles ne sont pas en place ; l'étape
+    suivante est la première à faire dont rien n'est en attente. Rien n'est mémorisé : l'état vient de
+    ce qui existe réellement dans le projet.
+    """
+    require_project(principal, project["id"])
+    cur = current(conn, project["id"])
+    elements = ((cur or {}).get("plan") or {}).get("elements") or []
+    status = {e["id"]: element_status(conn, project, e, elements) for e in elements}
+    labels = {e["id"]: KINDS[e["kind"]]["label"] for e in elements}
+    settled = {"done", "design", "unavailable"}
+    steps = []
+    for position, e in enumerate(elements, start=1):
+        st = status[e["id"]]
+        waiting = [x for x in e.get("after") or [] if x in status and status[x]["status"] != "done"]
+        steps.append(
+            {
+                "id": e["id"],
+                "position": position,
+                "kind": e["kind"],
+                "kind_label": labels[e["id"]],
+                "summary": _summary(e),
+                "why": e.get("why") or "",
+                "status": st["status"],
+                "label": st["label"],
+                "action": st["action"],
+                "after": [{"id": x, "label": labels.get(x, x)} for x in e.get("after") or []],
+                "waiting_on": [{"id": x, "label": labels.get(x, x)} for x in waiting],
+            }
+        )
+    ready = [s for s in steps if s["status"] in ("todo", "blocked") and not s["waiting_on"] and s["action"]]
+    nxt = ready[0] if ready else next((s for s in steps if s["status"] not in settled), None)
+    return {
+        "project": {"slug": project["slug"], "name": project["name"]},
+        "plan": version_view(cur),
+        "steps": steps,
+        "next": nxt["id"] if nxt else None,
+        "done": sum(1 for s in steps if s["status"] == "done"),
+        "total": len(steps),
+        "complete": bool(steps) and all(s["status"] in settled for s in steps),
     }

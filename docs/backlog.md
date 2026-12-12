@@ -268,11 +268,11 @@ visuelle.
 |---|---|---|---|
 | EV00 | Accompagnement IA de chaque étape (registre, suite `accompagnement-etapes`, traces) | 1 | testé localement (assistant fictif) |
 | EV01 | Brouillon automatique repris sur tout appareil | 1 | testé localement |
-| EV02 | Modèles de projets prêts à l'emploi | 2 | à faire |
-| EV03 | « Décrivez en une phrase » → parcours complet ajustable | 2 | à faire |
+| EV02 | Modèles de projets prêts à l'emploi | 2 | testé localement |
+| EV03 | « Décrivez en une phrase » → parcours complet ajustable | 2 | testé localement |
 | EV04 | Simulation à blanc | 3 | à faire |
 | EV05 | Validation en direct avec correction proposée | 1 | testé localement |
-| EV06 | Duplication vers un autre environnement | 2 | à faire |
+| EV06 | Duplication vers un autre environnement | 2 | testé localement |
 | EV07 | Circuit de validation configurable | — | abandonnée (Vincent, 2026-12-12) |
 | EV08 | Fenêtres de déploiement et gel | 4 | à faire |
 | EV09 | Retour arrière en un clic (demande approuvée) | 3 | à faire |

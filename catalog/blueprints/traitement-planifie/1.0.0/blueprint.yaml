@@ -1,0 +1,33 @@
+schema: rackloom.blueprint/v1
+slug: traitement-planifie
+version: 1.0.0
+title: Traitement planifié
+summary: Un traitement sans interface qui tourne à heure fixe, sans route d'accès, avec un compte de service dédié.
+audience: Imports, exports, purges, calculs nocturnes.
+context:
+  app_kind: batch
+  exposure: internal
+  personal_data: false
+  criticality: low
+  backup: none
+  maintenance_window: any
+app:
+  container_port: 8080
+  health_path: /health
+  size: small
+  exposure: none
+elements:
+  - kind: fiche
+    need: {app_kind: batch, exposure: internal}
+  - kind: docker_host
+    need: {environment: "@environnement"}
+  - kind: app
+    need: {name: "@nom", title: "@titre", exposure: none, environment: "@environnement"}
+    why: "Aucune route : personne n'a besoin de joindre le traitement."
+  - kind: service_account
+    need: {name: traitement, purpose: "Exécuter le traitement planifié", environment: "@environnement"}
+  - kind: repository
+    need: {name: "@nom", app: "@nom"}
+questions:
+  - Quand le traitement doit-il tourner, et combien de temps au plus ?
+  - Qui prévenir s'il échoue ?

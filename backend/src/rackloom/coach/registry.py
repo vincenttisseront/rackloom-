@@ -152,6 +152,27 @@ WIZARDS: dict[str, dict[str, Any]] = {
             "dossier": {"title": "Dossier", "fields": {}},
         },
     },
+    "blueprint": {
+        "label": "Modèle de projet",
+        "scope": "project",
+        "steps": {
+            "modele": {"title": "Modèle", "fields": {}},
+            "ajuster": {
+                "title": "Ajuster",
+                "fields": {"name": "app_name", "title": "text80", "environment": "environment"},
+            },
+            "verifier": {"title": "Vérifier", "fields": {}},
+        },
+    },
+    "duplicate": {
+        "label": "Duplication vers un autre environnement",
+        "scope": "project",
+        "steps": {
+            "environnements": {"title": "Source et cible", "fields": {"environment": "environment"}},
+            "elements": {"title": "Éléments", "fields": {}},
+            "verifier": {"title": "Vérifier et créer", "fields": {"reason": "text500"}},
+        },
+    },
     "ci_issuer": {
         "label": "Émetteur OIDC de CI",
         "scope": "admin",

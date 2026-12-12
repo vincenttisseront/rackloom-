@@ -422,6 +422,39 @@ def turn(wizard: str, step: str, values: dict[str, Any], observed: list[str], sc
             }.get(step, "")
         )
 
+    elif wizard == "blueprint":
+        if step == "modele":
+            tips.append(
+                "Un modèle préremplit la fiche, le plan et l'application ; vous relisez et publiez chaque étape "
+                "vous-même."
+            )
+        elif step == "ajuster":
+            if not v.get("name") and scope.get("project_slug"):
+                sug.append(_s("name", scope["project_slug"], "même nom court que le projet"))
+            if not v.get("environment"):
+                envs = _non_prod(scope)
+                if envs:
+                    sug.append(_s("environment", envs[0], "commencez hors production ; la production se confirme"))
+            tips.append("Le nom court sert à l'application, au dépôt et à la confiance CI : choisissez-le stable.")
+        else:
+            tips.append("Écartez ce qui existe déjà : le plan en vigueur montre l'état réel de chaque élément.")
+
+    elif wizard == "duplicate":
+        if step == "environnements":
+            others = _non_prod(scope)[1:]
+            if not v.get("environment") and others:
+                sug.append(_s("environment", others[0], "environnement suivant hors production"))
+            tips.append(
+                "La cible reçoit le même besoin ; Rackloom recalcule toute la technique pour elle "
+                "(réseau, nom, taille)."
+            )
+        elif step == "elements":
+            tips.append("Un élément déjà livré dans la même version est inutile à reprendre : il est grisé.")
+        else:
+            if not v.get("reason"):
+                questions.append("Pourquoi dupliquer maintenant (mise en recette, ouverture en production…) ?")
+            tips.append("Chaque demande créée suit l'approbation habituelle ; rien ne s'exécute à la création.")
+
     elif wizard == "ci_issuer":
         tips.append(
             {

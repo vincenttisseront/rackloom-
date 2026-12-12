@@ -72,11 +72,33 @@ validation en direct.
 | Vague | Évolutions | État |
 |---|---|---|
 | 1 | Accompagnement de chaque étape, brouillons (1), validation en direct (5) | migration `0047`, 0.13.0 |
-| 2 | Modèles de projets (2), phrase → parcours complet (3), duplication vers un autre environnement (6) | à faire |
+| 2 | Modèles de projets (2), phrase → parcours complet (3), duplication vers un autre environnement (6) | migration `0048`, 0.14.0 |
 | 3 | Simulation à blanc (4), retour arrière en un clic (9), ordre déduit des dépendances (12) | à faire |
 | 4 | Fenêtres et gel (8), planification et rappels (10), dérive continue (11), état des serveurs et conteneurs d'infrastructure, mises à jour de conteneurs automatiques ou manuelles | à faire |
 | 5 | Tableau de bord (13), capacité (14), qualité de l'IA (15), délai de bout en bout (16), rapport hebdomadaire (17) | à faire |
 | 6 | Recherche globale (18), notifications Teams, Slack, e-mail (19), rotation guidée des secrets (20) | à faire |
+
+Décisions de la vague 2 :
+
+- **Modèles de projets** (`catalog/blueprints/<slug>/<version>/blueprint.yaml`, schéma
+  `rackloom.blueprint/v1`) : du besoin seulement (fiche, éléments du plan d'assemblage, squelette
+  d'application : port d'écoute, chemin de santé, taille, exposition), avec trois paramètres `@nom`,
+  `@titre`, `@environnement`. Le chargement refuse un texte technique, une production implicite, un
+  paramètre inconnu et un modèle dont l'instanciation ne passe pas la validation du plan. Une version
+  chargée est immuable (empreinte). Utiliser un modèle **ne publie rien** : il préremplit le plan
+  d'assemblage (comparé à l'instantané avant publication), puis la fiche et l'application quand on les
+  ouvre ; l'usage est consigné (`blueprint_uses`).
+- **Parcours guidé** (`GET /projects/<p>/journey`) : les étapes du plan publié dans l'ordre de leurs
+  dépendances, avec leur état réel (rien n'est mémorisé) et l'étape suivante ; chaque étape ouvre son
+  assistant habituel, prérempli, avec un bandeau « Parcours guidé » pour revenir ou enchaîner.
+- **Duplication vers un autre environnement** : une demande se duplique vers un environnement choisi
+  (la production exige `confirm_production`) ; un environnement se duplique élément par élément (machines
+  créées par une demande avec besoin, applications livrées). La cible **recalcule toute la technique**
+  (résolveur, rendu des applications), affiche ses blocages lisibles et ouvre des demandes ordinaires,
+  approuvées comme les autres ; une empreinte de prévisualisation périmée fait refuser l'élément. Rien ne
+  s'exécute à la création (`env_duplications`, audit `environment.duplicate`).
+- Chaque nouvel assistant (modèle, duplication) a son accompagnement dans la suite
+  `accompagnement-etapes@1.1.0` ; la version 1.0.0 reste chargée sans contrôle de couverture.
 
 Choix déjà pris pour les vagues suivantes : « mise à jour automatique » d'un conteneur signifie que Rackloom
 **ouvre seul la demande de livraison** de la nouvelle empreinte ; l'approbation reste humaine (invariants 9,
@@ -94,3 +116,6 @@ les autres (invariant 17 : aucun retour automatique).
   filtré et masqué.
 - Niveau de preuve de la vague 1 : **testé localement** (`test_adr0023_coach.py`, e2e `115-accompagnement`)
   avec l'assistant fictif ; **non vérifié** avec un modèle Ollama réel.
+- Niveau de preuve de la vague 2 : **testé localement** (`test_adr0023_vague2.py`, e2e
+  `116-modeles-parcours-duplication`) ; les livraisons et machines de la cible restent soumises aux
+  connecteurs du profil (simulés en démonstration, refusés en production).

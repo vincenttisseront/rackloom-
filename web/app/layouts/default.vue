@@ -142,6 +142,7 @@ async function logout() {
         <span aria-hidden="true"> › </span>
         <span aria-current="page">{{ trail.item.label }}</span>
       </nav>
+      <JourneyBar v-if="session && route.query.parcours" />
       <slot />
     </main>
   </div>

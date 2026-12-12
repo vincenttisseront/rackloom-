@@ -157,6 +157,24 @@ function envChanged(updated: any) {
       Environnement {{ e.name }} : {{ e.calendar.state.reason }}. Les jobs d'écriture ne démarrent pas pendant cette période.
     </div>
 
+    <section v-if="project?.roles.includes('operator')" class="card" aria-labelledby="quick-title" data-testid="project-quick">
+      <h2 id="quick-title">Aller plus vite</h2>
+      <ul class="quick">
+        <li>
+          <NuxtLink :to="`/projets/${slug}/modeles`" data-testid="open-blueprints">Partir d’un modèle</NuxtLink>
+          <span class="small muted">Site interne, API avec base, traitement planifié, site public : fiche, plan et application préremplis.</span>
+        </li>
+        <li>
+          <NuxtLink :to="`/projets/${slug}/parcours`" data-testid="open-journey">Parcours guidé</NuxtLink>
+          <span class="small muted">Votre plan étape par étape, dans l’ordre des dépendances, avec l’état réel de chaque élément.</span>
+        </li>
+        <li>
+          <NuxtLink :to="`/projets/${slug}/dupliquer`" data-testid="open-duplicate">Dupliquer vers un autre environnement</NuxtLink>
+          <span class="small muted">Même besoin, technique recalculée pour la cible, demandes approuvées comme les autres.</span>
+        </li>
+      </ul>
+    </section>
+
     <section v-if="environments.length" class="card" aria-labelledby="envs-title">
       <h2 id="envs-title">Environnements</h2>
       <EnvironmentTable :environments="environments" @changed="envChanged" />
@@ -443,3 +461,9 @@ function envChanged(updated: any) {
     </section>
   </div>
 </template>
+
+<style scoped>
+.quick { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0.75rem; }
+.quick li { display: flex; flex-direction: column; gap: 0.25rem; padding: 0.75rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); }
+.quick a { font-weight: 500; }
+</style>

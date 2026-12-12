@@ -75,9 +75,20 @@ const draft = useDraft({
   title: () => sentence.value.slice(0, 60) || 'Plan d’assemblage',
   enabled: () => !!data.value?.can_edit,
 })
+const prefillFrom = ref<string | null>(null)
 onMounted(async () => {
   try {
     await load()
+    // ADR-0023 : un modèle de projet préremplit le plan ; la personne relit, compare et publie.
+    const pre = takePrefill('assembly', slug.value)
+    if (pre?.values?.elements?.length && data.value?.can_edit) {
+      sentence.value = pre.values.sentence || ''
+      proposal.value = null
+      toRows(pre.values.elements)
+      step.value = 1
+      prefillFrom.value = pre.from || 'un modèle de projet'
+      return
+    }
     await draft.check()
   } catch (e) {
     error.value = errorText(e)
@@ -188,6 +199,7 @@ async function publish() {
     rows.value = []
     step.value = 0
     sentence.value = ''
+    prefillFrom.value = null
     await draft.clear()
     await load()
   } catch (e: any) {
@@ -255,17 +267,27 @@ const OUTCOME: Record<string, string> = { ok: 'Retenue pour relecture', rejected
     </div>
     <div v-if="error" class="banner bad" role="alert" data-testid="asm-error">{{ error }}</div>
     <DraftBanner :draft="draft" :steps="steps" />
+    <div v-if="prefillFrom" class="banner info" role="status" data-testid="prefill-banner">
+      Prérempli depuis {{ prefillFrom }} : relisez chaque élément, corrigez les noms, puis comparez avec l’instantané avant
+      de publier. Rien n’est créé à la publication du plan.
+    </div>
     <div v-if="notice" class="banner ok" role="status" data-testid="asm-notice">{{ notice }}</div>
 
     <section class="card" aria-labelledby="plan-title" data-testid="asm-current">
       <h2 id="plan-title">Plan en vigueur</h2>
-      <p v-if="!data?.current" class="empty">Aucun plan publié.</p>
+      <p v-if="!data?.current" class="empty">
+        Aucun plan publié. Décrivez votre besoin en une phrase ci-dessous, ou
+        <NuxtLink :to="`/projets/${slug}/modeles`" data-testid="asm-from-blueprint">partez d’un modèle de projet</NuxtLink>.
+      </p>
       <template v-else>
         <p class="small muted">
           Version {{ data.current.version }} · {{ dateTime(data.current.created_at) }} · {{ data.current.author || '—' }} ·
           {{ data.current.reason }} · <strong>{{ data.done }} / {{ data.steps.length }}</strong> en place
         </p>
         <p v-if="data.current.plan.sentence" class="quote">« {{ data.current.plan.sentence }} »</p>
+        <p class="actions">
+          <NuxtLink class="button primary" :to="`/projets/${slug}/parcours`" data-testid="asm-journey">Suivre le parcours guidé</NuxtLink>
+        </p>
         <div class="table-scroll">
           <table data-testid="asm-steps">
             <thead>

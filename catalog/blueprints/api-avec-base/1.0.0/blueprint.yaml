@@ -1,0 +1,39 @@
+schema: rackloom.blueprint/v1
+slug: api-avec-base
+version: 1.0.0
+title: API avec base PostgreSQL
+summary: Une API consommée par d'autres applications, avec une base PostgreSQL sauvegardée et un compte de service pour les traitements.
+audience: Services partagés, référentiels, back-ends d'applications.
+context:
+  app_kind: api
+  dependencies: [postgresql]
+  exposure: internal
+  personal_data: false
+  criticality: high
+  backup: hourly
+  maintenance_window: weekend
+app:
+  container_port: 8080
+  health_path: /health
+  size: medium
+  exposure: internal
+elements:
+  - kind: fiche
+    need: {app_kind: api, exposure: internal, dependencies: [postgresql]}
+    why: La base PostgreSQL devient une dépendance déclarée, avec sa sauvegarde.
+  - kind: docker_host
+    need: {environment: "@environnement"}
+  - kind: app
+    need: {name: "@nom", title: "@titre", exposure: internal, environment: "@environnement"}
+    why: Les applications clientes la joignent sur un nom interne.
+  - kind: service_account
+    need: {name: sauvegarde, purpose: "Sauvegarder la base de l'API", environment: "@environnement"}
+    why: Un compte sans shell ni SSH exécute la sauvegarde.
+  - kind: repository
+    need: {name: "@nom", app: "@nom"}
+  - kind: ci_trust
+    need: {repository: "@nom", environment: "@environnement"}
+questions:
+  - Quelles applications appellent cette API ?
+  - Quelles données la base contient-elle, et sont-elles personnelles ?
+  - Qui en est responsable, et qui le supplée ?

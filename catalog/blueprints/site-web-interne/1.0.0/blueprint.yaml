@@ -1,0 +1,37 @@
+schema: rackloom.blueprint/v1
+slug: site-web-interne
+version: 1.0.0
+title: Site web interne
+summary: Une application web pour les agents, joignable seulement depuis le réseau interne, livrée en conteneur avec son dépôt et sa CI sans secret.
+audience: Outils métier, intranets, portails de service.
+context:
+  app_kind: web
+  exposure: internal
+  personal_data: false
+  criticality: medium
+  backup: daily
+  maintenance_window: night
+app:
+  container_port: 8080
+  health_path: /health
+  size: small
+  exposure: internal
+elements:
+  - kind: fiche
+    need: {app_kind: web, exposure: internal}
+    why: Le cadrage fixe la finalité, le responsable et l'exposition.
+  - kind: docker_host
+    need: {environment: "@environnement"}
+    why: L'application tourne sur un hôte d'applications conteneurisées.
+  - kind: app
+    need: {name: "@nom", title: "@titre", exposure: internal, environment: "@environnement"}
+    why: Joignable sur un nom interne, sans exposition à Internet.
+  - kind: repository
+    need: {name: "@nom", app: "@nom"}
+    why: Un dépôt standard porte le code et la chaîne de livraison.
+  - kind: ci_trust
+    need: {repository: "@nom", environment: "@environnement"}
+    why: La CI propose les nouvelles images sans secret long.
+questions:
+  - En une ou deux phrases, à quoi sert l'application et pour qui ?
+  - Qui en est responsable, et qui le supplée ?
