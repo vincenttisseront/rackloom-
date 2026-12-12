@@ -290,7 +290,7 @@ const inputs = computed(() => service.value?.inputs || {})
   <div>
     <div class="page-head">
       <div>
-        <div class="crumbs"><NuxtLink :to="`/projets/${slug}`">{{ project?.name || slug }}</NuxtLink> ›
+        <div class="crumbs"><NuxtLink to="/">Accueil</NuxtLink> › <NuxtLink :to="`/projets/${slug}`">{{ project?.name || slug }}</NuxtLink> ›
           {{ change ? change.ref : 'Nouvelle demande' }}</div>
         <h1>{{ isModify ? 'Modifier ce déploiement' : change ? `Demande ${change.ref}` : 'Nouvelle demande' }}</h1>
       </div>
@@ -454,7 +454,7 @@ const inputs = computed(() => service.value?.inputs || {})
       <section v-if="revision.outcome !== 'blocked'" class="card" aria-labelledby="risks-title">
         <h2 id="risks-title">Risques et limites</h2>
         <ul>
-          <li v-if="revision.summary.production"><span class="badge warn">Production</span> Déploiement en production, circuit d'approbation de la production.</li>
+          <li v-if="revision.summary.production"><span class="badge warn prod-badge">Production</span> Déploiement en production, circuit d'approbation de la production.</li>
           <li v-if="revision.summary.replaces?.length" data-testid="risk-destructive">
             <span class="badge bad">Bloquant</span> Changer le niveau remplacerait {{ revision.summary.replaces.join(', ') }}
             (suppression puis recréation). Rackloom ne supprime rien au lot 1 : le plan sera bloqué et ne pourra pas être approuvé.

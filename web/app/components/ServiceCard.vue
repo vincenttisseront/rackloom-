@@ -42,7 +42,7 @@ watch(
       <dd>{{ card.service.title }} <span class="muted">{{ card.service.version }}</span></dd>
       <dt>Environnement</dt>
       <dd>{{ card.project.name }} / {{ card.environment.name }}
-        <span v-if="card.environment.is_production" class="badge warn">Production</span>
+        <span v-if="card.environment.is_production" class="badge warn prod-badge">Production</span>
       </dd>
       <dt>Accès</dt>
       <dd data-testid="service-access">{{ card.access_mode }}</dd>

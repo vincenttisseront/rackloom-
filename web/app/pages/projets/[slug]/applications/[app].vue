@@ -454,66 +454,74 @@ const stateTone: Record<string, string> = { planned: 'info', approved: 'info', d
                     <strong v-if="declaredExposure">exposition « {{ schema.exposures.find((x: any) => x.value === declaredExposure)?.label }} »</strong>
                     <span v-else class="badge warn">fiche non publiée</span>
                   </p>
-                  <table class="choice-table">
-                    <thead><tr><th scope="col">Choix</th><th scope="col">Qui peut joindre l’application</th><th scope="col">Fiche</th></tr></thead>
-                    <tbody>
-                      <tr v-for="x in schema.exposures" :key="x.value" :class="{ chosen: form.exposure === x.value }">
-                        <td>
-                          <label class="check">
-                            <input v-model="form.exposure" type="radio" name="exposure" :value="x.value" :data-testid="`app-exposure-${x.value}`">
-                            {{ x.label }}
-                          </label>
-                        </td>
-                        <td class="small">{{ exposureHelp[x.value] }}</td>
-                        <td>
-                          <span
-                            v-if="x.value !== 'none'" class="badge"
-                            :class="compatible(x.value) ? 'ok' : 'warn'"
-                          >{{ compatible(x.value) ? 'Compatible' : 'Dépasse la fiche' }}</span>
-                        </td>
-                      </tr>
-                    </tbody>
-                  </table>
+                  <div class="table-scroll">
+                    <table class="choice-table">
+                      <thead><tr><th scope="col">Choix</th><th scope="col">Qui peut joindre l’application</th><th scope="col">Fiche</th></tr></thead>
+                      <tbody>
+                        <tr v-for="x in schema.exposures" :key="x.value" :class="{ chosen: form.exposure === x.value }">
+                          <td>
+                            <label class="check">
+                              <input v-model="form.exposure" type="radio" name="exposure" :value="x.value" :data-testid="`app-exposure-${x.value}`">
+                              {{ x.label }}
+                            </label>
+                          </td>
+                          <td class="small">{{ exposureHelp[x.value] }}</td>
+                          <td>
+                            <span
+                              v-if="x.value !== 'none'" class="badge"
+                              :class="compatible(x.value) ? 'ok' : 'warn'"
+                            >{{ compatible(x.value) ? 'Compatible' : 'Dépasse la fiche' }}</span>
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
                 </template>
 
                 <template v-else-if="stepId === 'configuration'">
                   <h3 class="q-label">Variables de configuration (non secrètes)</h3>
-                  <table class="edit-table" data-testid="app-env">
-                    <thead><tr><th scope="col">Nom</th><th scope="col">Valeur</th><th scope="col"><span class="sr-only">Retirer</span></th></tr></thead>
-                    <tbody>
-                      <tr v-for="(e, i) in form.env" :key="i" :class="{ invalid: errorField?.startsWith(`/env/${i}`) }">
-                        <td><input v-model="e.name" type="text" class="mono" :aria-label="`Nom de la variable ${n(i)}`" :data-testid="`app-env-name-${i}`"><FieldCheck kind="env_var" :value="e.name" :testid="`live-env-${i}`" @fix="v => (e.name = v)" /></td>
-                        <td><input v-model="e.value" type="text" :aria-label="`Valeur de la variable ${n(i)}`" :data-testid="`app-env-value-${i}`"></td>
-                        <td><button type="button" :aria-label="`Retirer la variable ${n(i)}`" @click="form.env.splice(i, 1)">Retirer</button></td>
-                      </tr>
-                    </tbody>
-                  </table>
+                  <div class="table-scroll">
+                    <table class="edit-table" data-testid="app-env">
+                      <thead><tr><th scope="col">Nom</th><th scope="col">Valeur</th><th scope="col"><span class="sr-only">Retirer</span></th></tr></thead>
+                      <tbody>
+                        <tr v-for="(e, i) in form.env" :key="i" :class="{ invalid: errorField?.startsWith(`/env/${i}`) }">
+                          <td><input v-model="e.name" type="text" class="mono" :aria-label="`Nom de la variable ${n(i)}`" :data-testid="`app-env-name-${i}`"><FieldCheck kind="env_var" :value="e.name" :testid="`live-env-${i}`" @fix="v => (e.name = v)" /></td>
+                          <td><input v-model="e.value" type="text" :aria-label="`Valeur de la variable ${n(i)}`" :data-testid="`app-env-value-${i}`"></td>
+                          <td><button type="button" :aria-label="`Retirer la variable ${n(i)}`" @click="form.env.splice(i, 1)">Retirer</button></td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
                   <button type="button" data-testid="app-env-add" @click="form.env.push({ name: '', value: '' })">Ajouter une variable</button>
                   <h3 class="q-label">Secrets attendus (nom seulement)</h3>
-                  <table class="edit-table" data-testid="app-secrets">
-                    <thead><tr><th scope="col">Nom</th><th scope="col">Dans le conteneur</th><th scope="col"><span class="sr-only">Retirer</span></th></tr></thead>
-                    <tbody>
-                      <tr v-for="(s, i) in form.secrets" :key="i" :class="{ invalid: errorField === `/secrets/${i}` }">
-                        <td><input v-model="form.secrets[i]" type="text" class="mono" :aria-label="`Nom du secret ${n(i)}`" :data-testid="`app-secret-${i}`"><FieldCheck kind="secret_name" :value="form.secrets[i]" :testid="`live-secret-${i}`" @fix="v => (form.secrets[i] = v)" /></td>
-                        <td class="small mono">{{ s ? `${s}_FILE=/run/secrets/${s.toLowerCase()}` : '—' }}</td>
-                        <td><button type="button" :aria-label="`Retirer le secret ${n(i)}`" @click="form.secrets.splice(i, 1)">Retirer</button></td>
-                      </tr>
-                    </tbody>
-                  </table>
+                  <div class="table-scroll">
+                    <table class="edit-table" data-testid="app-secrets">
+                      <thead><tr><th scope="col">Nom</th><th scope="col">Dans le conteneur</th><th scope="col"><span class="sr-only">Retirer</span></th></tr></thead>
+                      <tbody>
+                        <tr v-for="(s, i) in form.secrets" :key="i" :class="{ invalid: errorField === `/secrets/${i}` }">
+                          <td><input v-model="form.secrets[i]" type="text" class="mono" :aria-label="`Nom du secret ${n(i)}`" :data-testid="`app-secret-${i}`"><FieldCheck kind="secret_name" :value="form.secrets[i]" :testid="`live-secret-${i}`" @fix="v => (form.secrets[i] = v)" /></td>
+                          <td class="small mono">{{ s ? `${s}_FILE=/run/secrets/${s.toLowerCase()}` : '—' }}</td>
+                          <td><button type="button" :aria-label="`Retirer le secret ${n(i)}`" @click="form.secrets.splice(i, 1)">Retirer</button></td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
                   <button type="button" data-testid="app-secret-add" @click="form.secrets.push('')">Déclarer un secret</button>
                 </template>
 
                 <template v-else-if="stepId === 'donnees'">
-                  <table class="edit-table" data-testid="app-volumes">
-                    <thead><tr><th scope="col">Nom</th><th scope="col">Répertoire dans le conteneur</th><th scope="col"><span class="sr-only">Retirer</span></th></tr></thead>
-                    <tbody>
-                      <tr v-for="(v, i) in form.volumes" :key="i" :class="{ invalid: errorField?.startsWith(`/volumes/${i}`) }">
-                        <td><input v-model="v.name" type="text" class="mono" :aria-label="`Nom de la donnée ${n(i)}`" :data-testid="`app-volume-name-${i}`"></td>
-                        <td><input v-model="v.mount_path" type="text" class="mono" placeholder="/var/lib/app" :aria-label="`Répertoire ${n(i)}`" :data-testid="`app-volume-path-${i}`"><FieldCheck kind="volume" :value="v.mount_path" :testid="`live-volume-${i}`" @fix="x => (v.mount_path = x)" /></td>
-                        <td><button type="button" :aria-label="`Retirer la donnée ${n(i)}`" @click="form.volumes.splice(i, 1)">Retirer</button></td>
-                      </tr>
-                    </tbody>
-                  </table>
+                  <div class="table-scroll">
+                    <table class="edit-table" data-testid="app-volumes">
+                      <thead><tr><th scope="col">Nom</th><th scope="col">Répertoire dans le conteneur</th><th scope="col"><span class="sr-only">Retirer</span></th></tr></thead>
+                      <tbody>
+                        <tr v-for="(v, i) in form.volumes" :key="i" :class="{ invalid: errorField?.startsWith(`/volumes/${i}`) }">
+                          <td><input v-model="v.name" type="text" class="mono" :aria-label="`Nom de la donnée ${n(i)}`" :data-testid="`app-volume-name-${i}`"></td>
+                          <td><input v-model="v.mount_path" type="text" class="mono" placeholder="/var/lib/app" :aria-label="`Répertoire ${n(i)}`" :data-testid="`app-volume-path-${i}`"><FieldCheck kind="volume" :value="v.mount_path" :testid="`live-volume-${i}`" @fix="x => (v.mount_path = x)" /></td>
+                          <td><button type="button" :aria-label="`Retirer la donnée ${n(i)}`" @click="form.volumes.splice(i, 1)">Retirer</button></td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
                   <button type="button" data-testid="app-volume-add" @click="form.volumes.push({ name: '', mount_path: '' })">Ajouter une donnée conservée</button>
                 </template>
               </div>
@@ -562,14 +570,16 @@ const stateTone: Record<string, string> = { planned: 'info', approved: 'info', d
           <p v-if="!data?.current" class="empty">Aucune version publiée.</p>
           <template v-else>
             <p class="small muted">Version {{ data.current.version }} · {{ dateTime(data.current.created_at) }} · {{ data.current.author || '—' }}</p>
-            <table>
-              <tbody>
-                <tr v-for="r in data.current.table" :key="r.field">
-                  <th scope="row">{{ r.label }}</th>
-                  <td :class="{ mono: r.field === 'image' }">{{ r.value }}</td>
-                </tr>
-              </tbody>
-            </table>
+            <div class="table-scroll">
+              <table>
+                <tbody>
+                  <tr v-for="r in data.current.table" :key="r.field">
+                    <th scope="row">{{ r.label }}</th>
+                    <td :class="{ mono: r.field === 'image' }">{{ r.value }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
           </template>
         </section>
 
@@ -577,22 +587,24 @@ const stateTone: Record<string, string> = { planned: 'info', approved: 'info', d
           <h2 id="sec-title">Secrets</h2>
           <p class="small muted">Une valeur scellée n’est jamais relue ni réaffichée ; elle est remise au conteneur sous forme de fichier.</p>
           <p v-if="!data?.secrets?.length" class="empty">Aucun secret déclaré.</p>
-          <table v-else>
-            <thead><tr><th scope="col">Secret</th><th scope="col">État</th><th v-if="data.can_edit" scope="col">Nouvelle valeur</th></tr></thead>
-            <tbody>
-              <tr v-for="s in data.secrets" :key="s.name" :data-testid="`secret-${s.name}`">
-                <th scope="row" class="mono">{{ s.name }}</th>
-                <td><span class="badge" :class="s.present ? 'ok' : 'warn'">{{ s.present ? 'Scellé' : 'Manquant' }}</span></td>
-                <td v-if="data.can_edit" class="secret-cell">
-                  <input
-                    v-model="secretValues[s.name]" type="password" autocomplete="new-password"
-                    :aria-label="`Valeur de ${s.name}`" :data-testid="`secret-input-${s.name}`"
-                  >
-                  <button type="button" :disabled="busy || !secretValues[s.name]" :data-testid="`secret-seal-${s.name}`" @click="sealSecret(s.name)">Sceller</button>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+          <div v-else class="table-scroll">
+            <table>
+              <thead><tr><th scope="col">Secret</th><th scope="col">État</th><th v-if="data.can_edit" scope="col">Nouvelle valeur</th></tr></thead>
+              <tbody>
+                <tr v-for="s in data.secrets" :key="s.name" :data-testid="`secret-${s.name}`">
+                  <th scope="row" class="mono">{{ s.name }}</th>
+                  <td><span class="badge" :class="s.present ? 'ok' : 'warn'">{{ s.present ? 'Scellé' : 'Manquant' }}</span></td>
+                  <td v-if="data.can_edit" class="secret-cell">
+                    <input
+                      v-model="secretValues[s.name]" type="password" autocomplete="new-password"
+                      :aria-label="`Valeur de ${s.name}`" :data-testid="`secret-input-${s.name}`"
+                    >
+                    <button type="button" :disabled="busy || !secretValues[s.name]" :data-testid="`secret-seal-${s.name}`" @click="sealSecret(s.name)">Sceller</button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </section>
       </div>
     </div>
@@ -653,32 +665,36 @@ const stateTone: Record<string, string> = { planned: 'info', approved: 'info', d
           <CompareTable :rows="relPreview.definition_rows" only-changed testid="release-def-compare" />
 
           <h3>Valeurs techniques choisies par Rackloom</h3>
-          <table data-testid="release-values">
-            <thead><tr><th scope="col">Valeur</th><th scope="col">Avant (instantané)</th><th scope="col">Après</th><th scope="col">Choisie par</th><th scope="col">Changement</th></tr></thead>
-            <tbody>
-              <tr v-for="v in relPreview.value_rows" :key="v.field" :class="{ changed: v.change !== 'unchanged' }" :data-testid="`value-${v.field}`">
-                <th scope="row">{{ v.label }}</th>
-                <td class="mono small">{{ v.before }}</td>
-                <td class="mono small">{{ v.after }}</td>
-                <td class="small">{{ sourceOf[v.field] || '—' }}</td>
-                <td><span class="badge" :class="changeTone[v.change]">{{ changeLabels[v.change] }}</span></td>
-              </tr>
-            </tbody>
-          </table>
+          <div class="table-scroll">
+            <table data-testid="release-values">
+              <thead><tr><th scope="col">Valeur</th><th scope="col">Avant (instantané)</th><th scope="col">Après</th><th scope="col">Choisie par</th><th scope="col">Changement</th></tr></thead>
+              <tbody>
+                <tr v-for="v in relPreview.value_rows" :key="v.field" :class="{ changed: v.change !== 'unchanged' }" :data-testid="`value-${v.field}`">
+                  <th scope="row">{{ v.label }}</th>
+                  <td class="mono small">{{ v.before }}</td>
+                  <td class="mono small">{{ v.after }}</td>
+                  <td class="small">{{ sourceOf[v.field] || '—' }}</td>
+                  <td><span class="badge" :class="changeTone[v.change]">{{ changeLabels[v.change] }}</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
 
           <h3>Fichiers rendus (lecture seule)</h3>
-          <table data-testid="release-files">
-            <thead><tr><th scope="col">Fichier</th><th scope="col">Empreinte avant</th><th scope="col">Empreinte après</th><th scope="col">Changement</th><th scope="col"><span class="sr-only">Contenu</span></th></tr></thead>
-            <tbody>
-              <tr v-for="f in relPreview.file_rows" :key="f.path">
-                <th scope="row" class="mono small">{{ f.path }}</th>
-                <td class="mono small">{{ f.before_sha256?.slice(0, 12) || '—' }}</td>
-                <td class="mono small">{{ f.after_sha256?.slice(0, 12) || '—' }}</td>
-                <td><span class="badge" :class="changeTone[f.change]">{{ changeLabels[f.change] }}</span></td>
-                <td><button type="button" :data-testid="`show-file-${f.path}`" @click="openFile = openFile === f.path ? null : f.path">{{ openFile === f.path ? 'Masquer' : 'Voir' }}</button></td>
-              </tr>
-            </tbody>
-          </table>
+          <div class="table-scroll">
+            <table data-testid="release-files">
+              <thead><tr><th scope="col">Fichier</th><th scope="col">Empreinte avant</th><th scope="col">Empreinte après</th><th scope="col">Changement</th><th scope="col"><span class="sr-only">Contenu</span></th></tr></thead>
+              <tbody>
+                <tr v-for="f in relPreview.file_rows" :key="f.path">
+                  <th scope="row" class="mono small">{{ f.path }}</th>
+                  <td class="mono small">{{ f.before_sha256?.slice(0, 12) || '—' }}</td>
+                  <td class="mono small">{{ f.after_sha256?.slice(0, 12) || '—' }}</td>
+                  <td><span class="badge" :class="changeTone[f.change]">{{ changeLabels[f.change] }}</span></td>
+                  <td><button type="button" :data-testid="`show-file-${f.path}`" @click="openFile = openFile === f.path ? null : f.path">{{ openFile === f.path ? 'Masquer' : 'Voir' }}</button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
           <pre v-if="openFile" class="file-view" data-testid="release-file-content">{{ relPreview.rendered.files.find((f: any) => f.path === openFile)?.content }}</pre>
           <p class="small muted">Empreinte du rendu : <span class="mono">{{ relPreview.digest }}</span>. C’est elle que l’approbation engage.</p>
 
@@ -718,49 +734,53 @@ const stateTone: Record<string, string> = { planned: 'info', approved: 'info', d
           Ce qui tourne comparé à la livraison en service. Une lecture ne corrige rien : un écart se règle par une
           nouvelle livraison approuvée.
         </p>
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">Environnement</th><th scope="col">Version livrée</th><th scope="col">État</th>
-              <th scope="col">Observé le</th><th scope="col">Écarts</th><th scope="col"><span class="sr-only">Actions</span></th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="o in data.observations" :key="o.environment" :data-testid="`obs-${o.environment}`">
-              <th scope="row">{{ o.environment_name }}</th>
-              <td>{{ o.deployed_version ? `v${o.deployed_version}` : '—' }}</td>
-              <td>
-                <span class="badge" :class="obsTone[o.status]" :data-testid="`obs-status-${o.environment}`">{{ o.status_label }}</span>
-                <SimBadge v-if="o.simulated" :label="'Lecture simulée'" />
-                <span v-if="o.observing" class="badge info">Lecture en cours</span>
-              </td>
-              <td class="small">{{ o.observed_at ? dateTime(o.observed_at) : '—' }}</td>
-              <td class="small">{{ o.drifts?.length ? o.drifts.join(' ; ') : '—' }}</td>
-              <td class="actions">
-                <button v-if="o.rows?.length" type="button" :data-testid="`obs-open-${o.environment}`" @click="openObs = openObs === o.environment ? null : o.environment">
-                  {{ openObs === o.environment ? 'Masquer' : 'Détail' }}
-                </button>
-                <button
-                  v-if="o.deployed_version && data.can_edit" type="button" :disabled="busy || o.observing"
-                  :data-testid="`obs-read-${o.environment}`" @click="observe(o.environment)"
-                >Lire l’état</button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Environnement</th><th scope="col">Version livrée</th><th scope="col">État</th>
+                <th scope="col">Observé le</th><th scope="col">Écarts</th><th scope="col"><span class="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="o in data.observations" :key="o.environment" :data-testid="`obs-${o.environment}`">
+                <th scope="row">{{ o.environment_name }}</th>
+                <td>{{ o.deployed_version ? `v${o.deployed_version}` : '—' }}</td>
+                <td>
+                  <span class="badge" :class="obsTone[o.status]" :data-testid="`obs-status-${o.environment}`">{{ o.status_label }}</span>
+                  <SimBadge v-if="o.simulated" :label="'Lecture simulée'" />
+                  <span v-if="o.observing" class="badge info">Lecture en cours</span>
+                </td>
+                <td class="small">{{ o.observed_at ? dateTime(o.observed_at) : '—' }}</td>
+                <td class="small">{{ o.drifts?.length ? o.drifts.join(' ; ') : '—' }}</td>
+                <td class="actions">
+                  <button v-if="o.rows?.length" type="button" :data-testid="`obs-open-${o.environment}`" @click="openObs = openObs === o.environment ? null : o.environment">
+                    {{ openObs === o.environment ? 'Masquer' : 'Détail' }}
+                  </button>
+                  <button
+                    v-if="o.deployed_version && data.can_edit" type="button" :disabled="busy || o.observing"
+                    :data-testid="`obs-read-${o.environment}`" @click="observe(o.environment)"
+                  >Lire l’état</button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
         <template v-for="o in data.observations" :key="`d-${o.environment}`">
           <div v-if="openObs === o.environment && o.rows?.length" class="sub" :data-testid="`obs-detail-${o.environment}`">
             <h3>{{ o.environment_name }} : attendu et observé</h3>
-            <table>
-              <thead><tr><th scope="col">Point</th><th scope="col">Attendu (livraison en service)</th><th scope="col">Observé</th></tr></thead>
-              <tbody>
-                <tr v-for="r in o.rows" :key="r.label" :class="{ drift: r.drift }">
-                  <th scope="row">{{ r.label }}</th>
-                  <td class="mono small">{{ r.expected }}</td>
-                  <td class="mono small">{{ r.observed }} <span v-if="r.drift" class="badge bad">Écart</span></td>
-                </tr>
-              </tbody>
-            </table>
+            <div class="table-scroll">
+              <table>
+                <thead><tr><th scope="col">Point</th><th scope="col">Attendu (livraison en service)</th><th scope="col">Observé</th></tr></thead>
+                <tbody>
+                  <tr v-for="r in o.rows" :key="r.label" :class="{ drift: r.drift }">
+                    <th scope="row">{{ r.label }}</th>
+                    <td class="mono small">{{ r.expected }}</td>
+                    <td class="mono small">{{ r.observed }} <span v-if="r.drift" class="badge bad">Écart</span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
           </div>
         </template>
       </section>
@@ -772,17 +792,19 @@ const stateTone: Record<string, string> = { planned: 'info', approved: 'info', d
           verdict récent et conforme est bloquée, et la règle d’admission R150 le revérifie au démarrage du job.
         </p>
         <h3>Par environnement (version {{ quality.current_version }})</h3>
-        <table data-testid="quality-gates">
-          <thead><tr><th scope="col">Environnement</th><th scope="col">Exigée</th><th scope="col">Statut</th><th scope="col">Seuils</th></tr></thead>
-          <tbody>
-            <tr v-for="g in quality.gates" :key="g.environment" :data-testid="`quality-gate-${g.environment}`">
-              <th scope="row">{{ g.name }}</th>
-              <td>{{ g.gate?.required ? 'Oui' : 'Non' }}</td>
-              <td><span v-if="g.gate" class="badge" :class="g.gate.required ? gateTone[g.gate.status] : 'neutral'">{{ g.gate.label }}</span></td>
-              <td class="small">{{ g.gate?.required ? `${g.gate.gate.max_critical} critique(s), ${g.gate.gate.max_high} haute(s), ${g.gate.gate.max_age_days} j` : '—' }}</td>
-            </tr>
-          </tbody>
-        </table>
+        <div class="table-scroll">
+          <table data-testid="quality-gates">
+            <thead><tr><th scope="col">Environnement</th><th scope="col">Exigée</th><th scope="col">Statut</th><th scope="col">Seuils</th></tr></thead>
+            <tbody>
+              <tr v-for="g in quality.gates" :key="g.environment" :data-testid="`quality-gate-${g.environment}`">
+                <th scope="row">{{ g.name }}</th>
+                <td>{{ g.gate?.required ? 'Oui' : 'Non' }}</td>
+                <td><span v-if="g.gate" class="badge" :class="g.gate.required ? gateTone[g.gate.status] : 'neutral'">{{ g.gate.label }}</span></td>
+                <td class="small">{{ g.gate?.required ? `${g.gate.gate.max_critical} critique(s), ${g.gate.gate.max_high} haute(s), ${g.gate.gate.max_age_days} j` : '—' }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
         <h3>Par version</h3>
         <div class="table-scroll">
           <table data-testid="quality-versions">
@@ -818,50 +840,54 @@ const stateTone: Record<string, string> = { planned: 'info', approved: 'info', d
           </div>
         </div>
         <p v-if="!data.releases.length" class="empty">Aucune livraison.</p>
-        <table v-else>
-          <thead>
-            <tr>
-              <th scope="col">Date</th><th scope="col">Version</th><th scope="col">Environnement</th><th scope="col">Nom d’hôte</th>
-              <th scope="col">État</th><th scope="col">Empreinte</th><th scope="col">Demande</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="r in data.releases" :key="r.id" :data-testid="`release-${r.app_version}-${r.state}`">
-              <td class="small">{{ dateTime(r.created_at) }}</td>
-              <td>v{{ r.app_version }}<span v-if="r.rollback_of" class="small muted"> (retour)</span></td>
-              <td>{{ r.environment?.name }}</td>
-              <td class="mono small">{{ r.hostname || '—' }}</td>
-              <td><span class="badge" :class="stateTone[r.state]">{{ r.state_label }}</span> <SimBadge v-if="r.simulated && r.state === 'deployed'" /></td>
-              <td class="mono small">{{ r.rendered_digest.slice(0, 12) }}</td>
-              <td><NuxtLink v-if="r.change_id" :to="`/demandes/${r.change_id}`">Ouvrir</NuxtLink></td>
-            </tr>
-          </tbody>
-        </table>
+        <div v-else class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Date</th><th scope="col">Version</th><th scope="col">Environnement</th><th scope="col">Nom d’hôte</th>
+                <th scope="col">État</th><th scope="col">Empreinte</th><th scope="col">Demande</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="r in data.releases" :key="r.id" :data-testid="`release-${r.app_version}-${r.state}`">
+                <td class="small">{{ dateTime(r.created_at) }}</td>
+                <td>v{{ r.app_version }}<span v-if="r.rollback_of" class="small muted"> (retour)</span></td>
+                <td>{{ r.environment?.name }}</td>
+                <td class="mono small">{{ r.hostname || '—' }}</td>
+                <td><span class="badge" :class="stateTone[r.state]">{{ r.state_label }}</span> <SimBadge v-if="r.simulated && r.state === 'deployed'" /></td>
+                <td class="mono small">{{ r.rendered_digest.slice(0, 12) }}</td>
+                <td><NuxtLink v-if="r.change_id" :to="`/demandes/${r.change_id}`">Ouvrir</NuxtLink></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </section>
 
       <section class="card" aria-labelledby="ver-title" data-testid="app-history">
         <h2 id="ver-title">Historique des versions</h2>
-        <table>
-          <thead>
-            <tr><th scope="col">Version</th><th scope="col">Date</th><th scope="col">Auteur</th><th scope="col">Image</th><th scope="col">Motif</th><th scope="col">Actions</th></tr>
-          </thead>
-          <tbody>
-            <tr v-for="v in data.versions" :key="v.version" :data-testid="`app-version-${v.version}`">
-              <td>{{ v.version }}<span v-if="v.restored_from" class="small muted"> (retour à {{ v.restored_from }})</span></td>
-              <td class="small">{{ dateTime(v.created_at) }}</td>
-              <td>{{ v.author || '—' }}</td>
-              <td class="mono small">{{ v.image }}</td>
-              <td>{{ v.reason }}</td>
-              <td class="actions">
-                <button type="button" :data-testid="`app-open-version-${v.version}`" @click="openVersion(v.version)">Voir les changements</button>
-                <button
-                  v-if="data.can_edit && v.version !== data.current?.version" type="button"
-                  :data-testid="`app-restore-version-${v.version}`" @click="prepareRestore(v.version)"
-                >Revenir à cette version</button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr><th scope="col">Version</th><th scope="col">Date</th><th scope="col">Auteur</th><th scope="col">Image</th><th scope="col">Motif</th><th scope="col">Actions</th></tr>
+            </thead>
+            <tbody>
+              <tr v-for="v in data.versions" :key="v.version" :data-testid="`app-version-${v.version}`">
+                <td>{{ v.version }}<span v-if="v.restored_from" class="small muted"> (retour à {{ v.restored_from }})</span></td>
+                <td class="small">{{ dateTime(v.created_at) }}</td>
+                <td>{{ v.author || '—' }}</td>
+                <td class="mono small">{{ v.image }}</td>
+                <td>{{ v.reason }}</td>
+                <td class="actions">
+                  <button type="button" :data-testid="`app-open-version-${v.version}`" @click="openVersion(v.version)">Voir les changements</button>
+                  <button
+                    v-if="data.can_edit && v.version !== data.current?.version" type="button"
+                    :data-testid="`app-restore-version-${v.version}`" @click="prepareRestore(v.version)"
+                  >Revenir à cette version</button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
         <div v-if="detail" class="sub" data-testid="app-version-detail">
           <h3>Version {{ detail.version.version }} : changements par rapport à l’instantané précédent</h3>
           <CompareTable :rows="detail.rows" only-changed testid="app-version-compare" />
@@ -890,15 +916,12 @@ const stateTone: Record<string, string> = { planned: 'info', approved: 'info', d
 </template>
 
 <style scoped>
-.question { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 1rem; padding: 0.85rem 0; border-top: 1px solid var(--border); }
-.q-label { display: block; font-weight: 500; margin: 0.6rem 0 0.35rem; }
+.question { padding: 0.85rem 0; border-top: 1px solid var(--border); }
 .q-main { min-width: 0; overflow-x: auto; }
 .q-main > input, .q-main select { width: 100%; max-width: 100%; }
 .q-main input[type='radio'] { width: auto; margin: 0; }
-.q-help { background: var(--surface-2); border-radius: var(--radius); padding: 0.6rem 0.8rem; align-self: start; }
 .q-help p { margin: 0 0 0.3rem; }
 .checks { border: none; padding: 0; margin: 0.6rem 0 0; display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; }
-.check { display: inline-flex; align-items: center; gap: 0.35rem; }
 .edit-table input { width: 100%; min-width: 9rem; }
 .grid-main > * { min-width: 0; }
 td { overflow-wrap: anywhere; }
@@ -908,7 +931,6 @@ tr.invalid td, input.invalid { box-shadow: inset 3px 0 0 var(--bad); }
 .choice-table tr.chosen td { background: var(--surface-2); }
 tr.changed th, tr.changed td { background: var(--surface-2); }
 .reason-label { margin-top: 1rem; }
-.wizard-actions { margin-top: 1rem; display: flex; justify-content: space-between; }
 .sub { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border); }
 .secret-cell { display: flex; gap: 0.4rem; }
 .secret-cell input { flex: 1; min-width: 0; }

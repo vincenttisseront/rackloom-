@@ -197,7 +197,6 @@ const contractRows = [
   <div>
     <div class="page-head">
       <div>
-        <div class="crumbs">Configuration › Intégration continue et analyse</div>
         <h1>Intégration continue et analyse</h1>
         <p class="small muted">
           Les émetteurs OIDC permettent à une CI d’obtenir une session courte sans aucun secret stocké. Les sources d’analyse
@@ -252,15 +251,17 @@ const contractRows = [
             <input id="is-url" v-model="editing.issuer" type="text" class="mono" data-testid="ci-issuer-url">
             <label for="is-aud">Audience attendue</label>
             <input id="is-aud" v-model="editing.audience" type="text" class="mono" data-testid="ci-issuer-audience">
-            <table class="claims">
-              <thead><tr><th scope="col">Information</th><th scope="col">Revendication du jeton</th></tr></thead>
-              <tbody>
-                <tr v-for="(label, key) in claimLabels" :key="key">
-                  <th scope="row">{{ label }}</th>
-                  <td><input v-model="editing.claims[key]" type="text" class="mono" :aria-label="`Revendication ${label}`"></td>
-                </tr>
-              </tbody>
-            </table>
+            <div class="table-scroll">
+              <table class="claims">
+                <thead><tr><th scope="col">Information</th><th scope="col">Revendication du jeton</th></tr></thead>
+                <tbody>
+                  <tr v-for="(label, key) in claimLabels" :key="key">
+                    <th scope="row">{{ label }}</th>
+                    <td><input v-model="editing.claims[key]" type="text" class="mono" :aria-label="`Revendication ${label}`"></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
           </div>
           <StepCoach
             wizard="ci_issuer" step="emetteur" title="Émetteur" :values="{ title: editing.title }"
@@ -367,12 +368,14 @@ const contractRows = [
         <span class="mono">POST {{ data?.verdict_contract?.path }}</span> avec le jeton de la source en « Authorization: Bearer ».
         Le verdict est une donnée non fiable : schéma strict, aucun champ supplémentaire, aucune URL. Adaptateur Scanoria : non vérifié.
       </p>
-      <table>
-        <thead><tr><th scope="col">Champ</th><th scope="col">Contenu</th></tr></thead>
-        <tbody>
-          <tr v-for="[k, v] in contractRows" :key="k"><th scope="row" class="mono">{{ k }}</th><td>{{ v }}</td></tr>
-        </tbody>
-      </table>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th scope="col">Champ</th><th scope="col">Contenu</th></tr></thead>
+          <tbody>
+            <tr v-for="[k, v] in contractRows" :key="k"><th scope="row" class="mono">{{ k }}</th><td>{{ v }}</td></tr>
+          </tbody>
+        </table>
+      </div>
     </section>
     <section class="card" aria-labelledby="gh-title" data-testid="github-settings">
       <h2 id="gh-title">Dépôts GitHub : organisations autorisées et gabarits</h2>
@@ -382,12 +385,14 @@ const contractRows = [
       <p v-if="!github?.current" class="empty">Aucune organisation autorisée : aucun projet ne peut déclarer de dépôt.</p>
       <template v-else>
         <p class="small muted">Version {{ github.current.version }} · {{ dateTime(github.current.created_at) }} · {{ github.current.author || '—' }} · {{ github.current.reason }}</p>
-        <table data-testid="github-orgs">
-          <thead><tr><th scope="col">Organisation</th><th scope="col">Dépôts créés</th></tr></thead>
-          <tbody>
-            <tr v-for="o in github.current.settings.organizations" :key="o"><th scope="row" class="mono">{{ o }}</th><td>Privés, par gabarit</td></tr>
-          </tbody>
-        </table>
+        <div class="table-scroll">
+          <table data-testid="github-orgs">
+            <thead><tr><th scope="col">Organisation</th><th scope="col">Dépôts créés</th></tr></thead>
+            <tbody>
+              <tr v-for="o in github.current.settings.organizations" :key="o"><th scope="row" class="mono">{{ o }}</th><td>Privés, par gabarit</td></tr>
+            </tbody>
+          </table>
+        </div>
       </template>
       <button v-if="!orgEdit" type="button" data-testid="github-orgs-edit" @click="startOrgs">{{ github?.current ? 'Modifier les organisations' : 'Autoriser une organisation' }}</button>
       <div v-else class="sub question" data-testid="github-orgs-editor">
@@ -442,11 +447,7 @@ const contractRows = [
 
 <style scoped>
 .sub { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border); }
-.question { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 1rem; padding: 0.85rem 0; }
-.q-main { min-width: 0; }
-.q-label { display: block; font-weight: 500; margin: 0.6rem 0 0.35rem; }
-.q-help { background: var(--surface-2); border-radius: var(--radius); padding: 0.6rem 0.8rem; align-self: start; }
-.q-help p { margin: 0 0 0.4rem; }
+.question { padding: 0.85rem 0; }
 .form-grid { display: grid; gap: 0.4rem; max-width: 42rem; }
 .form-grid input, .form-grid select, textarea { width: 100%; }
 .claims { margin-top: 0.6rem; }
@@ -457,7 +458,5 @@ td { overflow-wrap: anywhere; }
 td button { white-space: nowrap; }
 thead th { white-space: nowrap; }
 .nowrap { white-space: nowrap; }
-.wizard-actions { margin-top: 1rem; display: flex; justify-content: space-between; }
-.table-scroll { overflow-x: auto; }
 @media (max-width: 760px) { .question { grid-template-columns: minmax(0, 1fr); } }
 </style>

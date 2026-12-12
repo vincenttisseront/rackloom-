@@ -192,15 +192,17 @@ function upload() {
 </script>
 
 <template>
-  <div class="page">
-    <header class="head">
-      <h1>Mise à jour de l’appliance</h1>
-      <p class="lead">
-        Les releases sont publiées sur GitHub et signées par l’éditeur. L’appliance vérifie la signature
-        et chaque fichier avant toute installation, copie la base, puis revient d’elle-même à la version
-        précédente si la mise à jour échoue. Aucune mise à jour ne crée de job ni ne touche au parc.
-      </p>
-    </header>
+  <div>
+    <div class="page-head">
+      <div>
+        <h1>Mise à jour de l’appliance</h1>
+        <p class="small muted">
+            Les releases sont publiées sur GitHub et signées par l’éditeur. L’appliance vérifie la signature
+            et chaque fichier avant toute installation, copie la base, puis revient d’elle-même à la version
+            précédente si la mise à jour échoue. Aucune mise à jour ne crée de job ni ne touche au parc.
+        </p>
+      </div>
+    </div>
 
     <p v-if="error" class="banner bad" role="alert" data-testid="update-error">{{ error }}</p>
 
@@ -336,18 +338,20 @@ function upload() {
 
       <section v-if="status.history?.length" class="card" aria-labelledby="historique">
         <h2 id="historique">Historique</h2>
-        <table>
-          <thead>
-            <tr><th scope="col">Date</th><th scope="col">Opération</th><th scope="col">Résultat</th></tr>
-          </thead>
-          <tbody>
-            <tr v-for="(h, i) in [...status.history].reverse()" :key="h.request_id || i">
-              <td>{{ fmtDate(h.finished_at || h.started_at) }}</td>
-              <td>{{ label(h) }}</td>
-              <td><span class="badge" :class="STATE[h.state]?.tone">{{ STATE[h.state]?.label || h.state }}</span> {{ h.message }}</td>
-            </tr>
-          </tbody>
-        </table>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr><th scope="col">Date</th><th scope="col">Opération</th><th scope="col">Résultat</th></tr>
+            </thead>
+            <tbody>
+              <tr v-for="(h, i) in [...status.history].reverse()" :key="h.request_id || i">
+                <td>{{ fmtDate(h.finished_at || h.started_at) }}</td>
+                <td>{{ label(h) }}</td>
+                <td><span class="badge" :class="STATE[h.state]?.tone">{{ STATE[h.state]?.label || h.state }}</span> {{ h.message }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </section>
     </template>
 
@@ -385,7 +389,6 @@ function upload() {
 </template>
 
 <style scoped>
-.lead { color: var(--muted); max-width: 48rem; margin-bottom: 1.5rem; }
 .top { align-items: stretch; }
 .top .card { display: flex; flex-direction: column; }
 .top .actions { margin-top: auto; padding-top: 1rem; }

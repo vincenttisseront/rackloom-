@@ -123,9 +123,9 @@ hr { border: none; border-top: 1px solid var(--border); }
 .nav-sub { margin-left: 1.1rem !important; padding-left: 0.6rem !important; border-left: 1px solid var(--border); margin-top: 2px !important; }
 .nav-sub a { min-height: 32px; font-size: 0.712rem; }
 
-.who { border-top: 1px solid var(--border); padding: 0.85rem 0.5rem 0; margin-top: 0.75rem; display: flex; align-items: center; gap: 0.6rem; }
+.who { border-top: 1px solid var(--border); padding: 0.85rem 0.5rem 0; margin-top: 0.75rem; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0.5rem 0.6rem; }
 .avatar { width: 30px; height: 30px; border-radius: 50%; flex: none; display: inline-flex; align-items: center; justify-content: center; background: var(--primary-soft); color: var(--primary-text); font-weight: 600; font-size: 0.68rem; }
-.who-name { flex: 1; min-width: 0; font-size: 0.7rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; flex-direction: column; gap: 0.1rem; }
+.who-name { flex: 1; min-width: 0; font-size: 0.7rem; line-height: 1.3; overflow-wrap: anywhere; display: flex; flex-direction: column; gap: 0.1rem; }
 .who-link { font-size: 0.62rem; color: var(--muted); text-decoration: none; }
 .who-link:hover, .who-link.router-link-active { color: var(--primary-text); }
 .search-open { display: flex; align-items: center; gap: 0.5rem; width: 100%; margin-top: 0.9rem; padding: 0.45rem 0.6rem; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius); color: var(--muted); font-size: 0.72rem; cursor: pointer; min-height: 36px; }
@@ -133,7 +133,7 @@ hr { border: none; border-top: 1px solid var(--border); }
 .search-open svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; flex: none; }
 .search-open span { flex: 1; text-align: left; }
 .search-open kbd { font: inherit; font-size: 0.6rem; border: 1px solid var(--border-strong); border-radius: 4px; padding: 0.02rem 0.3rem; }
-.who button { font-size: 0.64rem; padding: 0.3rem 0.6rem; min-height: 32px; }
+.who button { grid-column: 2; justify-self: start; font-size: 0.64rem; padding: 0.3rem 0.6rem; min-height: 32px; }
 
 .mobile-bar { display: none; }
 
@@ -141,7 +141,14 @@ main { max-width: 1180px; padding: 2.25rem 2.5rem 5rem; outline: none; }
 .shell:not(.authed) main { margin: 0 auto; }
 .page-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; margin-bottom: 1.75rem; flex-wrap: wrap; }
 .page-head p { margin: 0; }
-.crumbs { font-size: 0.7rem; margin-bottom: 0.35rem; color: var(--muted); }
+/* Un paragraphe posé directement dans l'en-tête passe sous le titre, comme sur les autres écrans. */
+.page-head > h1:has(+ p) { flex: 1 0 100%; }
+.page-head:has(> h1 + p) { row-gap: 0; }
+.page-head > p { max-width: 72ch; color: var(--muted); font-size: 0.7rem; }
+/* Fil d'Ariane : même aspect pour celui du menu (.trail) et celui des pages projet (.crumbs). */
+.crumbs { font-size: 0.68rem; margin: 0 0 0.6rem; color: var(--faint); }
+.crumbs a, .trail a { color: var(--muted); text-decoration: underline; text-decoration-color: var(--border-strong); }
+.crumbs a:hover, .trail a:hover { color: var(--text); text-decoration-color: currentColor; }
 
 @media (max-width: 900px) {
   .shell.authed { display: block; background: var(--bg); }
@@ -170,10 +177,15 @@ main { max-width: 1180px; padding: 2.25rem 2.5rem 5rem; outline: none; }
 .card > h2:first-child { margin-top: 0; }
 .grid-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; }
 .grid-2 > * { min-width: 0; }
-/* Un texte réservé aux lecteurs d'écran, positionné en absolu, ne doit pas élargir la page. */
-.table-scroll { position: relative; }
+/* Un texte réservé aux lecteurs d'écran, positionné en absolu, ne doit pas élargir la page.
+   Un tableau large défile dans son cadre, jamais la page entière. */
+.table-scroll { position: relative; overflow-x: auto; }
+@media (max-width: 760px) {
+  .table-scroll :is(th, td) { min-width: 5.5rem; }
+  .table-scroll th { white-space: nowrap; }
+}
 .grid-main { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
-@media (max-width: 900px) { .grid-2, .grid-main { grid-template-columns: 1fr; } }
+@media (max-width: 900px) { .grid-2, .grid-main { grid-template-columns: minmax(0, 1fr); } }
 
 /* ---------- Boutons ---------- */
 button, .button {
@@ -208,6 +220,7 @@ input[type=checkbox], input[type=radio] { accent-color: var(--primary-hover); }
 .field-error { color: var(--bad); font-size: 0.7rem; margin-top: 0.25rem; }
 
 /* ---------- Badges ---------- */
+.prod-badge { margin-left: 0.35rem; }
 .badge { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.6rem; font-weight: 500; padding: 0.12rem 0.55rem; border-radius: 999px; border: 1px solid var(--border-strong); white-space: nowrap; color: var(--muted); background: transparent; line-height: 1.5; }
 .badge.sim { background: var(--sim-soft); color: var(--sim); border-color: var(--sim-line); }
 .badge.ok { background: var(--ok-soft); color: var(--ok); border-color: var(--ok-line); }
@@ -231,6 +244,20 @@ th, td { text-align: left; padding: 0.55rem 0.6rem; border-bottom: 1px solid var
 th { color: var(--faint); font-weight: 500; font-size: 0.64rem; }
 tbody tr:hover td { background: rgba(255, 255, 255, 0.02); }
 tr:last-child td, tbody tr:last-child th { border-bottom: none; }
+
+/* ---------- Questions d'assistant : saisie à gauche, aide et accompagnement à droite ---------- */
+.question { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 1rem; }
+.question.wide { grid-template-columns: minmax(0, 1fr); }
+.question.wide .q-help { order: -1; }
+.q-main { min-width: 0; }
+/* Dans une colonne en flex, un bouton garde sa largeur naturelle. */
+.q-main > button, .q-main > .button { align-self: flex-start; }
+.q-label { display: block; font-weight: 500; margin: 0.6rem 0 0.35rem; }
+.q-help { background: var(--surface-2); border-radius: var(--radius); padding: 0.6rem 0.8rem; align-self: start; }
+.q-help p { margin: 0 0 0.4rem; }
+.wizard-actions { margin-top: 1rem; display: flex; justify-content: space-between; gap: 0.5rem; }
+.check { display: inline-flex; align-items: center; gap: 0.35rem; }
+@media (max-width: 760px) { .question { grid-template-columns: minmax(0, 1fr); } }
 
 /* ---------- Étapes ---------- */
 .steps { display: flex; gap: 0; list-style: none; padding: 0; margin: 0 0 1.25rem; counter-reset: step; }
@@ -263,7 +290,7 @@ details.panel .panel-body { padding: 0.75rem 1rem 1rem; }
 .kv dt { color: var(--muted); }
 .kv dd { margin: 0; }
 
-.result { display: flex; gap: 1rem; align-items: center; padding: 1rem 1.25rem; border-radius: var(--radius); border: 1px solid var(--border); margin-bottom: 1rem; background: var(--surface); }
+.result { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; padding: 1rem 1.25rem; border-radius: var(--radius); border: 1px solid var(--border); margin-bottom: 1rem; background: var(--surface); }
 .result .big { font-size: 0.96rem; font-weight: 600; letter-spacing: -0.02em; }
 .result.ok { background: var(--ok-soft); border-color: var(--ok-line); }
 .result.warn { background: var(--warn-soft); border-color: var(--warn-line); }
@@ -285,8 +312,6 @@ dialog::backdrop { background: rgba(3, 5, 10, 0.7); }
 
 /* Fil d'Ariane des sections de plateforme (layout). */
 .trail { font-size: 0.68rem; color: var(--faint); margin: 0 0 0.6rem; }
-.trail a { color: var(--muted); text-decoration: none; }
-.trail a:hover { color: var(--text); text-decoration: underline; }
 .trail [aria-current] { color: var(--muted); }
 
 /* ---------- Accompagnement des étapes (ADR-0023) ---------- */

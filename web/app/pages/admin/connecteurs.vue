@@ -112,39 +112,41 @@ async function testRudder() {
     <div v-if="error" class="banner bad" role="alert">{{ error }}</div>
     <div v-if="notice" class="banner ok" role="status" data-testid="connectors-notice">{{ notice }}</div>
     <section class="card">
-      <table>
-        <thead>
-          <tr>
-            <th scope="col">Connecteur</th>
-            <th v-for="c in CAPS" :key="c" scope="col">{{ CAP_LABELS[c] }}</th>
-            <th scope="col">Disjoncteur</th>
-            <th scope="col">Erreurs</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="k in connectors" :key="k.id" :data-testid="`connector-${k.slug}`">
-            <td><strong>{{ k.slug }}</strong> <SimBadge v-if="k.simulated" /></td>
-            <td v-for="c in CAPS" :key="c">
-              <template v-if="k.capabilities[c]?.available">
-                <SimBadge v-if="k.capabilities[c].mode === 'simulated'" />
-                <span v-else class="badge ok">{{ k.capabilities[c].mode === 'request' ? 'demande' : 'oui' }}</span>
-                <div v-if="k.capabilities[c].note" class="small muted">{{ k.capabilities[c].note }}</div>
-              </template>
-              <span v-else class="badge neutral">non disponible</span>
-            </td>
-            <td>
-              <span
-                v-if="k.circuit?.state === 'open'"
-                class="badge bad"
-                data-testid="circuit-open"
-                :title="k.circuit.opened_reason || ''"
-              >ouvert</span>
-              <span v-else class="badge ok" data-testid="circuit-closed">fermé</span>
-            </td>
-            <td>{{ k.error_count }}</td>
-          </tr>
-        </tbody>
-      </table>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Connecteur</th>
+              <th v-for="c in CAPS" :key="c" scope="col">{{ CAP_LABELS[c] }}</th>
+              <th scope="col">Disjoncteur</th>
+              <th scope="col">Erreurs</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="k in connectors" :key="k.id" :data-testid="`connector-${k.slug}`">
+              <td><strong>{{ k.slug }}</strong> <SimBadge v-if="k.simulated" /></td>
+              <td v-for="c in CAPS" :key="c">
+                <template v-if="k.capabilities[c]?.available">
+                  <SimBadge v-if="k.capabilities[c].mode === 'simulated'" />
+                  <span v-else class="badge ok">{{ k.capabilities[c].mode === 'request' ? 'demande' : 'oui' }}</span>
+                  <div v-if="k.capabilities[c].note" class="small muted">{{ k.capabilities[c].note }}</div>
+                </template>
+                <span v-else class="badge neutral">non disponible</span>
+              </td>
+              <td>
+                <span
+                  v-if="k.circuit?.state === 'open'"
+                  class="badge bad"
+                  data-testid="circuit-open"
+                  :title="k.circuit.opened_reason || ''"
+                >ouvert</span>
+                <span v-else class="badge ok" data-testid="circuit-closed">fermé</span>
+              </td>
+              <td>{{ k.error_count }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </section>
 
     <section

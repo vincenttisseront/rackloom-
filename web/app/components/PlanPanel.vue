@@ -37,23 +37,27 @@ const renderedLabel = computed(() => (props.plan.access_apply ? 'Accès Linux' :
     </p>
     <template v-else>
     <h3>Machines</h3>
-    <table>
-      <thead><tr><th scope="col">Nom</th><th scope="col">Action</th></tr></thead>
-      <tbody>
-        <tr v-for="v in props.plan.vms" :key="v.name"><td>{{ v.name }}</td><td>{{ ACTIONS[v.action] || v.action }}</td></tr>
-      </tbody>
-    </table>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th scope="col">Nom</th><th scope="col">Action</th></tr></thead>
+        <tbody>
+          <tr v-for="v in props.plan.vms" :key="v.name"><td>{{ v.name }}</td><td>{{ ACTIONS[v.action] || v.action }}</td></tr>
+        </tbody>
+      </table>
+    </div>
     <details class="panel" style="margin-top: 1rem">
       <summary>Diff Terraform ({{ props.plan.resources.length }} ressource(s))</summary>
       <div class="panel-body">
-        <table>
-          <thead><tr><th scope="col">Adresse</th><th scope="col">Type</th><th scope="col">Action</th></tr></thead>
-          <tbody>
-            <tr v-for="r in props.plan.resources" :key="r.address">
-              <td><code>{{ r.address }}</code></td><td><code>{{ r.type }}</code></td><td>{{ ACTIONS[r.action] || r.action }}</td>
-            </tr>
-          </tbody>
-        </table>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th scope="col">Adresse</th><th scope="col">Type</th><th scope="col">Action</th></tr></thead>
+            <tbody>
+              <tr v-for="r in props.plan.resources" :key="r.address">
+                <td><code>{{ r.address }}</code></td><td><code>{{ r.type }}</code></td><td>{{ ACTIONS[r.action] || r.action }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </div>
     </details>
     <details class="panel">

@@ -32,6 +32,49 @@ const ADVISORY_LABEL: Record<string, string> = {
   uncertain: 'Incertain',
 }
 
+type HubLink = { to: string; label: string; testid: string; blurb: string; operator?: boolean }
+const HUB: { id: string; title: string; lead: string; links: HubLink[] }[] = [
+  {
+    id: 'concevoir', title: 'Concevoir', lead: 'Décrire le besoin et l’ordre des éléments.',
+    links: [
+      { to: 'cadrage', label: 'Cadrage du projet', testid: 'open-cadrage', blurb: 'Ce que fait l’application, pour qui, avec quoi.' },
+      { to: 'modeles', label: 'Partir d’un modèle', testid: 'open-blueprints', operator: true, blurb: 'Site interne, API avec base, traitement planifié, site public : fiche, plan et application préremplis.' },
+      { to: 'assemblage', label: 'Plan d’assemblage', testid: 'open-assembly', blurb: 'Une phrase devient un plan ordonné, revalidé par le serveur.' },
+      { to: 'parcours', label: 'Parcours guidé', testid: 'open-journey', operator: true, blurb: 'Votre plan étape par étape, dans l’ordre des dépendances, avec l’état réel de chaque élément.' },
+      { to: 'depot', label: 'Lecture du dépôt', testid: 'open-repo-profile', blurb: 'Port, sonde, variables et secrets attendus, lus dans quelques fichiers.' },
+    ],
+  },
+  {
+    id: 'livrer', title: 'Livrer', lead: 'Chaque livraison passe par une demande approuvée.',
+    links: [
+      { to: 'applications', label: 'Applications', testid: 'open-apps', blurb: 'Applications conteneurisées : image, exposition, livraison par environnement.' },
+      { to: 'acces', label: 'Accès Linux', testid: 'open-access', blurb: 'Qui se connecte aux machines, avec quels droits ; comptes de service.' },
+      { to: 'depots', label: 'Dépôts GitHub', testid: 'open-repos', blurb: 'Dépôts standardisés : branche protégée, revue, pipeline.' },
+      { to: 'ci', label: 'Intégration continue', testid: 'open-ci', blurb: 'Quels dépôts et branches peuvent proposer une nouvelle image, sans secret stocké.' },
+      { to: 'dupliquer', label: 'Dupliquer vers un autre environnement', testid: 'open-duplicate', operator: true, blurb: 'Même besoin, technique recalculée pour la cible, demandes approuvées comme les autres.' },
+      { to: 'adoption', label: 'Adoption de VM', testid: 'open-adoption', operator: true, blurb: 'Enrôler des machines existantes, en lecture seule d’abord.' },
+    ],
+  },
+  {
+    id: 'exploiter', title: 'Exploiter', lead: 'Suivre ce qui tourne et préparer la suite.',
+    links: [
+      { to: 'etat', label: 'État et mises à jour', testid: 'open-fleet', operator: true, blurb: 'Serveurs, conteneurs d’infrastructure (Docker, Traefik), applications : écarts, versions, mises à jour manuelles ou automatiques.' },
+      { to: 'calendrier', label: 'Calendrier', testid: 'open-calendar', operator: true, blurb: 'Fenêtres de déploiement, gels planifiés, demandes qui attendent leur heure, récurrences.' },
+      { to: 'retour-arriere', label: 'Retour arrière', testid: 'open-rollback', operator: true, blurb: 'Version précédente d’une application ou configuration précédente d’une machine, en une demande à approuver.' },
+      { to: 'secrets', label: 'Secrets', testid: 'open-secrets', operator: true, blurb: 'Âge des secrets d’applications et de comptes de service, renouvellement livré par demande.' },
+      { to: 'notifications', label: 'Notifications', testid: 'open-notifications', operator: true, blurb: 'Ce qui part vers Teams ou Slack : demandes à approuver, échecs, gels, écarts, rapport.' },
+      { to: 'rapports', label: 'Rapport hebdomadaire', testid: 'open-reports', operator: true, blurb: 'La semaine écoulée chaque lundi : réussites, échecs, délai, écarts, mises à jour, ce qui arrive.' },
+    ],
+  },
+]
+// Les liens réservés aux opérateurs restaient masqués avant la refonte ; la route revérifie le droit.
+const hub = computed(() => {
+  const operator = Boolean(project.value?.roles?.includes('operator'))
+  return HUB
+    .map(g => ({ ...g, links: g.links.filter(l => operator || !l.operator) }))
+    .filter(g => g.links.length)
+})
+
 const canPublishPrefs = computed(() => {
   // Référent ou admin : l'API refuse sinon (F50).
   return Boolean(project.value)
@@ -129,21 +172,8 @@ function envChanged(updated: any) {
         <h1>{{ project?.name || slug }}</h1>
         <p v-if="project" class="small muted">Code {{ project.code }} · référent {{ project.referent }}</p>
       </div>
-      <div class="actions">
-        <NuxtLink class="button" :to="`/projets/${slug}/cadrage`" data-testid="open-cadrage">Cadrage du projet</NuxtLink>
-        <NuxtLink class="button" :to="`/projets/${slug}/assemblage`" data-testid="open-assembly">Plan d’assemblage</NuxtLink>
-        <NuxtLink class="button" :to="`/projets/${slug}/applications`" data-testid="open-apps">Applications</NuxtLink>
-        <NuxtLink class="button" :to="`/projets/${slug}/acces`" data-testid="open-access">Accès Linux</NuxtLink>
-        <NuxtLink class="button" :to="`/projets/${slug}/depot`" data-testid="open-repo-profile">Lecture du dépôt</NuxtLink>
-        <NuxtLink class="button" :to="`/projets/${slug}/depots`" data-testid="open-repos">Dépôts GitHub</NuxtLink>
-        <NuxtLink class="button" :to="`/projets/${slug}/ci`" data-testid="open-ci">Intégration continue</NuxtLink>
-        <NuxtLink
-          v-if="project?.roles.includes('operator')"
-          class="button"
-          :to="`/projets/${slug}/adoption`"
-          data-testid="open-adoption"
-        >Adoption de VM</NuxtLink>
-        <NuxtLink v-if="project?.roles.includes('operator')" class="button primary" :to="`/projets/${slug}/nouvelle`" data-testid="new-request">Nouvelle demande</NuxtLink>
+      <div v-if="project?.roles.includes('operator')" class="actions">
+        <NuxtLink class="button primary" :to="`/projets/${slug}/nouvelle`" data-testid="new-request">Nouvelle demande</NuxtLink>
       </div>
     </div>
     <div v-if="error" class="banner bad" role="alert" data-testid="error">{{ error }}</div>
@@ -157,46 +187,20 @@ function envChanged(updated: any) {
       Environnement {{ e.name }} : {{ e.calendar.state.reason }}. Les jobs d'écriture ne démarrent pas pendant cette période.
     </div>
 
-    <section v-if="project?.roles.includes('operator')" class="card" aria-labelledby="quick-title" data-testid="project-quick">
-      <h2 id="quick-title">Aller plus vite</h2>
-      <ul class="quick">
-        <li>
-          <NuxtLink :to="`/projets/${slug}/modeles`" data-testid="open-blueprints">Partir d’un modèle</NuxtLink>
-          <span class="small muted">Site interne, API avec base, traitement planifié, site public : fiche, plan et application préremplis.</span>
-        </li>
-        <li>
-          <NuxtLink :to="`/projets/${slug}/parcours`" data-testid="open-journey">Parcours guidé</NuxtLink>
-          <span class="small muted">Votre plan étape par étape, dans l’ordre des dépendances, avec l’état réel de chaque élément.</span>
-        </li>
-        <li>
-          <NuxtLink :to="`/projets/${slug}/dupliquer`" data-testid="open-duplicate">Dupliquer vers un autre environnement</NuxtLink>
-          <span class="small muted">Même besoin, technique recalculée pour la cible, demandes approuvées comme les autres.</span>
-        </li>
-        <li>
-          <NuxtLink :to="`/projets/${slug}/retour-arriere`" data-testid="open-rollback">Retour arrière</NuxtLink>
-          <span class="small muted">Version précédente d’une application ou configuration précédente d’une machine, en une demande à approuver.</span>
-        </li>
-        <li>
-          <NuxtLink :to="`/projets/${slug}/calendrier`" data-testid="open-calendar">Calendrier</NuxtLink>
-          <span class="small muted">Fenêtres de déploiement, gels planifiés, demandes qui attendent leur heure, récurrences.</span>
-        </li>
-        <li>
-          <NuxtLink :to="`/projets/${slug}/etat`" data-testid="open-fleet">État et mises à jour</NuxtLink>
-          <span class="small muted">Serveurs, conteneurs d’infrastructure (Docker, Traefik), applications : écarts, versions, mises à jour manuelles ou automatiques.</span>
-        </li>
-        <li>
-          <NuxtLink :to="`/projets/${slug}/rapports`" data-testid="open-reports">Rapport hebdomadaire</NuxtLink>
-          <span class="small muted">La semaine écoulée chaque lundi : réussites, échecs, délai, écarts, mises à jour, ce qui arrive.</span>
-        </li>
-        <li>
-          <NuxtLink :to="`/projets/${slug}/notifications`" data-testid="open-notifications">Notifications</NuxtLink>
-          <span class="small muted">Ce qui part vers Teams ou Slack : demandes à approuver, échecs, gels, écarts, rapport.</span>
-        </li>
-        <li>
-          <NuxtLink :to="`/projets/${slug}/secrets`" data-testid="open-secrets">Secrets</NuxtLink>
-          <span class="small muted">Âge des secrets d’applications et de comptes de service, renouvellement livré par demande.</span>
-        </li>
-      </ul>
+    <section v-if="project" class="card" aria-labelledby="hub-title" data-testid="project-quick">
+      <h2 id="hub-title" class="sr-only">Écrans du projet</h2>
+      <div class="hub">
+        <section v-for="g in hub" :key="g.id" class="hub-group" :aria-labelledby="`hub-${g.id}`">
+          <h3 :id="`hub-${g.id}`">{{ g.title }}</h3>
+          <p class="small muted hub-lead">{{ g.lead }}</p>
+          <ul>
+            <li v-for="l in g.links" :key="l.to">
+              <NuxtLink :to="`/projets/${slug}/${l.to}`" :data-testid="l.testid">{{ l.label }}</NuxtLink>
+              <span class="small muted">{{ l.blurb }}</span>
+            </li>
+          </ul>
+        </section>
+      </div>
     </section>
 
     <section v-if="environments.length" class="card" aria-labelledby="envs-title">
@@ -250,24 +254,26 @@ function envChanged(updated: any) {
       <h2 id="consumption-title">Consommation de l'équipe</h2>
       <p class="small muted">{{ consumption.notice }}</p>
       <p v-if="consumption.simulated" class="small"><SimBadge title="Inventaire et mesures simulés" /></p>
-      <table>
-        <thead>
-          <tr>
-            <th scope="col">Ressource</th>
-            <th scope="col">{{ KIND_LABEL.allocation }}</th>
-            <th scope="col">{{ KIND_LABEL.measurement }}</th>
-            <th scope="col">{{ KIND_LABEL.estimation }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="r in consumption.resources" :key="r.resource" :data-testid="`consumption-row-${r.resource}`">
-            <td>{{ r.resource }} <span class="muted small">({{ r.unit }})</span></td>
-            <td>{{ r.allocated.value }}</td>
-            <td>{{ r.measured ? r.measured.value : '—' }}</td>
-            <td>{{ r.estimated.value }}</td>
-          </tr>
-        </tbody>
-      </table>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Ressource</th>
+              <th scope="col">{{ KIND_LABEL.allocation }}</th>
+              <th scope="col">{{ KIND_LABEL.measurement }}</th>
+              <th scope="col">{{ KIND_LABEL.estimation }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="r in consumption.resources" :key="r.resource" :data-testid="`consumption-row-${r.resource}`">
+              <td>{{ r.resource }} <span class="muted small">({{ r.unit }})</span></td>
+              <td>{{ r.allocated.value }}</td>
+              <td>{{ r.measured ? r.measured.value : '—' }}</td>
+              <td>{{ r.estimated.value }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
       <p
         class="small"
         data-testid="consumption-reconciliation"
@@ -308,35 +314,37 @@ function envChanged(updated: any) {
       <p v-if="!patchCampaigns.length" class="empty" data-testid="patch-campaigns-empty">
         Aucune campagne.
       </p>
-      <table v-else>
-        <thead>
-          <tr>
-            <th scope="col">Titre</th>
-            <th scope="col">État</th>
-            <th scope="col">Vagues</th>
-            <th scope="col">Preuve</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr
-            v-for="c in patchCampaigns"
-            :key="c.id"
-            :data-testid="`patch-campaign-${c.id}`"
-          >
-            <td>
-              <NuxtLink :to="`/demandes/${c.change_id}`">{{ c.title }}</NuxtLink>
-            </td>
-            <td>
-              <span class="badge">{{ c.state_label || c.state }}</span>
-              <span v-if="c.block_reason" class="small muted"> — {{ c.block_reason }}</span>
-            </td>
-            <td>{{ (c.waves || []).length }}</td>
-            <td>
-              <SimBadge v-if="c.simulated" title="Patch simulé" />
-            </td>
-          </tr>
-        </tbody>
-      </table>
+      <div v-else class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Titre</th>
+              <th scope="col">État</th>
+              <th scope="col">Vagues</th>
+              <th scope="col">Preuve</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              v-for="c in patchCampaigns"
+              :key="c.id"
+              :data-testid="`patch-campaign-${c.id}`"
+            >
+              <td>
+                <NuxtLink :to="`/demandes/${c.change_id}`">{{ c.title }}</NuxtLink>
+              </td>
+              <td>
+                <span class="badge">{{ c.state_label || c.state }}</span>
+                <span v-if="c.block_reason" class="small muted"> — {{ c.block_reason }}</span>
+              </td>
+              <td>{{ (c.waves || []).length }}</td>
+              <td>
+                <SimBadge v-if="c.simulated" title="Patch simulé" />
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </section>
 
     <section
@@ -365,35 +373,37 @@ function envChanged(updated: any) {
           @click="exportSoftwareInventory"
         >Exporter (périmètre projet)</button>
       </div>
-      <table v-if="softwareInventory.findings.length">
-        <thead>
-          <tr>
-            <th scope="col">Machine</th>
-            <th scope="col">Paquet</th>
-            <th scope="col">État</th>
-            <th scope="col">Avis</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr
-            v-for="f in softwareInventory.findings"
-            :key="`${f.host_id}-${f.package}-${f.advisory_id}`"
-            :data-testid="`software-finding-${f.package}`"
-          >
-            <td>{{ f.host_name }}</td>
-            <td>{{ f.package }} {{ f.version || '—' }}</td>
-            <td>
-              <span class="badge" :class="f.status === 'vulnerable' ? 'bad' : 'warn'">
-                {{ ADVISORY_LABEL[f.status] || f.status }}
-              </span>
-              <span v-if="f.naive_upstream_would_flag" class="small muted">
-                (amont seule aurait faussement signalé)
-              </span>
-            </td>
-            <td class="small">{{ f.advisory_id }} · {{ f.reason }}</td>
-          </tr>
-        </tbody>
-      </table>
+      <div v-if="softwareInventory.findings.length" class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Machine</th>
+              <th scope="col">Paquet</th>
+              <th scope="col">État</th>
+              <th scope="col">Avis</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              v-for="f in softwareInventory.findings"
+              :key="`${f.host_id}-${f.package}-${f.advisory_id}`"
+              :data-testid="`software-finding-${f.package}`"
+            >
+              <td>{{ f.host_name }}</td>
+              <td>{{ f.package }} {{ f.version || '—' }}</td>
+              <td>
+                <span class="badge" :class="f.status === 'vulnerable' ? 'bad' : 'warn'">
+                  {{ ADVISORY_LABEL[f.status] || f.status }}
+                </span>
+                <span v-if="f.naive_upstream_would_flag" class="small muted">
+                  (amont seule aurait faussement signalé)
+                </span>
+              </td>
+              <td class="small">{{ f.advisory_id }} · {{ f.reason }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
       <p v-else class="empty">Aucun signalement (ou pas encore d'observations / d'avis).</p>
       <p class="small muted" data-testid="software-provenance">
         Provenance : comparaison sur la version de distribution ;
@@ -420,57 +430,63 @@ function envChanged(updated: any) {
       <p v-if="!telemetry.samples.length" class="empty" data-testid="telemetry-empty">
         Aucun échantillon conservé.
       </p>
-      <table v-else data-testid="telemetry-samples">
-        <thead>
-          <tr>
-            <th scope="col">Type</th>
-            <th scope="col">Taille</th>
-            <th scope="col">Reçu</th>
-            <th scope="col">Expire</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="s in telemetry.samples" :key="s.id">
-            <td><span class="badge">{{ s.kind }}</span></td>
-            <td>{{ s.byte_size }} o</td>
-            <td class="small">{{ dateTime(s.received_at) }}</td>
-            <td class="small">{{ dateTime(s.expires_at) }}</td>
-          </tr>
-        </tbody>
-      </table>
+      <div v-else class="table-scroll">
+        <table data-testid="telemetry-samples">
+          <thead>
+            <tr>
+              <th scope="col">Type</th>
+              <th scope="col">Taille</th>
+              <th scope="col">Reçu</th>
+              <th scope="col">Expire</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="s in telemetry.samples" :key="s.id">
+              <td><span class="badge">{{ s.kind }}</span></td>
+              <td>{{ s.byte_size }} o</td>
+              <td class="small">{{ dateTime(s.received_at) }}</td>
+              <td class="small">{{ dateTime(s.expires_at) }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </section>
 
     <section class="card" aria-labelledby="deps-title">
       <h2 id="deps-title">Déploiements</h2>
       <p v-if="!deployments.length" class="empty">Aucun déploiement.</p>
-      <table v-else>
-        <thead><tr><th scope="col">Service</th><th scope="col">Environnement</th><th scope="col">Machines</th><th scope="col">État du service</th></tr></thead>
-        <tbody>
-          <tr v-for="d in deployments" :key="d.id">
-            <td><NuxtLink :to="`/deployments/${d.id}`" data-testid="open-service-card">{{ d.template.title }} {{ d.template.version }}</NuxtLink></td>
-            <td>{{ d.environment.name }} <span v-if="d.environment.is_production" class="badge warn">Production</span></td>
-            <td>{{ d.instances.map((i: any) => i.name).join(', ') }}</td>
-            <td><span class="badge" :class="SERVICE_TONE[d.service_status]">{{ d.service_status_label }}</span> <span class="small muted">{{ d.service_reason }}</span></td>
-          </tr>
-        </tbody>
-      </table>
+      <div v-else class="table-scroll">
+        <table>
+          <thead><tr><th scope="col">Service</th><th scope="col">Environnement</th><th scope="col">Machines</th><th scope="col">État du service</th></tr></thead>
+          <tbody>
+            <tr v-for="d in deployments" :key="d.id">
+              <td><NuxtLink :to="`/deployments/${d.id}`" data-testid="open-service-card">{{ d.template.title }} {{ d.template.version }}</NuxtLink></td>
+              <td>{{ d.environment.name }} <span v-if="d.environment.is_production" class="badge warn prod-badge">Production</span></td>
+              <td>{{ d.instances.map((i: any) => i.name).join(', ') }}</td>
+              <td><span class="badge" :class="SERVICE_TONE[d.service_status]">{{ d.service_status_label }}</span> <span class="small muted">{{ d.service_reason }}</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </section>
 
     <section class="card" aria-labelledby="changes-title">
       <h2 id="changes-title">Demandes</h2>
       <p v-if="!changes.length" class="empty">Aucune demande.</p>
-      <table v-else>
-        <thead><tr><th scope="col">Réf.</th><th scope="col">Titre</th><th scope="col">Environnement</th><th scope="col">État</th><th scope="col">Mise à jour</th></tr></thead>
-        <tbody>
-          <tr v-for="c in changes" :key="c.id">
-            <td><NuxtLink :to="`/demandes/${c.id}`">{{ c.ref }}</NuxtLink></td>
-            <td>{{ c.title }}<span v-if="c.kind === 'modify'" class="muted small"> (modification)</span></td>
-            <td>{{ c.environment?.name || '—' }}</td>
-            <td><StatePill :state="c.state" :label="c.state_label" /></td>
-            <td class="small">{{ dateTime(c.updated_at) }}</td>
-          </tr>
-        </tbody>
-      </table>
+      <div v-else class="table-scroll">
+        <table>
+          <thead><tr><th scope="col">Réf.</th><th scope="col">Titre</th><th scope="col">Environnement</th><th scope="col">État</th><th scope="col">Mise à jour</th></tr></thead>
+          <tbody>
+            <tr v-for="c in changes" :key="c.id">
+              <td><NuxtLink :to="`/demandes/${c.id}`">{{ c.ref }}</NuxtLink></td>
+              <td>{{ c.title }}<span v-if="c.kind === 'modify'" class="muted small"> (modification)</span></td>
+              <td>{{ c.environment?.name || '—' }}</td>
+              <td><StatePill :state="c.state" :label="c.state_label" /></td>
+              <td class="small">{{ dateTime(c.updated_at) }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </section>
 
     <section class="card" aria-labelledby="hosts-title">
@@ -487,7 +503,12 @@ function envChanged(updated: any) {
 </template>
 
 <style scoped>
-.quick { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0.75rem; }
-.quick li { display: flex; flex-direction: column; gap: 0.25rem; padding: 0.75rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); }
-.quick a { font-weight: 500; }
+.hub { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1.25rem 1.5rem; }
+.hub-group h3 { margin: 0 0 0.15rem; }
+.hub-lead { margin: 0 0 0.6rem; }
+.hub-group ul { list-style: none; margin: 0 -0.6rem; padding: 0; display: grid; gap: 0.15rem; }
+.hub-group li { display: flex; flex-direction: column; gap: 0.1rem; padding: 0.5rem 0.6rem; border-radius: var(--radius); }
+.hub-group li:hover { background: var(--surface-2); }
+.hub-group a { font-weight: 500; text-decoration: none; }
+.hub-group a:hover { text-decoration: underline; }
 </style>

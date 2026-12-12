@@ -33,16 +33,18 @@ const tone: Record<string, string> = { added: 'ok', removed: 'bad', modified: 'w
         <template v-else>Première livraison dans cet environnement.</template>
         Empreinte du rendu : <span class="mono">{{ release.rendered_digest.slice(0, 16) }}</span>
       </p>
-      <table>
-        <thead><tr><th scope="col">Fichier</th><th scope="col">Changement</th><th scope="col"><span class="sr-only">Contenu</span></th></tr></thead>
-        <tbody>
-          <tr v-for="f in release.file_rows" :key="f.path">
-            <th scope="row" class="mono small">{{ f.path }}</th>
-            <td><span class="badge" :class="tone[f.change]">{{ labels[f.change] }}</span></td>
-            <td><button type="button" @click="openFile = openFile === f.path ? null : f.path">{{ openFile === f.path ? 'Masquer' : 'Voir' }}</button></td>
-          </tr>
-        </tbody>
-      </table>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th scope="col">Fichier</th><th scope="col">Changement</th><th scope="col"><span class="sr-only">Contenu</span></th></tr></thead>
+          <tbody>
+            <tr v-for="f in release.file_rows" :key="f.path">
+              <th scope="row" class="mono small">{{ f.path }}</th>
+              <td><span class="badge" :class="tone[f.change]">{{ labels[f.change] }}</span></td>
+              <td><button type="button" @click="openFile = openFile === f.path ? null : f.path">{{ openFile === f.path ? 'Masquer' : 'Voir' }}</button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
       <pre v-if="openFile" class="file-view">{{ release.rendered.files.find((f: any) => f.path === openFile)?.content }}</pre>
       <NuxtLink v-if="release.app" :to="`/projets/${release.rendered.project}/applications/${release.app}`" class="small">Ouvrir l’application</NuxtLink>
     </template>

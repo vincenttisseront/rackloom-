@@ -243,10 +243,8 @@ const ROT: Record<string, string> = { proposed: 'nouvelle valeur scellée', vali
 </template>
 
 <style scoped>
-.question { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 1rem; }
 .q-main { min-width: 0; display: flex; flex-direction: column; gap: 0.5rem; }
 .actions { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.25rem; }
-.table-scroll { overflow-x: auto; }
 .row-actions { white-space: nowrap; }
 .badge + .badge { margin-left: 0.25rem; }
 .others { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.6rem; }

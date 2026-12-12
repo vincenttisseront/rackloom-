@@ -48,16 +48,18 @@ const tone: Record<string, string> = { added: 'ok', removed: 'bad', modified: 'w
           </tbody>
         </table>
       </div>
-      <table>
-        <thead><tr><th scope="col">Fichier</th><th scope="col">Changement</th><th scope="col"><span class="sr-only">Contenu</span></th></tr></thead>
-        <tbody>
-          <tr v-for="f in row.file_rows" :key="f.path">
-            <th scope="row" class="mono small">{{ f.path }}</th>
-            <td><span class="badge" :class="tone[f.change]">{{ labels[f.change] }}</span></td>
-            <td><button type="button" @click="openFile = openFile === f.path ? null : f.path">{{ openFile === f.path ? 'Masquer' : 'Voir' }}</button></td>
-          </tr>
-        </tbody>
-      </table>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th scope="col">Fichier</th><th scope="col">Changement</th><th scope="col"><span class="sr-only">Contenu</span></th></tr></thead>
+          <tbody>
+            <tr v-for="f in row.file_rows" :key="f.path">
+              <th scope="row" class="mono small">{{ f.path }}</th>
+              <td><span class="badge" :class="tone[f.change]">{{ labels[f.change] }}</span></td>
+              <td><button type="button" @click="openFile = openFile === f.path ? null : f.path">{{ openFile === f.path ? 'Masquer' : 'Voir' }}</button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
       <pre v-if="openFile" class="file-view">{{ row.rendered.files.find((f: any) => f.path === openFile)?.content }}</pre>
       <NuxtLink :to="`/projets/${row.rendered.project}/acces`" class="small">Ouvrir les accès du projet</NuxtLink>
     </template>
@@ -66,6 +68,5 @@ const tone: Record<string, string> = { added: 'ok', removed: 'bad', modified: 'w
 
 <style scoped>
 .file-view { max-height: 18rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--surface-2); padding: 0.6rem; border-radius: var(--radius); font-size: 0.8em; }
-.table-scroll { overflow-x: auto; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 </style>

@@ -66,7 +66,7 @@ defineProps<{ inbox: { mine: any[]; waiting: any[]; notice?: string } | null }>(
 <style scoped>
 .inbox-notice { margin: 0 0 0.75rem; }
 .inbox-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; }
-@media (max-width: 900px) { .inbox-cols { grid-template-columns: 1fr; } }
+@media (max-width: 900px) { .inbox-cols { grid-template-columns: minmax(0, 1fr); } }
 .inbox-col { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.1rem 1.25rem; }
 .inbox-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.5rem; }
 .inbox-head h2 { margin: 0; font-size: 0.8rem; }

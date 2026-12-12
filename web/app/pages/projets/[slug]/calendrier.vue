@@ -193,7 +193,7 @@ const TONE: Record<string, string> = { frozen: 'bad', calendar_frozen: 'bad', ou
           <tbody>
             <tr v-for="e in cal.environments" :key="e.id" :data-testid="`cal-row-${e.slug}`">
               <th scope="row">
-                {{ e.name }}<span v-if="e.is_production" class="badge warn">production</span>
+                {{ e.name }}<span v-if="e.is_production" class="badge warn prod-badge">Production</span>
                 <div><span class="badge" :class="TONE[e.state.code]" :data-testid="`cal-state-${e.slug}`">{{ e.state.label }}</span></div>
                 <div v-if="e.state.next_open && !e.state.writable" class="small muted">ouvre {{ dateTime(e.state.next_open) }}</div>
               </th>
@@ -234,19 +234,21 @@ const TONE: Record<string, string> = { frozen: 'bad', calendar_frozen: 'bad', ou
         <div>
           <h3>Demandes qui attendent</h3>
           <p v-if="!e.waiting.length && !e.scheduled.length" class="small muted">Aucune demande en attente d’heure.</p>
-          <table v-else class="small" :data-testid="`cal-waiting-${e.slug}`">
-            <thead><tr><th scope="col">Demande</th><th scope="col">Démarrage</th><th scope="col">Pourquoi</th></tr></thead>
-            <tbody>
-              <tr v-for="w in e.waiting" :key="w.change_id">
-                <td><NuxtLink :to="`/demandes/${w.change_id}`">{{ w.ref }}</NuxtLink> {{ w.title }}</td>
-                <td>{{ dateTime(w.run_after) }}</td><td>approuvée · {{ w.because }}</td>
-              </tr>
-              <tr v-for="s in e.scheduled" :key="s.change_id">
-                <td><NuxtLink :to="`/demandes/${s.change_id}`">{{ s.ref }}</NuxtLink> {{ s.title }}</td>
-                <td>pas avant {{ dateTime(s.not_before) }}</td><td>pas encore approuvée</td>
-              </tr>
-            </tbody>
-          </table>
+          <div v-else class="table-scroll">
+            <table class="small" :data-testid="`cal-waiting-${e.slug}`">
+              <thead><tr><th scope="col">Demande</th><th scope="col">Démarrage</th><th scope="col">Pourquoi</th></tr></thead>
+              <tbody>
+                <tr v-for="w in e.waiting" :key="w.change_id">
+                  <td><NuxtLink :to="`/demandes/${w.change_id}`">{{ w.ref }}</NuxtLink> {{ w.title }}</td>
+                  <td>{{ dateTime(w.run_after) }}</td><td>approuvée · {{ w.because }}</td>
+                </tr>
+                <tr v-for="s in e.scheduled" :key="s.change_id">
+                  <td><NuxtLink :to="`/demandes/${s.change_id}`">{{ s.ref }}</NuxtLink> {{ s.title }}</td>
+                  <td>pas avant {{ dateTime(s.not_before) }}</td><td>pas encore approuvée</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
     </section>
@@ -305,16 +307,18 @@ const TONE: Record<string, string> = { frozen: 'bad', calendar_frozen: 'bad', ou
           <ul data-testid="cal-impact-lines">
             <li v-for="l in impact.lines" :key="l">{{ l }}</li>
           </ul>
-          <table v-if="impact.affected.length" class="small" data-testid="cal-impact-affected">
-            <thead><tr><th scope="col">Demande</th><th scope="col">Prévue</th><th scope="col">Effet</th></tr></thead>
-            <tbody>
-              <tr v-for="a in impact.affected" :key="a.change_id">
-                <td><NuxtLink :to="`/demandes/${a.change_id}`">{{ a.ref }}</NuxtLink> {{ a.title }}</td>
-                <td>{{ dateTime(a.at) }}</td>
-                <td>{{ a.why }}<template v-if="a.moved_to"> : démarrera après {{ dateTime(a.moved_to) }}</template></td>
-              </tr>
-            </tbody>
-          </table>
+          <div v-if="impact.affected.length" class="table-scroll">
+            <table class="small" data-testid="cal-impact-affected">
+              <thead><tr><th scope="col">Demande</th><th scope="col">Prévue</th><th scope="col">Effet</th></tr></thead>
+              <tbody>
+                <tr v-for="a in impact.affected" :key="a.change_id">
+                  <td><NuxtLink :to="`/demandes/${a.change_id}`">{{ a.ref }}</NuxtLink> {{ a.title }}</td>
+                  <td>{{ dateTime(a.at) }}</td>
+                  <td>{{ a.why }}<template v-if="a.moved_to"> : démarrera après {{ dateTime(a.moved_to) }}</template></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
           <p v-if="!canSave" class="banner info">L’enregistrement exige le droit d’approbateur sur {{ impact.environment.name }}.</p>
         </div>
         <StepCoach wizard="calendrier" step="verifier" title="Vérifier l’impact" :project="slug" :values="{}" :readonly="!anyManage" />
@@ -335,11 +339,7 @@ const TONE: Record<string, string> = { frozen: 'bad', calendar_frozen: 'bad', ou
 </template>
 
 <style scoped>
-.question { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 1rem; padding: 0.85rem 0; border-top: 1px solid var(--border); }
-.q-label { display: block; font-weight: 500; margin: 0.6rem 0 0.35rem; }
-.q-main { min-width: 0; }
-.wizard-actions { margin-top: 1rem; display: flex; justify-content: space-between; }
-.table-scroll { overflow-x: auto; }
+.question { padding: 0.85rem 0; border-top: 1px solid var(--border); }
 .week th[scope='row'] { min-width: 10rem; }
 .week td { vertical-align: top; min-width: 6.5rem; }
 .slot { white-space: nowrap; }

@@ -85,7 +85,7 @@ async function probe() {
 
     <section v-if="cfg" class="card" aria-labelledby="oidc-cfg" data-testid="oidc-config">
       <h2 id="oidc-cfg">Configuration</h2>
-      <dl class="small">
+      <dl class="kv small cfg-kv">
         <dt>Secret client</dt>
         <dd data-testid="oidc-secret-status">{{ cfg.client_secret_configured ? 'défini' : 'absent (client public)' }}</dd>
         <dt>SSO disponible</dt>
@@ -130,3 +130,7 @@ async function probe() {
     <GroupMappings v-if="cfg" :mappings="cfg.mappings" :source="source" @changed="load" />
   </div>
 </template>
+
+<style scoped>
+.cfg-kv { margin-bottom: 1rem; }
+</style>

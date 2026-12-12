@@ -105,12 +105,16 @@ const statusLabel: Record<string, string> = {
 
 <template>
   <div>
-    <div class="page-head"><h1>Adaptateurs</h1></div>
-    <p class="lead">
-      SDK F30 : soumission, approbation et installation d’un paquet d’adaptateur.
-      Aucune installation sans approbation ni contrôle de provenance.
-      Guide : <code>docs/adapter-sdk.md</code>.
-    </p>
+    <div class="page-head">
+      <div>
+        <h1>Adaptateurs</h1>
+        <p class="small muted">
+          SDK F30 : soumission, approbation et installation d’un paquet d’adaptateur.
+          Aucune installation sans approbation ni contrôle de provenance.
+          Guide : <code>docs/adapter-sdk.md</code>.
+        </p>
+      </div>
+    </div>
     <div v-if="error" class="banner bad" role="alert" data-testid="adapters-error">{{ error }}</div>
     <div v-if="notice" class="banner ok" role="status" data-testid="adapters-notice">{{ notice }}</div>
 
@@ -134,35 +138,37 @@ const statusLabel: Record<string, string> = {
         </button>
       </div>
       <p class="small muted">Soumettre n’installe rien. L’approbateur doit être distinct du soumetteur.</p>
-      <table data-testid="adapters-table">
-        <thead>
-          <tr>
-            <th scope="col">Paquet</th>
-            <th scope="col">Kind</th>
-            <th scope="col">Statut</th>
-            <th scope="col">Digest</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr
-            v-for="p in packages"
-            :key="p.id"
-            :data-testid="`adapter-${p.slug}-${p.version}`"
-            :class="{ selected: selected?.id === p.id }"
-            tabindex="0"
-            @click="selected = p"
-            @keydown.enter="selected = p"
-          >
-            <td><strong>{{ p.slug }}</strong> @ {{ p.version }}</td>
-            <td>{{ p.kind }}</td>
-            <td><span class="badge" :class="p.status === 'installed' ? 'ok' : 'neutral'">{{ statusLabel[p.status] || p.status }}</span></td>
-            <td class="small muted">{{ p.content_digest?.slice(0, 12) }}…</td>
-          </tr>
-          <tr v-if="!packages.length">
-            <td colspan="4" class="muted">Aucun paquet soumis.</td>
-          </tr>
-        </tbody>
-      </table>
+      <div class="table-scroll">
+        <table data-testid="adapters-table">
+          <thead>
+            <tr>
+              <th scope="col">Paquet</th>
+              <th scope="col">Kind</th>
+              <th scope="col">Statut</th>
+              <th scope="col">Digest</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              v-for="p in packages"
+              :key="p.id"
+              :data-testid="`adapter-${p.slug}-${p.version}`"
+              :class="{ selected: selected?.id === p.id }"
+              tabindex="0"
+              @click="selected = p"
+              @keydown.enter="selected = p"
+            >
+              <td><strong>{{ p.slug }}</strong> @ {{ p.version }}</td>
+              <td>{{ p.kind }}</td>
+              <td><span class="badge" :class="p.status === 'installed' ? 'ok' : 'neutral'">{{ statusLabel[p.status] || p.status }}</span></td>
+              <td class="small muted">{{ p.content_digest?.slice(0, 12) }}…</td>
+            </tr>
+            <tr v-if="!packages.length">
+              <td colspan="4" class="muted">Aucun paquet soumis.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </section>
 
     <section v-if="selected" class="card" aria-labelledby="detail-title" data-testid="adapter-detail">
@@ -217,7 +223,6 @@ const statusLabel: Record<string, string> = {
 </template>
 
 <style scoped>
-.lead { color: var(--muted, #444); margin-bottom: 1rem; max-width: 40rem; }
 .selected td { background: var(--surface-2); }
 .actions { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.75rem; }
 </style>

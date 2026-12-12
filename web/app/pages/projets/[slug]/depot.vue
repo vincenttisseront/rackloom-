@@ -376,13 +376,8 @@ function openFiche() {
 </template>
 
 <style scoped>
-.question { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 1rem; padding: 0.85rem 0; border-top: 1px solid var(--border); }
-.q-label { display: block; font-weight: 500; margin: 0.6rem 0 0.35rem; }
+.question { padding: 0.85rem 0; border-top: 1px solid var(--border); }
 .q-main { min-width: 0; overflow-x: auto; }
-.q-help { background: var(--surface-2); border-radius: var(--radius); padding: 0.6rem 0.8rem; align-self: start; }
-.q-help p { margin: 0 0 0.4rem; }
-.question.wide { grid-template-columns: minmax(0, 1fr); }
-.question.wide .q-help { order: -1; }
 .src { display: block; white-space: nowrap; }
 .choices { border: none; padding: 0; margin: 0; display: grid; gap: 0.4rem; }
 .choice { display: inline-flex; align-items: center; gap: 0.4rem; }
@@ -391,12 +386,10 @@ function openFiche() {
 .file-head { display: flex; gap: 0.5rem; margin-bottom: 0.35rem; }
 .file-input textarea { width: 100%; font-size: 0.85em; }
 .info-list { list-style: none; padding: 0; margin: 0 0 0.75rem; display: grid; gap: 0.35rem; }
-.wizard-actions { margin-top: 1rem; display: flex; justify-content: space-between; }
 .sub { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border); }
 td { overflow-wrap: anywhere; }
 td button { white-space: nowrap; }
 thead th { white-space: nowrap; }
-.table-scroll { overflow-x: auto; }
 @media (max-width: 760px) {
   .question { grid-template-columns: minmax(0, 1fr); }
   .card { overflow-x: auto; }

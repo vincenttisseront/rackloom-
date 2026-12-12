@@ -127,32 +127,34 @@ async function act(action: string) {
           <div v-if="!builds.length" class="muted small" data-testid="images-empty">Aucune version enregistrée.</div>
           <div v-for="b in builds" :key="b.slug">
             <h3>{{ b.title }} <span class="muted small mono">{{ b.slug }}</span></h3>
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">Version</th>
-                  <th scope="col">Statut</th>
-                  <th scope="col">Empreinte</th>
-                  <th scope="col"></th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="v in b.versions" :key="v.version">
-                  <td>
-                    {{ v.version }}
-                    <span v-if="v.simulated" class="badge warn" style="margin-left: 0.4rem">Simulé</span>
-                    <span v-if="v.deprecated" class="badge" style="margin-left: 0.4rem">dépréciée</span>
-                  </td>
-                  <td>{{ STATUS[v.status] || v.status }}</td>
-                  <td class="mono small">{{ v.image_digest ? `${v.image_digest.slice(0, 12)}…` : '—' }}</td>
-                  <td>
-                    <button type="button" :data-testid="`open-${b.slug}-${v.version}`" @click="open(b.slug, v.version)">
-                      Ouvrir
-                    </button>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+            <div class="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Version</th>
+                    <th scope="col">Statut</th>
+                    <th scope="col">Empreinte</th>
+                    <th scope="col"></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="v in b.versions" :key="v.version">
+                    <td>
+                      {{ v.version }}
+                      <span v-if="v.simulated" class="badge warn" style="margin-left: 0.4rem">Simulé</span>
+                      <span v-if="v.deprecated" class="badge" style="margin-left: 0.4rem">dépréciée</span>
+                    </td>
+                    <td>{{ STATUS[v.status] || v.status }}</td>
+                    <td class="mono small">{{ v.image_digest ? `${v.image_digest.slice(0, 12)}…` : '—' }}</td>
+                    <td>
+                      <button type="button" :data-testid="`open-${b.slug}-${v.version}`" @click="open(b.slug, v.version)">
+                        Ouvrir
+                      </button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
           </div>
         </section>
 

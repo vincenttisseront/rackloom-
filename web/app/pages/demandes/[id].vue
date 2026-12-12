@@ -256,12 +256,12 @@ async function syncItsm() {
   <div v-if="change">
     <div class="page-head">
       <div>
-        <div class="crumbs"><NuxtLink :to="`/projets/${change.project.slug}`">{{ change.project.name }}</NuxtLink> › {{ change.ref }}</div>
+        <div class="crumbs"><NuxtLink to="/">Accueil</NuxtLink> › <NuxtLink :to="`/projets/${change.project.slug}`">{{ change.project.name }}</NuxtLink> › {{ change.ref }}</div>
         <h1>{{ change.title }} <StatePill :state="change.state" :label="change.state_label" :service-status="service?.service_status" /></h1>
         <p class="small muted">
           {{ change.kind === 'modify' ? 'Modification de déploiement' : change.kind === 'app_deploy' ? 'Livraison d’application' : change.kind === 'access_apply' ? 'Accès Linux' : 'Création' }} ·
           {{ change.environment ? `${change.project.name} / ${change.environment.name}` : '' }}
-          <span v-if="change.environment?.is_production" class="badge warn">Production</span>
+          <span v-if="change.environment?.is_production" class="badge warn prod-badge">Production</span>
           · demandé par {{ change.created_by }} le {{ dateTime(change.created_at) }}
         </p>
       </div>
@@ -402,16 +402,18 @@ async function syncItsm() {
             <button v-if="deployment.allowed_actions?.some((a: any) => a.action === 'modify')" type="button" :disabled="busy" data-testid="modify" @click="modify">Modifier ce déploiement</button>
           </div>
           <p v-if="!deployment.hosts.length" class="empty">Aucune machine enrôlée pour l'instant.</p>
-          <table v-else>
-            <thead><tr><th scope="col">Machine</th><th scope="col">Déploiement</th><th scope="col">Santé</th></tr></thead>
-            <tbody>
-              <tr v-for="h in deployment.hosts" :key="h.id">
-                <td><NuxtLink :to="`/machines/${h.id}`">{{ h.name }}</NuxtLink></td>
-                <td>{{ h.deployment_state_label || h.deployment_state }}</td>
-                <td><span class="badge" :class="h.health.state === 'healthy' ? 'ok' : h.health.state === 'error' ? 'bad' : 'warn'">{{ h.health.label }}</span></td>
-              </tr>
-            </tbody>
-          </table>
+          <div v-else class="table-scroll">
+            <table>
+              <thead><tr><th scope="col">Machine</th><th scope="col">Déploiement</th><th scope="col">Santé</th></tr></thead>
+              <tbody>
+                <tr v-for="h in deployment.hosts" :key="h.id">
+                  <td><NuxtLink :to="`/machines/${h.id}`">{{ h.name }}</NuxtLink></td>
+                  <td>{{ h.deployment_state_label || h.deployment_state }}</td>
+                  <td><span class="badge" :class="h.health.state === 'healthy' ? 'ok' : h.health.state === 'error' ? 'bad' : 'warn'">{{ h.health.label }}</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
           <div v-if="deployment.service_checks?.length" style="margin-top: 0.75rem">
             <h3>Contrôles de santé</h3>
             <ul class="small">

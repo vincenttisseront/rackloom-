@@ -219,26 +219,28 @@ function projectName(slug: string | null) {
 
     <section class="card" aria-labelledby="users-title" data-testid="users-table">
       <h2 id="users-title">Comptes ({{ users.length }})</h2>
-      <table>
-        <thead><tr><th scope="col">Nom</th><th scope="col">E-mail</th><th scope="col">Origine</th><th scope="col">État</th><th scope="col">Rôles</th></tr></thead>
-        <tbody>
-          <tr v-for="u in users" :key="u.id">
-            <td>{{ u.display_name }} <span v-if="u.is_demo" class="badge neutral">Démo</span></td>
-            <td class="mono small">{{ u.email }}</td>
-            <td class="small" data-testid="user-origin">{{ ORIGIN_LABELS[u.provisioned_by] || 'Local' }}</td>
-            <td class="small">{{ u.status === 'active' ? 'Actif' : u.status === 'disabled' ? 'Désactivé' : u.status }}</td>
-            <td>
-              <ul v-if="u.roles.length" class="roles">
-                <li v-for="b in u.roles" :key="b.id">
-                  <span>{{ ROLE_LABELS[b.role] || b.role }} <span class="muted small">· {{ projectName(b.project) }}</span></span>
-                  <button type="button" class="link" :disabled="busy" @click="revoke(b, u)">Retirer<span class="sr-only"> le rôle {{ ROLE_LABELS[b.role] }} à {{ u.display_name }}</span></button>
-                </li>
-              </ul>
-              <span v-else class="small muted">Aucun rôle : la personne ne voit rien.</span>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th scope="col">Nom</th><th scope="col">E-mail</th><th scope="col">Origine</th><th scope="col">État</th><th scope="col">Rôles</th></tr></thead>
+          <tbody>
+            <tr v-for="u in users" :key="u.id">
+              <td>{{ u.display_name }} <span v-if="u.is_demo" class="badge neutral">Démo</span></td>
+              <td class="mono small">{{ u.email }}</td>
+              <td class="small" data-testid="user-origin">{{ ORIGIN_LABELS[u.provisioned_by] || 'Local' }}</td>
+              <td class="small">{{ u.status === 'active' ? 'Actif' : u.status === 'disabled' ? 'Désactivé' : u.status }}</td>
+              <td>
+                <ul v-if="u.roles.length" class="roles">
+                  <li v-for="b in u.roles" :key="b.id">
+                    <span>{{ ROLE_LABELS[b.role] || b.role }} <span class="muted small">· {{ projectName(b.project) }}</span></span>
+                    <button type="button" class="link" :disabled="busy" @click="revoke(b, u)">Retirer<span class="sr-only"> le rôle {{ ROLE_LABELS[b.role] }} à {{ u.display_name }}</span></button>
+                  </li>
+                </ul>
+                <span v-else class="small muted">Aucun rôle : la personne ne voit rien.</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </section>
   </div>
 </template>

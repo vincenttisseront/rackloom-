@@ -32,19 +32,21 @@ const last = computed(() => trace.value?.submissions?.[trace.value.submissions.l
       <p v-else class="small muted">Pas encore soumise.</p>
       <h3 class="small">Valeurs enregistrées</h3>
       <p v-if="!trace.decisions.length" class="empty">Aucune valeur.</p>
-      <table v-else data-testid="trace-decisions">
-        <thead>
-          <tr><th scope="col">Champ</th><th scope="col">Valeur</th><th scope="col">Proposé par l’IA</th><th scope="col">Origine</th></tr>
-        </thead>
-        <tbody>
-          <tr v-for="d in trace.decisions" :key="d.field">
-            <td class="mono small">{{ d.field }}</td>
-            <td>{{ d.value }}</td>
-            <td>{{ d.proposed }}</td>
-            <td class="small">{{ d.origin }}</td>
-          </tr>
-        </tbody>
-      </table>
+      <div v-else class="table-scroll">
+        <table data-testid="trace-decisions">
+          <thead>
+            <tr><th scope="col">Champ</th><th scope="col">Valeur</th><th scope="col">Proposé par l’IA</th><th scope="col">Origine</th></tr>
+          </thead>
+          <tbody>
+            <tr v-for="d in trace.decisions" :key="d.field">
+              <td class="mono small">{{ d.field }}</td>
+              <td>{{ d.value }}</td>
+              <td>{{ d.proposed }}</td>
+              <td class="small">{{ d.origin }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
       <details v-if="trace.conversation.length" data-testid="trace-conversation">
         <summary class="small">Conversation ({{ trace.conversation.length }} messages)</summary>
         <ul class="small">

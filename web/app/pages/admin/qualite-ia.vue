@@ -124,8 +124,6 @@ const observed = computed(() => {
 </template>
 
 <style scoped>
-.question { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 1rem; }
-.q-main { min-width: 0; }
 .periods { border: 0; margin: 0.25rem 0 0.75rem; padding: 0; display: inline-flex; border: 1px solid var(--border-strong); border-radius: 999px; overflow: hidden; }
 .periods label { padding: 0.3rem 0.8rem; font-size: 0.72rem; cursor: pointer; color: var(--muted); }
 .periods label.on { background: var(--primary-soft); color: var(--primary-text); }
@@ -133,11 +131,7 @@ const observed = computed(() => {
 .sub { font-size: 0.78rem; margin: 0.9rem 0 0.35rem; }
 .codes, .plain { list-style: none; padding: 0; margin: 0; }
 .codes li, .plain li { padding: 0.2rem 0; }
-.table-scroll { overflow-x: auto; }
 .kv { display: grid; grid-template-columns: max-content 1fr; gap: 0.3rem 1rem; margin: 0 0 0.6rem; }
 .kv dt { color: var(--muted); }
 .kv dd { margin: 0; }
-@media (max-width: 720px) {
-  .question { grid-template-columns: minmax(0, 1fr); }
-}
 </style>

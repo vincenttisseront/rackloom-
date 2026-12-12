@@ -119,9 +119,6 @@ const observed = computed(() => {
 </template>
 
 <style scoped>
-.question { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 1rem; }
-.q-main { min-width: 0; }
-.table-scroll { overflow-x: auto; }
 .sub td { border-top: 0; padding-top: 0.1rem; }
 .badge.sim { margin-left: 0.35rem; }
 .meters { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 1rem; margin: 0.75rem 0 1rem; }
@@ -129,7 +126,4 @@ const observed = computed(() => {
 .meter-row p { margin: 0.35rem 0 0; }
 .bar-cell { min-width: 9rem; }
 .bar-cell .meter { margin-bottom: 0.15rem; }
-@media (max-width: 720px) {
-  .question { grid-template-columns: minmax(0, 1fr); }
-}
 </style>

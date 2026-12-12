@@ -31,49 +31,53 @@ function show(v: any): string {
           </span>
           <SimBadge v-if="props.details.capacity.simulated" title="Mesures de capacité simulées" />
         </p>
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">Ressource</th>
-              <th scope="col">Cible</th>
-              <th scope="col">Libre</th>
-              <th scope="col">Besoin</th>
-              <th scope="col">Unité</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="r in props.details.capacity.resources" :key="r.resource">
-              <td>{{ r.resource }}</td>
-              <td>{{ r.target || '—' }}</td>
-              <td>{{ r.free ?? '—' }}</td>
-              <td>{{ r.need ?? '—' }}</td>
-              <td>{{ r.unit }}</td>
-            </tr>
-          </tbody>
-        </table>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Ressource</th>
+                <th scope="col">Cible</th>
+                <th scope="col">Libre</th>
+                <th scope="col">Besoin</th>
+                <th scope="col">Unité</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="r in props.details.capacity.resources" :key="r.resource">
+                <td>{{ r.resource }}</td>
+                <td>{{ r.target || '—' }}</td>
+                <td>{{ r.free ?? '—' }}</td>
+                <td>{{ r.need ?? '—' }}</td>
+                <td>{{ r.unit }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </section>
       <section v-for="g in props.details.groups" :key="g.group">
         <h3>{{ g.label }}</h3>
-        <table>
-          <thead>
-            <tr><th scope="col">Réglage</th><th scope="col">Valeur</th><th scope="col">Provenance</th></tr>
-          </thead>
-          <tbody>
-            <tr v-for="v in g.values" :key="v.pointer">
-              <td><code>{{ v.pointer }}</code></td>
-              <td>
-                {{ v.label || show(v.value) }}
-                <span v-if="v.label && v.label !== show(v.value)" class="muted small mono"> ({{ show(v.value) }})</span>
-                <span v-if="v.applied === false" class="badge neutral" title="Résolu et affiché, non appliqué au lot 1">Non appliqué</span>
-              </td>
-              <td>
-                <ProvenanceBadge :source="v.source" :label="v.source_label" />
-                <span v-if="v.candidates" class="muted small"> · {{ v.candidates }} candidat(s)</span>
-                <div v-if="v.ref" class="muted small mono">{{ v.ref }}</div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr><th scope="col">Réglage</th><th scope="col">Valeur</th><th scope="col">Provenance</th></tr>
+            </thead>
+            <tbody>
+              <tr v-for="v in g.values" :key="v.pointer">
+                <td><code>{{ v.pointer }}</code></td>
+                <td>
+                  {{ v.label || show(v.value) }}
+                  <span v-if="v.label && v.label !== show(v.value)" class="muted small mono"> ({{ show(v.value) }})</span>
+                  <span v-if="v.applied === false" class="badge neutral" title="Résolu et affiché, non appliqué au lot 1">Non appliqué</span>
+                </td>
+                <td>
+                  <ProvenanceBadge :source="v.source" :label="v.source_label" />
+                  <span v-if="v.candidates" class="muted small"> · {{ v.candidates }} candidat(s)</span>
+                  <div v-if="v.ref" class="muted small mono">{{ v.ref }}</div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </section>
       <h3>Étapes simulées</h3>
       <ul>

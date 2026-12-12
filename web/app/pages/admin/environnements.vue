@@ -58,24 +58,26 @@ function envChanged(updated: any) {
         Exigée : une demande de déploiement n’est pas soumise tant qu’un point bloquant de la fiche projet manque.
         Indicative : la grille est affichée sans bloquer. Chaque changement crée une version de la politique.
       </p>
-      <table>
-        <thead>
-          <tr><th scope="col">Projet</th><th scope="col">Environnement</th><th scope="col">Grille</th><th scope="col">Motif</th><th scope="col">Action</th></tr>
-        </thead>
-        <tbody>
-          <tr v-for="e in environments" :key="`ready-${e.id}`" :data-testid="`readiness-policy-${e.project?.slug}-${e.slug}`">
-            <td>{{ e.project?.name }}</td>
-            <td>{{ e.name }} <span v-if="e.is_production" class="badge warn">production</span></td>
-            <td><span class="badge" :class="e.readiness_required ? 'ok' : 'neutral'">{{ e.readiness_required ? 'Exigée' : 'Indicative' }}</span></td>
-            <td><input v-model="reasons[e.id]" type="text" maxlength="500" :aria-label="`Motif pour ${e.name}`" placeholder="Motif"></td>
-            <td>
-              <button type="button" :disabled="busy || !(reasons[e.id] || '').trim()" :data-testid="`toggle-readiness-${e.project?.slug}-${e.slug}`" @click="toggleReadiness(e)">
-                {{ e.readiness_required ? 'Rendre indicative' : 'Exiger' }}
-              </button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr><th scope="col">Projet</th><th scope="col">Environnement</th><th scope="col">Grille</th><th scope="col">Motif</th><th scope="col">Action</th></tr>
+          </thead>
+          <tbody>
+            <tr v-for="e in environments" :key="`ready-${e.id}`" :data-testid="`readiness-policy-${e.project?.slug}-${e.slug}`">
+              <td>{{ e.project?.name }}</td>
+              <td>{{ e.name }} <span v-if="e.is_production" class="badge warn prod-badge">Production</span></td>
+              <td><span class="badge" :class="e.readiness_required ? 'ok' : 'neutral'">{{ e.readiness_required ? 'Exigée' : 'Indicative' }}</span></td>
+              <td><input v-model="reasons[e.id]" type="text" maxlength="500" :aria-label="`Motif pour ${e.name}`" placeholder="Motif"></td>
+              <td>
+                <button type="button" :disabled="busy || !(reasons[e.id] || '').trim()" :data-testid="`toggle-readiness-${e.project?.slug}-${e.slug}`" @click="toggleReadiness(e)">
+                  {{ e.readiness_required ? 'Rendre indicative' : 'Exiger' }}
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </section>
   </div>
 </template>

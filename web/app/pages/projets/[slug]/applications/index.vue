@@ -48,33 +48,35 @@ onMounted(async () => {
 
     <section class="card" aria-labelledby="hosts-title" data-testid="app-hosts">
       <h2 id="hosts-title">Hôtes d’applications par environnement</h2>
-      <table v-if="data">
-        <thead>
-          <tr>
-            <th scope="col">Environnement</th>
-            <th scope="col">Hôtes d’applications</th>
-            <th scope="col">Que faire</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="e in data.environments" :key="e.slug" :data-testid="`app-hosts-${e.slug}`">
-            <th scope="row">{{ e.name }} <span class="small muted">({{ e.kind }})</span></th>
-            <td>
-              <span class="badge" :class="e.hosts ? 'ok' : 'neutral'">{{ e.hosts }}</span>
-            </td>
-            <td class="small">
-              <template v-if="e.hosts">Les livraisons de cet environnement visent cet hôte.</template>
-              <template v-else-if="data.host_template">
-                Demandez d’abord un service
-                <NuxtLink :to="`/projets/${slug}/nouvelle?template=docker-host`">« Hôte d’applications conteneurisées »</NuxtLink>.
-              </template>
-              <template v-else>
-                Non disponible : le template « Hôte d’applications conteneurisées » n’est pas encore publié.
-              </template>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+      <div v-if="data" class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Environnement</th>
+              <th scope="col">Hôtes d’applications</th>
+              <th scope="col">Que faire</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="e in data.environments" :key="e.slug" :data-testid="`app-hosts-${e.slug}`">
+              <th scope="row">{{ e.name }} <span class="small muted">({{ e.kind }})</span></th>
+              <td>
+                <span class="badge" :class="e.hosts ? 'ok' : 'neutral'">{{ e.hosts }}</span>
+              </td>
+              <td class="small">
+                <template v-if="e.hosts">Les livraisons de cet environnement visent cet hôte.</template>
+                <template v-else-if="data.host_template">
+                  Demandez d’abord un service
+                  <NuxtLink :to="`/projets/${slug}/nouvelle?template=docker-host`">« Hôte d’applications conteneurisées »</NuxtLink>.
+                </template>
+                <template v-else>
+                  Non disponible : le template « Hôte d’applications conteneurisées » n’est pas encore publié.
+                </template>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </section>
 
     <section class="card" aria-labelledby="apps-title" data-testid="apps-table">
@@ -124,6 +126,5 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.table-scroll { overflow-x: auto; }
 td { overflow-wrap: anywhere; }
 </style>
