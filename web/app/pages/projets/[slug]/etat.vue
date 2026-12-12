@@ -136,12 +136,12 @@ function machines(s: any) {
         <div class="q-main">
           <h2 id="fleet-sum-title">En bref</h2>
           <div v-if="counts" class="sum" data-testid="fleet-summary">
-            <div class="sum-item"><span class="n">{{ state.servers.length }}</span><span class="small muted">serveur(s)</span></div>
-            <div class="sum-item"><span class="n">{{ state.infra.length }}</span><span class="small muted">hôte(s) d’applications</span></div>
-            <div class="sum-item"><span class="n">{{ state.apps.length }}</span><span class="small muted">application(s) livrée(s)</span></div>
-            <div class="sum-item" :class="{ bad: counts.drift }"><span class="n">{{ counts.drift }}</span><span class="small muted">écart(s)</span></div>
-            <div class="sum-item" :class="{ warn: counts.updates }"><span class="n">{{ counts.updates }}</span><span class="small muted">mise(s) à jour disponible(s)</span></div>
-            <div class="sum-item"><span class="n">{{ counts.auto }}</span><span class="small muted">en automatique</span></div>
+            <div class="sum-item"><span class="n">{{ state.servers.length }}</span><span class="l">serveur(s)</span></div>
+            <div class="sum-item"><span class="n">{{ state.infra.length }}</span><span class="l">hôte(s) d’applications</span></div>
+            <div class="sum-item"><span class="n">{{ state.apps.length }}</span><span class="l">application(s) livrée(s)</span></div>
+            <div class="sum-item" :class="{ bad: counts.drift }"><span class="n">{{ counts.drift }}</span><span class="l">écart(s)</span></div>
+            <div class="sum-item" :class="{ warn: counts.updates }"><span class="n">{{ counts.updates }}</span><span class="l">mise(s) à jour disponible(s)</span></div>
+            <div class="sum-item"><span class="n">{{ counts.auto }}</span><span class="l">en automatique</span></div>
           </div>
           <div class="checks" data-testid="fleet-checks">
             <h3>Vérification continue</h3>
@@ -354,11 +354,6 @@ function machines(s: any) {
 .q-label { display: block; font-weight: 500; margin: 0.6rem 0 0.35rem; }
 .q-main { min-width: 0; }
 .table-scroll { overflow-x: auto; }
-.sum { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 0.6rem; margin: 0.5rem 0 1rem; }
-.sum-item { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); padding: 0.6rem 0.75rem; display: flex; flex-direction: column; gap: 0.15rem; }
-.sum-item .n { font-size: 1.35rem; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
-.sum-item.bad { border-color: var(--bad-line); background: var(--bad-soft); }
-.sum-item.warn { border-color: var(--warn-line); background: var(--warn-soft); }
 .checks { border-top: 1px solid var(--border); padding-top: 0.75rem; }
 .checks h3 { margin: 0 0 0.25rem; }
 .row3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; }
