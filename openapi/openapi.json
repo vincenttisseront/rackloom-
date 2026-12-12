@@ -3286,6 +3286,236 @@
         ]
       }
     },
+    "/api/v1/admin/notification-channels": {
+      "get": {
+        "description": "Canaux configurés (mode, destination, secret « défini »), envois des 7 derniers jours par état.",
+        "operationId": "channel_list_api_v1_admin_notification_channels_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Channel List Api V1 Admin Notification Channels Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Channel List",
+        "tags": [
+          "notifications Teams, Slack, e-mail"
+        ]
+      },
+      "post": {
+        "description": "Ajoute un canal Teams, Slack ou e-mail (simulé par défaut en démonstration).",
+        "operationId": "channel_create_api_v1_admin_notification_channels_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Channel Create Api V1 Admin Notification Channels Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Channel Create",
+        "tags": [
+          "notifications Teams, Slack, e-mail"
+        ]
+      }
+    },
+    "/api/v1/admin/notification-channels/{channel_id}": {
+      "put": {
+        "description": "Nom, activation et, pour l'e-mail, relais SMTP (STARTTLS ou TLS, jamais en clair).",
+        "operationId": "channel_update_api_v1_admin_notification_channels__channel_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "channel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Channel Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Channel Update Api V1 Admin Notification Channels  Channel Id  Put",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Channel Update",
+        "tags": [
+          "notifications Teams, Slack, e-mail"
+        ]
+      }
+    },
+    "/api/v1/admin/notification-channels/{channel_id}/secret": {
+      "put": {
+        "description": "Adresse du webhook ou mot de passe SMTP : scellé, jamais réaffiché (réauthentification requise).",
+        "operationId": "channel_secret_api_v1_admin_notification_channels__channel_id__secret_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "channel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Channel Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Channel Secret Api V1 Admin Notification Channels  Channel Id  Secret Put",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Channel Secret",
+        "tags": [
+          "notifications Teams, Slack, e-mail"
+        ]
+      }
+    },
+    "/api/v1/admin/notification-channels/{channel_id}/test": {
+      "post": {
+        "description": "Met en file un message d'essai (à votre adresse pour l'e-mail) ; le worker l'expédie.",
+        "operationId": "channel_test_api_v1_admin_notification_channels__channel_id__test_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "channel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Channel Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Channel Test Api V1 Admin Notification Channels  Channel Id  Test Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Channel Test",
+        "tags": [
+          "notifications Teams, Slack, e-mail"
+        ]
+      }
+    },
     "/api/v1/admin/offline-bundles": {
       "get": {
         "description": "F17 : lots inspectés / importés pour sites déconnectés.",
@@ -11315,6 +11545,74 @@
         ]
       }
     },
+    "/api/v1/me/notification-preferences": {
+      "get": {
+        "description": "Vos envois par e-mail (adresse masquée) ; non disponible sans canal e-mail.",
+        "operationId": "my_preferences_api_v1_me_notification_preferences_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response My Preferences Api V1 Me Notification Preferences Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "My Preferences",
+        "tags": [
+          "notifications Teams, Slack, e-mail"
+        ]
+      },
+      "put": {
+        "description": "Catégories reçues par e-mail pour vos projets.",
+        "operationId": "my_preferences_set_api_v1_me_notification_preferences_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response My Preferences Set Api V1 Me Notification Preferences Put",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "My Preferences Set",
+        "tags": [
+          "notifications Teams, Slack, e-mail"
+        ]
+      }
+    },
     "/api/v1/notifications": {
       "get": {
         "operationId": "list_notifications_api_v1_notifications_get",
@@ -15444,6 +15742,163 @@
         ]
       }
     },
+    "/api/v1/projects/{project}/notifications": {
+      "get": {
+        "description": "Règles de diffusion du projet vers Teams ou Slack, et derniers messages envoyés.",
+        "operationId": "project_routes_api_v1_projects__project__notifications_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Project Routes Api V1 Projects  Project  Notifications Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Project Routes",
+        "tags": [
+          "notifications Teams, Slack, e-mail"
+        ]
+      }
+    },
+    "/api/v1/projects/{project}/notifications/routes": {
+      "post": {
+        "description": "Envoie les catégories choisies du projet vers un canal Teams ou Slack (opérateur ou admin du projet).",
+        "operationId": "project_route_add_api_v1_projects__project__notifications_routes_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Project Route Add Api V1 Projects  Project  Notifications Routes Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Project Route Add",
+        "tags": [
+          "notifications Teams, Slack, e-mail"
+        ]
+      }
+    },
+    "/api/v1/projects/{project}/notifications/routes/{route_id}/revoke": {
+      "post": {
+        "description": "Retire une règle de diffusion.",
+        "operationId": "project_route_revoke_api_v1_projects__project__notifications_routes__route_id__revoke_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "route_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Route Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Project Route Revoke Api V1 Projects  Project  Notifications Routes  Route Id  Revoke Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Project Route Revoke",
+        "tags": [
+          "notifications Teams, Slack, e-mail"
+        ]
+      }
+    },
     "/api/v1/projects/{project}/patch-campaigns": {
       "get": {
         "description": "F19 : campagnes de patch du projet.",
@@ -17683,6 +18138,52 @@
         "summary": "Scim Patch User",
         "tags": [
           "scim"
+        ]
+      }
+    },
+    "/api/v1/search": {
+      "get": {
+        "description": "Projets, demandes (CHG-0012 ou titre), machines et applications de vos projets.",
+        "operationId": "search_all_api_v1_search_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "title": "Q",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Search All Api V1 Search Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Search All",
+        "tags": [
+          "recherche"
         ]
       }
     },

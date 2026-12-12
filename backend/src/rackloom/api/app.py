@@ -26,6 +26,7 @@ from . import (
     routes_auth,
     routes_blueprints,
     routes_changes,
+    routes_channels,
     routes_chat,
     routes_ci,
     routes_ci_oidc,
@@ -47,6 +48,7 @@ from . import (
     routes_runners,
     routes_safety,
     routes_schedule,
+    routes_search,
     routes_studio,
     routes_telemetry,
 )
@@ -184,6 +186,8 @@ def create_app() -> FastAPI:
         routes_fleet,
         routes_insights,
         routes_reports,
+        routes_search,
+        routes_channels,
     ):
         app.include_router(module.router, prefix=PREFIX)
     app.include_router(routes_identity_audit.scim_router, prefix=PREFIX)

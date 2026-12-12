@@ -238,6 +238,19 @@ WIZARDS: dict[str, dict[str, Any]] = {
         "scope": "project",
         "steps": {"lecture": {"title": "Lire le rapport", "fields": {}}},
     },
+    "canal": {
+        "label": "Canal de notification",
+        "scope": "admin",
+        "steps": {
+            "type": {"title": "Type et nom", "fields": {"title": "text120"}},
+            "reglages": {"title": "Destination et essai", "fields": {}},
+        },
+    },
+    "diffusion": {
+        "label": "Diffusion du projet",
+        "scope": "project",
+        "steps": {"regles": {"title": "Ce qui part vers Teams ou Slack", "fields": {}}},
+    },
     "etat": {
         "label": "État et mises à jour",
         "scope": "project",

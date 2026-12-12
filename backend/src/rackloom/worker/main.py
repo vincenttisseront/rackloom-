@@ -242,6 +242,17 @@ class Worker:
                         log.exception("rapports : tour en erreur")
             except Exception:  # noqa: BLE001
                 log.exception("faucheuse en erreur")
+            # ADR-0023 (vague 6a) : messages Teams, Slack et e-mail. Préparation en transaction, expédition
+            # hors transaction (invariant 15).
+            try:
+                from ..channels import send as channel_send
+
+                with transaction() as conn:
+                    channel_send.recover(conn)
+                    channel_send.fan_out(conn)
+                channel_send.deliver(transaction)
+            except Exception:  # noqa: BLE001
+                log.exception("notifications : tour en erreur")
 
     def _expire_plans(self, conn) -> None:
         rows = conn.execute(

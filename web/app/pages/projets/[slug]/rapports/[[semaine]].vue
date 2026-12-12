@@ -45,14 +45,15 @@ onMounted(async () => {
 })
 watch(week, loadReport)
 
-async function toggle(enabled: boolean) {
+async function toggle(enabled: boolean, channel: 'app' | 'email' = 'app') {
   busy.value = true
   error.value = null
   notice.value = null
   try {
-    const sub = await api.put(`/projects/${slug.value}/reports/subscription`, { channel: 'app', enabled })
+    const sub = await api.put(`/projects/${slug.value}/reports/subscription`, { channel, enabled })
     listing.value.subscription = sub
-    notice.value = enabled ? 'Abonnement enregistré : le rapport vous sera signalé dans Rackloom chaque lundi.' : 'Abonnement retiré.'
+    const where = channel === 'email' ? 'par e-mail' : 'dans Rackloom'
+    notice.value = enabled ? `Abonnement enregistré : le rapport vous sera envoyé ${where} chaque lundi.` : 'Abonnement retiré.'
   } catch (e) {
     error.value = errorText(e)
   } finally {
@@ -86,7 +87,11 @@ const observed = computed(() => (report.value?.changes.failed ? ['report_failed'
           <input type="checkbox" :checked="listing.subscription.app" :disabled="busy" data-testid="report-subscribe" @change="toggle(($event.target as HTMLInputElement).checked)">
           Me le signaler dans Rackloom chaque lundi
         </label>
-        <p class="small muted">Par e-mail : <span class="badge neutral" data-testid="report-email">non disponible</span> {{ listing.subscription.email.label.replace(/^non disponible : /, '') }}.</p>
+        <label v-if="listing.subscription.email.available" class="check">
+          <input type="checkbox" :checked="listing.subscription.email.enabled" :disabled="busy" data-testid="report-email-subscribe" @change="toggle(($event.target as HTMLInputElement).checked, 'email')">
+          Me l’envoyer aussi par e-mail <span v-if="listing.subscription.email.simulated" class="badge sim">Simulé</span>
+        </label>
+        <p v-else class="small muted">Par e-mail : <span class="badge neutral" data-testid="report-email">non disponible</span> {{ listing.subscription.email.label.replace(/^non disponible : /, '') }}.</p>
         <h3 class="sub">Semaines</h3>
         <ul class="weeks" data-testid="report-weeks">
           <li>

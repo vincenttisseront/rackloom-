@@ -13,7 +13,7 @@ from typing import Any
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from .. import audit, clock, notifications, projects
+from .. import audit, channels, clock, events, notifications, projects
 from ..db import Conn, Jsonb
 from ..errors import ApiError, not_found
 from ..identity.authz import Principal, load_bindings, require_project
@@ -156,17 +156,28 @@ def compose(conn: Conn, project: dict[str, Any], week_start: date, *, until: dat
 # --- Abonnements -------------------------------------------------------------------------------------
 
 
-def subscription(conn: Conn, user_id: UUID, project_id: UUID) -> dict[str, Any]:
-    row = conn.execute(
-        "SELECT * FROM report_subscriptions WHERE user_id = %s AND project_id = %s AND channel = 'app' "
+def _latest(conn: Conn, user_id: UUID, project_id: UUID, channel: str) -> dict[str, Any] | None:
+    row: dict[str, Any] | None = conn.execute(
+        "SELECT * FROM report_subscriptions WHERE user_id = %s AND project_id = %s AND channel = %s "
         "ORDER BY created_at DESC, id DESC LIMIT 1",
-        (user_id, project_id),
+        (user_id, project_id, channel),
     ).fetchone()
+    return row
+
+
+def subscription(conn: Conn, user_id: UUID, project_id: UUID) -> dict[str, Any]:
+    app = _latest(conn, user_id, project_id, "app")
+    mail = _latest(conn, user_id, project_id, "email")
+    channel = channels.email_channel(conn)
     return {
-        "app": bool(row and row["enabled"]),
-        "email": {"available": False, "label": "non disponible : l'envoi par e-mail arrive avec les canaux de "
-                  "notification"},
-        "since": row["created_at"].isoformat() if row else None,
+        "app": bool(app and app["enabled"]),
+        "email": {
+            "available": channel is not None,
+            "enabled": bool(mail and mail["enabled"]) and channel is not None,
+            "simulated": bool(channel and channel["mode"] == "simulated"),
+            "label": None if channel else "non disponible : aucun canal e-mail configuré par l'administrateur",
+        },
+        "since": app["created_at"].isoformat() if app else None,
     }
 
 
@@ -178,8 +189,8 @@ def set_subscription(conn: Conn, principal: Principal, project: dict[str, Any], 
     channel = body.get("channel", "app")
     if channel not in CHANNELS:
         raise ApiError(422, "invalid_channel", "canal attendu : app ou email", field="/channel")
-    if channel == "email":
-        raise ApiError(422, "channel_unavailable", "l'envoi par e-mail n'est pas encore disponible",
+    if channel == "email" and body.get("enabled") is True and channels.email_channel(conn) is None:
+        raise ApiError(422, "channel_unavailable", "aucun canal e-mail configuré : l'envoi n'est pas disponible",
                        field="/channel")
     enabled = body.get("enabled")
     if not isinstance(enabled, bool):
@@ -232,6 +243,10 @@ def generate(conn: Conn, project: dict[str, Any], week_start: date, *, source: s
     ).fetchone()
     if row is None:
         return None
+    # Les canaux Teams, Slack et e-mail suivent le journal d'événements (vague 6a).
+    events.emit(conn, type="report.weekly", source="system", project_id=project["id"],
+                data={"week_start": week_start.isoformat(), "week_label": week_start.strftime("%d/%m/%Y")},
+                dedupe_key=f"report.weekly:{project['id']}:{week_start.isoformat()}")
     for user_id in _subscribers(conn, project["id"]):
         notifications.notify_user(
             conn,

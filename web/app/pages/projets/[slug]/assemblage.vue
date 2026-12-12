@@ -89,6 +89,12 @@ onMounted(async () => {
       prefillFrom.value = pre.from || 'un modèle de projet'
       return
     }
+    // ADR-0023 (vague 6a) : une phrase tapée dans la recherche ⌘K devient le point de départ.
+    if (pre?.values?.sentence && data.value?.can_edit) {
+      sentence.value = String(pre.values.sentence).slice(0, 500)
+      prefillFrom.value = pre.from || 'la recherche'
+      return
+    }
     await draft.check()
   } catch (e) {
     error.value = errorText(e)

@@ -283,10 +283,10 @@ visuelle.
 | EV14 | Capacité CPU, mémoire, disque par projet, alerte de saturation | 5a | testé localement (inventaire simulé) |
 | EV15 | Qualité des propositions de l'IA | 5b | testé localement (`/admin/qualite-ia`, comptes seulement) |
 | EV16 | Délai de bout en bout | 5a | testé localement |
-| EV17 | Rapport hebdomadaire par e-mail | 5b | testé localement dans Rackloom ; e-mail « non disponible » (vague 6) |
-| EV18 | Recherche globale ⌘K | 6 | à faire |
-| EV19 | Notifications Teams, Slack, e-mail | 6 | à faire |
-| EV20 | Rotation guidée des secrets | 6 | à faire |
+| EV17 | Rapport hebdomadaire par e-mail | 5b, 6a | testé localement (dans Rackloom ; e-mail par relais SMTP local) |
+| EV18 | Recherche globale ⌘K | 6a | testé localement |
+| EV19 | Notifications Teams, Slack, e-mail | 6a | testé localement (transport de test, relais SMTP local) ; vrais services non vérifiés |
+| EV20 | Rotation guidée des secrets | 6b | à faire |
 | EV21 | État des serveurs et conteneurs d'infrastructure (Traefik…) | 4b | testé localement (observations simulées) |
 | EV22 | Mises à jour de conteneurs automatiques (demande ouverte seule) ou manuelles | 4b | testé localement |
 
