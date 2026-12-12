@@ -50,8 +50,12 @@ def _field_of(target: str, field: str) -> str:
     return field
 
 
-def check(raw: Any) -> dict[str, Any]:
-    """Valide la structure, la couverture des champs requis et rejoue les scénarios."""
+def check(raw: Any, *, strict: bool = True) -> dict[str, Any]:
+    """Valide la structure, la couverture des champs requis et rejoue les scénarios.
+
+    `strict=False` (versions antérieures à la dernière d'une suite d'accompagnement) n'exige pas la
+    couverture des assistants ajoutés depuis.
+    """
     if not isinstance(raw, dict) or raw.get("schema") != SCHEMA:
         raise SuiteInvalid(f"schéma {SCHEMA} attendu")
     for key in ("slug", "version", "title", "target", "steps"):
@@ -63,7 +67,7 @@ def check(raw: Any) -> dict[str, Any]:
     if target == "wizard_coach":
         from ..coach import check_suite
 
-        coached = check_suite(raw)
+        coached = check_suite(raw, strict=strict)
         body = {
             "title": raw["title"],
             "description": raw.get("description", ""),
@@ -126,11 +130,17 @@ def load_catalog(conn: Conn, catalog_dir: Path) -> dict[str, int]:
     counts = {"loaded": 0, "unchanged": 0}
     if not root.is_dir():
         return counts
-    for path in sorted(root.glob("*/*/suite.yaml")):
+    paths = sorted(root.glob("*/*/suite.yaml"))
+    newest: dict[str, str] = {}
+    for path in paths:
+        slug, version = path.parent.parent.name, path.parent.name
+        if slug not in newest or _semver_key(version) > _semver_key(newest[slug]):
+            newest[slug] = version
+    for path in paths:
         with path.open(encoding="utf-8") as fh:
             raw = yaml.safe_load(fh)
         try:
-            suite = check(raw)
+            suite = check(raw, strict=newest.get(path.parent.parent.name) == path.parent.name)
         except SuiteInvalid as exc:
             raise SuiteInvalid(f"{path.parent.parent.name}/{path.parent.name} : {exc}") from exc
         dig = digest({"slug": suite["slug"], "version": suite["version"], "body": suite["body"]})

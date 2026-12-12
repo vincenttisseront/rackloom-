@@ -70,8 +70,13 @@ def test_validation_en_direct(kind, value, ok, code, fix):
         assert r["fix"] == fix
 
 
+def _latest_suite_path() -> Path:
+    paths = (ROOT / "catalog/prompts/accompagnement-etapes").glob("*/suite.yaml")
+    return max(paths, key=lambda p: tuple(int(x) for x in p.parent.name.split(".")))
+
+
 def test_suite_d_accompagnement_couvre_chaque_etape_et_rejoue_ses_scenarios():
-    raw = yaml.safe_load((ROOT / "catalog/prompts/accompagnement-etapes/1.0.0/suite.yaml").read_text())
+    raw = yaml.safe_load(_latest_suite_path().read_text())
     suite = suites.check(raw)
     ids = {s["id"] for s in suite["body"]["steps"]}
     assert ids == {f"{w}/{s}" for w, d in WIZARDS.items() for s in d["steps"]}
@@ -85,6 +90,25 @@ def test_suite_d_accompagnement_couvre_chaque_etape_et_rejoue_ses_scenarios():
     technical = {**raw, "steps": [{**raw["steps"][0], "guidance": "Choisir le VLAN 12"}, *raw["steps"][1:]]}
     with pytest.raises(suites.SuiteInvalid, match="valeur technique"):
         suites.check(technical)
+
+
+def test_une_version_anterieure_reste_chargee_sans_couvrir_les_assistants_ajoutes(conn, tmp_path):
+    raw = yaml.safe_load(_latest_suite_path().read_text())
+    root = tmp_path / "prompts" / "accompagnement-test"
+    old = {**raw, "slug": "accompagnement-test", "version": "1.0.0", "steps": raw["steps"][1:]}
+    new = {**raw, "slug": "accompagnement-test", "version": "1.0.1"}
+    for body in (old, new):
+        (root / body["version"]).mkdir(parents=True)
+        (root / body["version"] / "suite.yaml").write_text(yaml.safe_dump(body, allow_unicode=True))
+    assert suites.load_catalog(conn, tmp_path)["loaded"] == 2
+    # Le corps ne dépend que du fichier : recharger donne la même empreinte.
+    assert suites.load_catalog(conn, tmp_path) == {"loaded": 0, "unchanged": 2}
+    (root / "1.0.1" / "suite.yaml").unlink()
+    (root / "1.0.1").rmdir()
+    (root / "0.9.0").mkdir()
+    (root / "0.9.0" / "suite.yaml").write_text(yaml.safe_dump({**old, "version": "0.9.0"}, allow_unicode=True))
+    with pytest.raises(suites.SuiteInvalid, match="sans accompagnement"):
+        suites.load_catalog(conn, tmp_path)
 
 
 # --- Accompagnement par l'API ---------------------------------------------------------------------

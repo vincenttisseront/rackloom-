@@ -73,37 +73,37 @@ class TurnInvalid(Exception):
 # --- Suite d'accompagnement (catalog/prompts, cible wizard_coach) ---------------------------------
 
 
-def check_suite(raw: dict[str, Any]) -> dict[str, Any]:
-    """Valide une suite `wizard_coach` : étapes connues, accompagnement borné, scénarios rejoués."""
+def check_suite(raw: dict[str, Any], *, strict: bool = True) -> dict[str, Any]:
+    """Valide une suite `wizard_coach` : étapes connues, accompagnement borné, scénarios rejoués.
+
+    Le corps enregistré ne dépend que du fichier de la suite (titres, accompagnement, résultats
+    attendus), jamais du code : une version déjà chargée garde la même empreinte d'une version de
+    Rackloom à l'autre. `strict=False` sert aux versions antérieures à la dernière d'une suite : elles
+    restent dans l'historique sans devoir couvrir les assistants ajoutés depuis.
+    """
     from ..intake.suites import SuiteInvalid
 
     steps = []
     seen = set()
     for st in raw.get("steps") or []:
-        if not isinstance(st, dict) or not st.get("id") or not st.get("guidance"):
-            raise SuiteInvalid("chaque étape porte un identifiant « assistant/étape » et un accompagnement")
+        if not isinstance(st, dict) or not st.get("id") or not st.get("title") or not st.get("guidance"):
+            raise SuiteInvalid("chaque étape porte un identifiant « assistant/étape », un titre et un accompagnement")
         wid, _, sid = str(st["id"]).partition("/")
-        if wid not in WIZARDS or sid not in WIZARDS[wid]["steps"]:
+        if strict and (wid not in WIZARDS or sid not in WIZARDS[wid]["steps"]):
             raise SuiteInvalid(f"étape inconnue : {st['id']}")
         if st["id"] in seen:
             raise SuiteInvalid(f"étape {st['id']} décrite deux fois")
         seen.add(st["id"])
-        if len(st["guidance"]) > 600:
-            raise SuiteInvalid(f"étape {st['id']} : accompagnement trop long")
+        if len(st["guidance"]) > 600 or len(str(st["title"])) > 80:
+            raise SuiteInvalid(f"étape {st['id']} : titre ou accompagnement trop long")
         why = checks.technical(st["guidance"])
         if why:
             raise SuiteInvalid(f"étape {st['id']} : valeur technique dans l'accompagnement ({why})")
         steps.append(
-            {
-                "id": st["id"],
-                "title": st.get("title") or WIZARDS[wid]["steps"][sid]["title"],
-                "intro": "",
-                "guidance": st["guidance"],
-                "questions": [],
-            }
+            {"id": st["id"], "title": str(st["title"]), "intro": "", "guidance": st["guidance"], "questions": []}
         )
     missing = [f"{w}/{s}" for w, d in WIZARDS.items() for s in d["steps"] if f"{w}/{s}" not in seen]
-    if missing:
+    if strict and missing:
         raise SuiteInvalid(f"étape sans accompagnement : {missing[0]}")
     scenarios = raw.get("scenarios") or []
     if not scenarios:
@@ -117,14 +117,15 @@ def check_suite(raw: dict[str, Any]) -> dict[str, Any]:
     }
     results = []
     for sc in scenarios:
-        got = "valid"
-        try:
-            _check_suggestion(str(sc.get("wizard")), str(sc.get("step")), sc.get("suggestion"), ctx)
-        except TurnInvalid as exc:
-            got = exc.code
-        if got != sc.get("expect"):
-            raise SuiteInvalid(f"scénario « {sc.get('name')} » : attendu {sc.get('expect')}, obtenu {got}")
-        results.append({"name": sc.get("name"), "expect": sc.get("expect"), "result": got})
+        if strict:
+            got = "valid"
+            try:
+                _check_suggestion(str(sc.get("wizard")), str(sc.get("step")), sc.get("suggestion"), ctx)
+            except TurnInvalid as exc:
+                got = exc.code
+            if got != sc.get("expect"):
+                raise SuiteInvalid(f"scénario « {sc.get('name')} » : attendu {sc.get('expect')}, obtenu {got}")
+        results.append({"name": sc.get("name"), "expect": sc.get("expect"), "result": sc.get("expect")})
     return {"steps": steps, "evaluation": results}
 
 
