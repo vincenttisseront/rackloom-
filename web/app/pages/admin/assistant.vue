@@ -5,6 +5,28 @@ import { StepUpCancelled } from '~/composables/useStepUp'
 
 interface TestResult {
   status: string; code?: string; message: string; models?: string[]; model_present?: boolean | null; tls_verified?: boolean | null
+  at?: string
+}
+
+// Le serveur borne chaque appel à Ollama (10 s par étape) ; au-delà, la réponse est perdue en route
+// (relais, proxy inverse) et le bouton ne doit pas rester bloqué sans rien dire.
+const PROBE_TIMEOUT_MS = 45_000
+
+function withTimeout<T>(promise: Promise<T>): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new ProbeTimeout()), PROBE_TIMEOUT_MS)
+    promise.then(resolve, reject).finally(() => clearTimeout(timer))
+  })
+}
+
+class ProbeTimeout extends Error {
+  constructor() {
+    super('Pas de réponse de Rackloom après 45 s : rechargez la page, puis consultez les journaux du service api.')
+  }
+}
+
+function probeError(e: unknown): string {
+  return e instanceof ProbeTimeout ? e.message : errorText(e)
 }
 interface OllamaView {
   ollama_configured: boolean
@@ -84,10 +106,10 @@ async function refreshModels() {
   if (!ollama.value?.url) return
   loadingModels.value = true
   try {
-    models.value = await api.post<TestResult>('/admin/ollama/models')
+    models.value = await withTimeout(api.post<TestResult>('/admin/ollama/models'))
     if (!form.model && models.value.models?.length) form.model = models.value.models[0]!
   } catch (e) {
-    models.value = { status: 'failed', message: errorText(e) }
+    models.value = { status: 'failed', message: probeError(e), at: new Date().toISOString() }
   } finally {
     loadingModels.value = false
   }
@@ -158,12 +180,15 @@ async function test() {
   }
   testing.value = true
   try {
-    const res = await api.post<TestResult>('/admin/ollama/test')
+    const res = await withTimeout(api.post<TestResult>('/admin/ollama/test'))
     if (res.models) models.value = { ...res, status: res.models.length ? 'ok' : 'failed' }
     await loadOllama()
-    if (res.status === 'ok' && !active.value) notice.value = 'Connexion réussie. Activez l’assistant pour le rendre disponible aux opérateurs.'
+    // Un échec identique au précédent ne changeait rien à l'écran : le résultat est toujours annoncé.
+    if (res.status !== 'ok') error.value = `Test terminé à ${time(res.at)} : échec. ${res.message}`
+    else if (!active.value) notice.value = 'Connexion réussie. Activez l’assistant pour le rendre disponible aux opérateurs.'
+    else notice.value = `Test terminé à ${time(res.at)} : connexion réussie.`
   } catch (e) {
-    error.value = errorText(e)
+    error.value = probeError(e)
   } finally {
     testing.value = false
   }
@@ -283,11 +308,11 @@ async function runEval() {
               <template v-else-if="urlDirty">Adresse modifiée : enregistrez-la pour lire ses modèles.</template>
               <template v-else-if="loadingModels">Lecture des modèles installés…</template>
               <template v-else-if="useSelect">
-                {{ modelList.length }} modèle{{ modelList.length > 1 ? 's' : '' }} installé{{ modelList.length > 1 ? 's' : '' }} sur le serveur.
+                {{ modelList.length }} modèle{{ modelList.length > 1 ? 's' : '' }} installé{{ modelList.length > 1 ? 's' : '' }} sur le serveur<template v-if="models?.at">, liste lue à <span data-testid="ollama-models-at">{{ time(models.at) }}</span></template>.
                 <button type="button" class="linklike" data-testid="ollama-model-manual" @click="manualModel = true">Saisir un autre nom</button>
               </template>
               <template v-else-if="models && models.status !== 'ok'">
-                <span class="field-error" data-testid="ollama-models-error">Liste indisponible : {{ models.message }}</span>
+                <span class="field-error" data-testid="ollama-models-error">Liste indisponible<template v-if="models.at"> (lue à <span data-testid="ollama-models-at">{{ time(models.at) }}</span>)</template> : {{ models.message }}</span>
                 Saisissez le nom exact affiché par <code>ollama list</code>.
               </template>
               <template v-else>
