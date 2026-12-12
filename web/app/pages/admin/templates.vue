@@ -117,10 +117,10 @@ async function act(action: string) {
           <ul class="small">
             <li v-for="(i, k) in selected.contract.inputs" :key="k">{{ i.label }} <span class="muted mono">({{ k }}, {{ i.type }})</span></li>
           </ul>
-          <h3>Composants</h3>
-          <ul class="small">
-            <li v-for="c in selected.components" :key="c.slug">{{ c.title }} {{ c.version }} — {{ STATUS[c.status] || c.status }} — vérification : {{ VERIF[c.verification_level] || c.verification_level }}<template v-if="c.evidence"> ({{ c.evidence.count }} preuve(s))</template></li>
-          </ul>
+          <h3>Composants <span class="small muted">(dans l’ordre d’installation déduit des dépendances)</span></h3>
+          <ol class="small" data-testid="template-install-order">
+            <li v-for="c in selected.components" :key="c.slug">{{ c.title }} {{ c.version }}<template v-if="c.after?.length"> (après {{ c.after.join(', ') }})</template> — {{ STATUS[c.status] || c.status }} — vérification : {{ VERIF[c.verification_level] || c.verification_level }}<template v-if="c.evidence"> ({{ c.evidence.count }} preuve(s))</template></li>
+          </ol>
           <h3>Contrôles de santé</h3>
           <ul class="small"><li v-for="(h, i) in selected.contract.health_checks" :key="i">{{ h.type }} <span class="muted mono">{{ h.package || h.unit || `:${h.port}${h.path}` }}</span></li></ul>
           <h3>Environnements</h3>

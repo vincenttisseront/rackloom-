@@ -59,8 +59,13 @@ const renderedLabel = computed(() => (props.plan.access_apply ? 'Accès Linux' :
     <details class="panel">
       <summary>Contrat Ansible</summary>
       <div class="panel-body">
+        <p class="small muted" data-testid="install-order">
+          Ordre d’installation déduit des dépendances entre composants :
+          {{ props.plan.ansible.components.map((c: any) => c.title).join(' → ') }}.
+        </p>
         <div v-for="c in props.plan.ansible.components" :key="c.slug">
-          <h3>{{ c.title }} {{ c.version }} <span class="muted small mono">{{ c.role }}</span></h3>
+          <h3>{{ c.position ? `${c.position}. ` : '' }}{{ c.title }} {{ c.version }} <span class="muted small mono">{{ c.role }}</span></h3>
+          <p v-if="c.after?.length" class="small">Installé après : {{ c.after.map((a: any) => a.title).join(', ') }}</p>
           <dl class="kv small">
             <dt>Paquets</dt><dd>{{ c.packages.join(', ') || '—' }}</dd>
             <dt>Services</dt><dd>{{ c.services.map((s: any) => `${s.unit} (${s.state})`).join(', ') || '—' }}</dd>

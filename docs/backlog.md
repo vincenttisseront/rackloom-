@@ -270,15 +270,15 @@ visuelle.
 | EV01 | Brouillon automatique repris sur tout appareil | 1 | testé localement |
 | EV02 | Modèles de projets prêts à l'emploi | 2 | testé localement |
 | EV03 | « Décrivez en une phrase » → parcours complet ajustable | 2 | testé localement |
-| EV04 | Simulation à blanc | 3 | à faire |
+| EV04 | Simulation à blanc | 3 | testé localement |
 | EV05 | Validation en direct avec correction proposée | 1 | testé localement |
 | EV06 | Duplication vers un autre environnement | 2 | testé localement |
 | EV07 | Circuit de validation configurable | — | abandonnée (Vincent, 2026-12-12) |
 | EV08 | Fenêtres de déploiement et gel | 4 | à faire |
-| EV09 | Retour arrière en un clic (demande approuvée) | 3 | à faire |
+| EV09 | Retour arrière en un clic (demande approuvée) | 3 | testé localement |
 | EV10 | Planification différée ou récurrente, rappel | 4 | à faire |
 | EV11 | Dérive continue (vCenter, Docker, Traefik) et réconciliation proposée | 4 | à faire |
-| EV12 | Ordre déduit des dépendances entre composants | 3 | à faire |
+| EV12 | Ordre déduit des dépendances entre composants | 3 | testé localement |
 | EV13 | Tableau de bord des déploiements | 5 | à faire |
 | EV14 | Capacité CPU, mémoire, disque par projet, alerte de saturation | 5 | à faire |
 | EV15 | Qualité des propositions de l'IA | 5 | à faire (données collectées dès la vague 1) |

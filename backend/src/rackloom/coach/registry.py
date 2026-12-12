@@ -173,6 +173,21 @@ WIZARDS: dict[str, dict[str, Any]] = {
             "verifier": {"title": "Vérifier et créer", "fields": {"reason": "text500"}},
         },
     },
+    "dryrun": {
+        "label": "Simulation à blanc",
+        "scope": "project",
+        "steps": {
+            "lecture": {"title": "Lire la simulation", "fields": {}},
+        },
+    },
+    "rollback": {
+        "label": "Retour arrière",
+        "scope": "project",
+        "steps": {
+            "element": {"title": "Élément", "fields": {}},
+            "verifier": {"title": "Vérifier et préparer", "fields": {"reason": "text500"}},
+        },
+    },
     "ci_issuer": {
         "label": "Émetteur OIDC de CI",
         "scope": "admin",

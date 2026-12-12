@@ -114,7 +114,11 @@ def _execution_samples(conn: Conn, change: dict[str, Any]) -> list[float]:
     env_id = change.get("environment_id")
     if not tpl or env_id is None:
         return []
+    return samples_for(conn, change["project_id"], env_id, tpl, exclude=change["id"])
 
+
+def samples_for(conn: Conn, project_id: Any, env_id: Any, tpl: str, *, exclude: Any = None) -> list[float]:
+    """Durées de pipelines réussis du même projet, environnement et template (hors `exclude`)."""
     # Changements réussis du même projet/template/environnement.
     peers = conn.execute(
         """
@@ -123,11 +127,11 @@ def _execution_samples(conn: Conn, change: dict[str, Any]) -> list[float]:
           AND v.version_no = (SELECT max(version_no) FROM request_versions WHERE change_id = c.id)
         WHERE c.project_id = %s AND c.environment_id = %s AND c.state = 'succeeded'
           AND v.need -> 'service' ->> 'template' = %s
-          AND c.id <> %s
+          AND c.id IS DISTINCT FROM %s
         ORDER BY c.updated_at DESC
         LIMIT 50
         """,
-        (change["project_id"], env_id, tpl, change["id"]),
+        (project_id, env_id, tpl, exclude),
     ).fetchall()
 
     durations: list[float] = []
@@ -162,7 +166,11 @@ def _percentile(sorted_vals: list[float], p: float) -> float:
 
 
 def _execution_block(conn: Conn, change: dict[str, Any]) -> dict[str, Any]:
-    samples = _execution_samples(conn, change)
+    return execution_range(_execution_samples(conn, change))
+
+
+def execution_range(samples: list[float]) -> dict[str, Any]:
+    """Fourchette p50/p90 à partir d'exécutions comparables, ou « non estimable »."""
     n = len(samples)
     if n < MIN_SAMPLES:
         return {

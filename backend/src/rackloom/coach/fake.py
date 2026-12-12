@@ -46,6 +46,15 @@ CODES: dict[str, str] = {
     "subject_unknown": "Cette personne n'est pas membre du projet : ajoutez-la au projet ou passez par un rôle.",
     "issuer_unknown": "Aucun émetteur OIDC de CI n'est déclaré : l'administrateur le déclare dans « Intégration "
     "continue et analyse ».",
+    "env_frozen": "L'environnement est gelé : la demande peut être déposée et approuvée, elle partira au dégel.",
+    "outside_change_window": "Hors fenêtre de changement : l'exécution attendra la prochaine fenêtre indiquée.",
+    "calendar_frozen": "Période de gel du calendrier : rien ne s'exécute avant sa fin.",
+    "connector_circuit_open": "Un connecteur est en panne (disjoncteur ouvert) : attendez son rétablissement.",
+    "simulated_in_prod": "La production refuse les connecteurs simulés : déposez d'abord hors production.",
+    "deletion_blocked": "Supprimer ou remplacer une machine est bloqué en v1 : gardez le nombre et la taille.",
+    "no_approver": "Personne ne peut approuver dans cet environnement : demandez un approbateur au responsable.",
+    "missing_input": "Il manque une réponse : complétez la demande, puis relancez la simulation.",
+    "org_policy_refused": "Une contrainte d'organisation s'applique : il faut une exception documentée.",
 }
 
 PORTS = (
@@ -454,6 +463,24 @@ def turn(wizard: str, step: str, values: dict[str, Any], observed: list[str], sc
             if not v.get("reason"):
                 questions.append("Pourquoi dupliquer maintenant (mise en recette, ouverture en production…) ?")
             tips.append("Chaque demande créée suit l'approbation habituelle ; rien ne s'exécute à la création.")
+
+    elif wizard == "dryrun":
+        tips.append(
+            "La simulation ne crée rien : relancez-la après chaque correction ; tout est revérifié au démarrage réel."
+        )
+        if not observed:
+            tips.append("Rien ne bloque aujourd'hui : déposez la demande, elle suivra l'approbation habituelle.")
+
+    elif wizard == "rollback":
+        if step == "element":
+            tips.append(
+                "Un retour arrière ouvre une demande ordinaire ; rien ne revient en arrière tout seul, et aucune "
+                "machine n'est supprimée."
+            )
+        else:
+            if not v.get("reason"):
+                questions.append("Qu'est-ce qui ne va pas avec la version actuelle ? L'approbateur le lira.")
+            tips.append("Relisez ce qui change : la demande suit ensuite le dépôt et l'approbation habituels.")
 
     elif wizard == "ci_issuer":
         tips.append(

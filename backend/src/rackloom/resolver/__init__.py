@@ -1097,6 +1097,10 @@ def resolution_digest(resolution: dict[str, Any]) -> str:
     return "sha256:" + digest({k: v for k, v in resolution.items() if k != "resolution_digest"})
 
 
+SIMULATED_STEP_LABELS = {"vm_inventory": "Inventaire vCenter (connecteur fictif)",
+                         "guest_customization": "Personnalisation invitée (vCenter fictif)",
+                         "ip_assignment": "Attribution d'adresse (nœud de labo associé)"}
+
 CHECK_LABELS = {
     "package_installed": "paquet {package} installé",
     "service_active": "service {unit} actif",

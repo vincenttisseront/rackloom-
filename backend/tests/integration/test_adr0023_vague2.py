@@ -224,7 +224,8 @@ def test_duplication_d_environnement_ouvre_des_demandes_ordinaires(api, conn, de
 
 def test_suite_d_accompagnement_couvre_les_nouveaux_assistants():
     raw = yaml.safe_load((ROOT / "catalog/prompts/accompagnement-etapes/1.1.0/suite.yaml").read_text())
-    ids = {s["id"] for s in suites.check(raw)["body"]["steps"]}
+    # Une version antérieure reste chargée sans contrôle de couverture des assistants ajoutés depuis.
+    ids = {s["id"] for s in suites.check(raw, strict=False)["body"]["steps"]}
     assert {"blueprint/ajuster", "duplicate/verifier"} <= ids
 
 
