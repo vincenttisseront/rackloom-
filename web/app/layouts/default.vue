@@ -115,7 +115,7 @@ async function logout() {
               :aria-expanded="isOpen(g)"
               :aria-controls="`nav-list-${g.id}`"
               @click="toggleGroup(g.id)"
-            >{{ g.title }}<span class="nav-count" aria-hidden="true">{{ g.items.length }}</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg></button>
+            ><span class="nav-group-label">{{ g.title }}</span><span class="nav-count" aria-hidden="true">{{ g.items.length }}</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg></button>
             <ul v-show="isOpen(g)" :id="`nav-list-${g.id}`" :aria-labelledby="g.title ? `nav-title-${g.id}` : undefined">
               <li v-for="item in g.items" :key="item.to">
                 <NuxtLink
