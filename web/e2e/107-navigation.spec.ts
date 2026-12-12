@@ -1,4 +1,12 @@
+import type { Locator } from '@playwright/test'
 import { expect, expectAccessible, login, logout, password, test } from './helpers'
+
+// Menu en accordéon : ouvre le groupe s'il est replié (un seul groupe ouvert à la fois).
+async function openGroup(nav: Locator, title: string) {
+  const toggle = nav.getByRole('button', { name: new RegExp(`^${title}`) })
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+}
 
 // Navigation : groupes du menu par rôle, fil d'Ariane, Premiers pas, avertissements de l'accueil
 // qui mènent à l'écran qui les corrige, comptes et rôles depuis la WebUI.
@@ -8,6 +16,9 @@ test('navigation : menus par rôle, premiers pas et liens de correction', async 
   for (const group of ['Configuration', 'Accès et sécurité', 'Appliance']) {
     await expect(nav.getByText(group, { exact: true })).toBeVisible()
   }
+  // Un seul groupe ouvert : la barre latérale tient dans un écran.
+  await openGroup(nav, 'Configuration')
+  await expect(nav.getByRole('link', { name: 'Gouvernance' })).toBeHidden()
   await expect(nav.getByRole('link', { name: 'vCenter' })).toHaveAttribute('href', '/admin/vcenter')
   await expect(nav.getByRole('link', { name: 'Assistant IA' })).toHaveAttribute('href', '/admin/assistant')
 
@@ -21,6 +32,8 @@ test('navigation : menus par rôle, premiers pas et liens de correction', async 
   await expectAccessible(page, 'accueil avec premiers pas')
 
   // Fil d'Ariane cohérent avec le groupe du menu ; il ramène au hub, section du groupe.
+  await openGroup(nav, 'Accès et sécurité')
+  await expect(nav.getByRole('link', { name: 'vCenter' })).toBeHidden()
   await nav.getByRole('link', { name: 'Gouvernance' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Gouvernance' })).toBeVisible()
   const trail = page.getByTestId('trail')
@@ -31,11 +44,13 @@ test('navigation : menus par rôle, premiers pas et liens de correction', async 
   await expect(page.getByRole('heading', { level: 2, name: 'Accès et sécurité' })).toBeVisible()
 
   // Premiers pas : page dédiée.
+  await openGroup(nav, 'Configuration')
   await nav.getByRole('link', { name: 'Premiers pas' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Premiers pas' })).toBeVisible()
   await expect(page.getByTestId('setup-step-utilisateurs')).toBeVisible()
 
   // Comptes et rôles : créer un compte puis lui attribuer un rôle dans un projet.
+  await openGroup(nav, 'Accès et sécurité')
   await nav.getByRole('link', { name: 'Utilisateurs et rôles' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Utilisateurs et rôles' })).toBeVisible()
   await expectAccessible(page, 'utilisateurs et rôles')
