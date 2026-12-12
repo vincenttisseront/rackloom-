@@ -6469,6 +6469,7 @@
     },
     "/api/v1/changes/{change_id}/duplicate": {
       "post": {
+        "description": "Même besoin, nouvelle résolution ; `environment` reprend le besoin pour un autre environnement.",
         "operationId": "duplicate_api_v1_changes__change_id__duplicate_post",
         "parameters": [
           {
@@ -12623,6 +12624,165 @@
         ]
       }
     },
+    "/api/v1/projects/{project}/blueprints": {
+      "get": {
+        "description": "Modèles de projets prêts à l'emploi (dernière version de chacun) et utilisations récentes.",
+        "operationId": "list_blueprints_api_v1_projects__project__blueprints_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response List Blueprints Api V1 Projects  Project  Blueprints Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Blueprints",
+        "tags": [
+          "parcours"
+        ]
+      }
+    },
+    "/api/v1/projects/{project}/blueprints/preview": {
+      "post": {
+        "description": "Plan, fiche et application que le modèle préremplira, revalidés pour ce projet ; rien n'est écrit.",
+        "operationId": "preview_blueprint_api_v1_projects__project__blueprints_preview_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Preview Blueprint Api V1 Projects  Project  Blueprints Preview Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Blueprint",
+        "tags": [
+          "parcours"
+        ]
+      }
+    },
+    "/api/v1/projects/{project}/blueprints/use": {
+      "post": {
+        "description": "Consigne l'utilisation et renvoie le préremplissage du plan d'assemblage ; rien n'est publié.",
+        "operationId": "use_blueprint_api_v1_projects__project__blueprints_use_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Use Blueprint Api V1 Projects  Project  Blueprints Use Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Use Blueprint",
+        "tags": [
+          "parcours"
+        ]
+      }
+    },
     "/api/v1/projects/{project}/changes": {
       "get": {
         "operationId": "list_changes_api_v1_projects__project__changes_get",
@@ -13517,6 +13677,183 @@
         ]
       }
     },
+    "/api/v1/projects/{project}/duplication": {
+      "get": {
+        "description": "Environnements du projet, contenu de la source face à la cible si elles sont choisies, historique.",
+        "operationId": "get_duplication_api_v1_projects__project__duplication_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Source",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "target",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Target",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Duplication Api V1 Projects  Project  Duplication Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Duplication",
+        "tags": [
+          "parcours"
+        ]
+      },
+      "post": {
+        "description": "Ouvre une demande ordinaire par élément pour la cible ; l'approbation habituelle s'applique.",
+        "operationId": "create_duplication_api_v1_projects__project__duplication_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Create Duplication Api V1 Projects  Project  Duplication Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Duplication",
+        "tags": [
+          "parcours"
+        ]
+      }
+    },
+    "/api/v1/projects/{project}/duplication/preview": {
+      "post": {
+        "description": "Ce que chaque élément deviendra dans la cible (nouvelle résolution, nouveau rendu) ; rien n'est écrit.",
+        "operationId": "preview_duplication_api_v1_projects__project__duplication_preview_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Preview Duplication Api V1 Projects  Project  Duplication Preview Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Duplication",
+        "tags": [
+          "parcours"
+        ]
+      }
+    },
     "/api/v1/projects/{project}/environments": {
       "get": {
         "operationId": "list_environments_api_v1_projects__project__environments_get",
@@ -13709,6 +14046,51 @@
         "summary": "List Hosts",
         "tags": [
           "projets"
+        ]
+      }
+    },
+    "/api/v1/projects/{project}/journey": {
+      "get": {
+        "description": "Parcours guidé : étapes du plan publié dans l'ordre des dépendances, état réel, étape suivante.",
+        "operationId": "get_journey_api_v1_projects__project__journey_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Journey Api V1 Projects  Project  Journey Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Journey",
+        "tags": [
+          "parcours"
         ]
       }
     },

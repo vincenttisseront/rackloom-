@@ -51,6 +51,9 @@ def seed(
     from . import repos as repo_templates
 
     repo_templates.load_catalog(conn, root / "catalog")
+    from . import blueprints
+
+    blueprints.load_catalog(conn, root / "catalog")
 
     connectors: dict[str, Any] = {}
     for c in profile["connectors"]:

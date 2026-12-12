@@ -160,7 +160,7 @@ function openApp() {
 }
 function openFiche() {
   if (!suggestion.value?.fiche_merged) return
-  putPrefill('fiche', slug.value, { from: recorded.value?.label, values: suggestion.value.fiche_merged })
+  putPrefill('fiche', slug.value, { from: `la lecture du dépôt ${recorded.value?.label || ''}`.trim(), values: suggestion.value.fiche_merged })
   navigateTo(`/projets/${slug.value}/cadrage`)
 }
 </script>

@@ -213,7 +213,7 @@ async function confirmRestore() {
     <div v-if="notice" class="banner ok" role="status" data-testid="cadrage-notice">{{ notice }}</div>
     <DraftBanner :draft="draft" :steps="steps" />
     <div v-if="prefillFrom" class="banner info" role="status" data-testid="prefill-banner">
-      Fiche préremplie depuis « {{ prefillFrom }} » (lecture du dépôt) : relisez chaque étape, puis comparez avec l’instantané avant de publier.
+      Fiche préremplie depuis « {{ prefillFrom }} » : relisez chaque étape, puis comparez avec l’instantané avant de publier.
     </div>
 
     <div class="grid-main">

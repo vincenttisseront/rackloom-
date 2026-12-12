@@ -1,7 +1,7 @@
 // Préremplissage d'un assistant depuis un autre écran (lecture du dépôt, dossier de dépôts, plan d'assemblage).
 // Une suggestion n'est qu'un point de départ : l'assistant revalide tout et montre l'instantané.
 type Prefill = { from?: string; values: any }
-export type PrefillKind = 'app' | 'fiche' | 'ci' | 'demande' | 'access' | 'repos'
+export type PrefillKind = 'app' | 'fiche' | 'ci' | 'demande' | 'access' | 'repos' | 'assembly'
 
 // La mise en page recrée la page au changement de chemin : la valeur prise reste lisible
 // quelques secondes pour l'instance réellement affichée, puis disparaît.

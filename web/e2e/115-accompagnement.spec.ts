@@ -93,7 +93,8 @@ test('Accompagnement des étapes, validation en direct et brouillon repris', asy
   await logout(page)
   await login(page, 'admin')
   await page.goto('/admin/suites')
-  await page.getByRole('row', { name: /accompagnement-etapes/ }).getByRole('button', { name: 'Voir' }).click()
+  // Une version par vague du programme : la première reste chargée et consultable.
+  await page.getByRole('row', { name: /accompagnement-etapes 1\.0\.0/ }).getByRole('button', { name: 'Voir' }).click()
   await expect(page.getByTestId('suite-coach-steps')).toContainText('app/service')
   await shot(page, '07-suite-accompagnement')
 

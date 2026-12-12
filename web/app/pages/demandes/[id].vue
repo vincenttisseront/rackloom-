@@ -109,6 +109,25 @@ async function duplicate() {
   const res = await run(() => api.post(`/changes/${id.value}/duplicate`))
   if (res?.change) await navigateTo(`/projets/${res.change.project.slug}/nouvelle?change=${res.change.id}`)
 }
+// ADR-0023, évolution 6 : même besoin pour un autre environnement ; la technique est recalculée pour lui.
+const dupOpen = ref(false)
+const dupEnvs = ref<any[]>([])
+const dupTarget = ref('')
+const dupConfirm = ref(false)
+const dupProd = computed(() => !!dupEnvs.value.find(e => e.slug === dupTarget.value)?.is_production)
+async function openDuplicateTo() {
+  dupOpen.value = !dupOpen.value
+  if (!dupOpen.value || dupEnvs.value.length) return
+  const d = await api.get(`/projects/${change.value.project.slug}/duplication`).catch(() => null)
+  dupEnvs.value = (d?.environments || []).filter((e: any) => e.slug !== change.value.environment?.slug)
+  dupTarget.value = dupEnvs.value.find(e => !e.is_production)?.slug || dupEnvs.value[0]?.slug || ''
+}
+async function duplicateTo() {
+  const res = await run(() => api.post(`/changes/${id.value}/duplicate`, {
+    environment: dupTarget.value, ...(dupProd.value ? { confirm_production: dupConfirm.value } : {}),
+  }))
+  if (res?.change) await navigateTo(`/projets/${res.change.project.slug}/nouvelle?change=${res.change.id}`)
+}
 async function modify() {
   const res = await run(() => api.post(`/deployments/${change.value.deployment_id}/changes`))
   if (res?.change) await navigateTo(`/projets/${res.change.project.slug}/nouvelle?change=${res.change.id}`)
@@ -245,9 +264,22 @@ async function syncItsm() {
         <NuxtLink v-if="can('submit')" class="button primary" :to="`/projets/${change.project.slug}/nouvelle?change=${change.id}&etape=2`">{{ label('submit') }}</NuxtLink>
         <button v-if="can('replan')" type="button" :disabled="busy" @click="replan">{{ label('replan') }}</button>
         <button v-if="can('duplicate')" type="button" :disabled="busy" @click="duplicate">{{ label('duplicate') }}</button>
+        <button v-if="can('duplicate')" type="button" :disabled="busy" :aria-expanded="dupOpen" data-testid="duplicate-to" @click="openDuplicateTo">Dupliquer vers…</button>
         <button v-if="can('cancel')" type="button" class="danger" :disabled="busy" @click="cancelChange">{{ label('cancel') }}</button>
       </div>
     </div>
+
+    <form v-if="dupOpen" class="card dup-to" data-testid="duplicate-to-form" @submit.prevent="duplicateTo">
+      <p class="small muted">Même besoin pour un autre environnement du projet : Rackloom recalcule toute la technique pour lui.</p>
+      <div class="actions">
+        <label for="dup-to-env" class="sr-only">Environnement cible</label>
+        <select id="dup-to-env" v-model="dupTarget" data-testid="duplicate-to-env">
+          <option v-for="e in dupEnvs" :key="e.slug" :value="e.slug">{{ e.name }}{{ e.is_production ? ' (production)' : '' }}</option>
+        </select>
+        <label v-if="dupProd" class="check"><input v-model="dupConfirm" type="checkbox" data-testid="duplicate-to-confirm"> Je demande explicitement la production</label>
+        <button type="submit" class="primary" :disabled="busy || !dupTarget || (dupProd && !dupConfirm)" data-testid="duplicate-to-go">Dupliquer</button>
+      </div>
+    </form>
 
     <StepIndicator :current="3" />
     <div v-if="error" class="banner bad" role="alert" data-testid="error">{{ error }}</div>

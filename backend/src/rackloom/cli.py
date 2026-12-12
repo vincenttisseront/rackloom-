@@ -108,6 +108,9 @@ def cmd_catalog_load(args: argparse.Namespace) -> int:
         from . import repos as repo_templates
 
         counts["repo_templates"] = repo_templates.load_catalog(conn, catalog_dir)["loaded"]
+        from . import blueprints
+
+        counts["blueprints"] = blueprints.load_catalog(conn, catalog_dir)["loaded"]
         conn.commit()
     print(json.dumps(counts))
     return 0
