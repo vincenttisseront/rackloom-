@@ -184,6 +184,10 @@ function envChanged(updated: any) {
           <NuxtLink :to="`/projets/${slug}/etat`" data-testid="open-fleet">État et mises à jour</NuxtLink>
           <span class="small muted">Serveurs, conteneurs d’infrastructure (Docker, Traefik), applications : écarts, versions, mises à jour manuelles ou automatiques.</span>
         </li>
+        <li>
+          <NuxtLink :to="`/projets/${slug}/rapports`" data-testid="open-reports">Rapport hebdomadaire</NuxtLink>
+          <span class="small muted">La semaine écoulée chaque lundi : réussites, échecs, délai, écarts, mises à jour, ce qui arrive.</span>
+        </li>
       </ul>
     </section>
 

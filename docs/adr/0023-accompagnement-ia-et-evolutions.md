@@ -77,7 +77,7 @@ validation en direct.
 | 4a | Fenêtres et gel (8), planification, rappels et récurrences (10) | migration `0050`, 0.16.0 |
 | 4b | Dérive continue (11), état des serveurs et conteneurs d'infrastructure, mises à jour de conteneurs automatiques ou manuelles | migration `0051`, 0.17.0 |
 | 5a | Tableau de bord (13), capacité et coût (14), délai de bout en bout (16) | migration `0052`, 0.18.0 |
-| 5b | Qualité de l'IA (15), rapport hebdomadaire (17) | à faire |
+| 5b | Qualité de l'IA (15), rapport hebdomadaire (17) | migration `0053`, 0.19.0 |
 | 6 | Recherche globale (18), notifications Teams, Slack, e-mail (19), rotation guidée des secrets (20) | à faire |
 
 Décisions de la vague 2 :
@@ -201,6 +201,31 @@ Décisions de la vague 5a :
   `insights` n'importe ni exécutions, ni approbations, ni worker, ni secrets. Migration `0052` : index des
   délais et des déploiements actifs.
 
+Décisions de la vague 5b :
+
+- **Qualité de l'IA** (`/admin/qualite-ia`, `GET /insights/ai-quality?days=7|30|90`) : réservée à
+  l'administrateur, à l'auditeur global et aux auteurs de suites. Elle agrège ce que Rackloom consigne déjà
+  (`coach_turns`, `coach_feedback`, `assembly_proposals`, `chat_messages.validation_outcome`,
+  `chat_eval_reports`) en **comptes seulement** : conseils demandés, refus du serveur par motif,
+  indisponibilités, suggestions appliquées, écartées ou sans décision, par assistant et par étape ; étapes à
+  revoir (au moins 3 conseils et 20 % de refus) ; part simulée (assistant fictif). Aucune saisie, aucun
+  conseil, aucune donnée de projet ne sort de l'écran. Un refus du serveur est présenté comme une protection
+  qui a fonctionné.
+- **Rapport hebdomadaire** (`/projets/<p>/rapports`, module `reports`) : composé par la faucheuse du worker
+  à partir du lundi 7 h, heure du premier environnement du projet, pour la semaine révolue (lundi à
+  dimanche) ; enregistré tel quel dans `weekly_reports` (ajout seul, une ligne par projet et par semaine).
+  Contenu : demandes créées, réussies et en échec (titres et liens), délai médian et étape la plus longue,
+  parc (déploiements, services en échec, écarts, mises à jour), usage de l'accompagnement, gels de la
+  semaine suivante et baux à échéance. L'aperçu de la semaine en cours n'enregistre ni n'envoie rien.
+- Abonnement par personne et par projet (`report_subscriptions`, ajout seul, la dernière ligne fait foi) :
+  signalement **dans Rackloom** (notification `weekly_report`, lien vers le rapport). Les droits sont relus
+  à l'envoi : un rôle retiré arrête le rapport. L'**e-mail** est affiché « non disponible » et refusé
+  (`channel_unavailable`) jusqu'aux canaux de notification de la vague 6.
+- Accompagnement des deux écrans (suite `accompagnement-etapes@1.6.0`) ; contrat `import-linter` :
+  `reports` n'importe ni exécutions, ni approbations, ni worker, ni secrets. Migration `0053` : tables
+  `weekly_reports` et `report_subscriptions`, type de notification `weekly_report`, lecture de
+  `coach_turns` et `coach_feedback` par le worker.
+
 Choix déjà pris pour les vagues suivantes : « mise à jour automatique » d'un conteneur signifie que Rackloom
 **ouvre seul la demande de livraison** de la nouvelle empreinte ; l'approbation reste humaine (invariants 9,
 11, 12). Le retour arrière en un clic prépare une demande de retour à la version précédente, approuvée comme
@@ -229,3 +254,6 @@ les autres (invariant 17 : aucun retour automatique).
   **simulées** ; lecture réelle de Docker et Traefik sur un hôte : **non vérifiée**.
 - Niveau de preuve de la vague 5a : **testé localement** (`test_adr0023_vague5a.py`, e2e
   `120-tableau-delais-capacite`) ; inventaire de la plateforme : **simulé**.
+- Niveau de preuve de la vague 5b : **testé localement** (`test_adr0023_vague5b.py`, dont la faucheuse sous
+  le rôle `rackloom_worker`, e2e `121-qualite-ia-rapport`) ; statistiques avec l'assistant fictif
+  (**simulé**) ; envoi par e-mail : **non disponible**.

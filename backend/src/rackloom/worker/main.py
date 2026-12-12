@@ -232,6 +232,14 @@ class Worker:
                             fleet_actions.sweep(conn)
                     except Exception:  # noqa: BLE001
                         log.exception("parc : tour en erreur")
+                    # ADR-0023 (vague 5b) : rapport hebdomadaire de chaque projet, lundi à partir de 7 h locales.
+                    from .. import reports
+
+                    try:
+                        with conn.transaction():
+                            reports.sweep(conn)
+                    except Exception:  # noqa: BLE001
+                        log.exception("rapports : tour en erreur")
             except Exception:  # noqa: BLE001
                 log.exception("faucheuse en erreur")
 

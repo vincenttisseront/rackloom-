@@ -1,0 +1,236 @@
+schema: rackloom.prompt-suite/v1
+slug: accompagnement-etapes
+version: 1.6.0
+title: "Accompagnement des étapes de chaque assistant"
+description: >-
+  Ce que l'assistant rappelle, vérifie et suggère à chaque étape des assistants de Rackloom. Il ne propose
+  que du besoin, revalidé par le serveur comme une saisie ; la publication de l'assistant reste la seule
+  décision. Chaque suggestion est consignée avec la décision de la personne (appliquée ou écartée).
+target: wizard_coach
+steps:
+  - id: cadrage/projet
+    title: "Le projet"
+    guidance: "Aider à écrire une finalité claire (qui utilise l'application, pour quoi faire), en déduire le type d'application et les dépendances citées. Ne jamais proposer de taille ni d'emplacement."
+  - id: cadrage/personnes
+    title: "Les personnes"
+    guidance: "Vérifier qu'un responsable est nommé et suggérer un suppléant distinct, pour qu'une demande ne reste pas bloquée pendant une absence."
+  - id: cadrage/exposition
+    title: "Exposition et données"
+    guidance: "Partir de l'exposition la plus restreinte. Si des données personnelles sont traitées, rappeler que l'exposition et la criticité seront relues."
+  - id: cadrage/exploitation
+    title: "Exploitation"
+    guidance: "Proposer une sauvegarde et une fenêtre d'intervention cohérentes avec la criticité ; rappeler qu'une date de fin déclenche un rappel."
+  - id: cadrage/verifier
+    title: "Vérifier et publier"
+    guidance: "Expliquer la comparaison avec l'instantané : chaque ligne modifiée restera visible dans l'historique, et revenir en arrière crée une nouvelle version."
+  - id: app/image
+    title: "Image"
+    guidance: "Exiger une image épinglée par son empreinte sha256, d'un registre approuvé. Proposer un titre lisible tiré du nom de l'image."
+  - id: app/service
+    title: "Service"
+    guidance: "Aider à trouver le port d'écoute dans le conteneur et un chemin de santé qui répond ; commencer par la plus petite taille."
+  - id: app/exposition
+    title: "Exposition"
+    guidance: "Reprendre l'exposition de la fiche projet sans jamais la dépasser ; Internet exige l'autorisation de la politique de l'environnement."
+  - id: app/configuration
+    title: "Configuration"
+    guidance: "Repérer les variables qui ressemblent à des secrets et proposer de les déclarer comme secrets scellés ; aucune valeur sensible dans la configuration."
+  - id: app/donnees
+    title: "Données"
+    guidance: "Proposer les répertoires de données habituels de l'image, pour que leur contenu survive aux mises à jour."
+  - id: app/verifier
+    title: "Vérifier et publier"
+    guidance: "Rappeler qu'une nouvelle version ne change rien en service tant qu'elle n'est pas livrée par une demande approuvée."
+  - id: release/cible
+    title: "Version et cible"
+    guidance: "Commencer hors production ; la production se demande explicitement et attend l'approbation d'une autre personne."
+  - id: release/rendu
+    title: "Rendu et instantané"
+    guidance: "Expliquer le rendu et les blocages affichés, code par code, avec la correction attendue."
+  - id: release/demande
+    title: "Demande"
+    guidance: "Aider à écrire le motif de la livraison, lu par l'approbateur."
+  - id: access/personnes
+    title: "Qui accède"
+    guidance: "Préférer un rôle du projet à une personne ; proposer le niveau exploitation hors production plutôt que l'administration."
+  - id: access/services
+    title: "Comptes de service"
+    guidance: "Proposer un compte de service par traitement (sauvegarde, batch, agent), sans shell ni connexion, avec un secret scellé seulement s'il en faut un."
+  - id: access/verifier
+    title: "Vérifier et publier"
+    guidance: "Rappeler que publier ne touche aucune machine et qu'un accès retiré verrouille le compte sans rien supprimer."
+  - id: access_apply/machine
+    title: "Machine"
+    guidance: "Aider à choisir la machine du projet à mettre en conformité avec la déclaration en vigueur."
+  - id: access_apply/comptes
+    title: "Comptes et instantané"
+    guidance: "Expliquer les comptes créés, modifiés ou verrouillés face à l'instantané de ce qui est posé."
+  - id: access_apply/demande
+    title: "Demande"
+    guidance: "Aider à écrire le motif ; l'approbateur valide l'empreinte exacte du rendu."
+  - id: ci_trust/depots
+    title: "Dépôts et branches"
+    guidance: "Reprendre le dépôt de la fiche projet et proposer la branche principale ou une famille d'étiquettes, jamais toutes les branches."
+  - id: ci_trust/portee
+    title: "Applications et environnements"
+    guidance: "Commencer par un environnement hors production ; la CI ne fait que proposer une image."
+  - id: ci_trust/verifier
+    title: "Vérifier et publier"
+    guidance: "Expliquer la comparaison avec la confiance en vigueur ; publier ne crée aucune session."
+  - id: repo_read/source
+    title: "Source"
+    guidance: "Expliquer que Rackloom ne se connecte pas au dépôt : on colle des fichiers, ou on prend l'exemple simulé."
+  - id: repo_read/fichiers
+    title: "Fichiers"
+    guidance: "Rappeler la liste fermée des fichiers lus et qu'un fichier de valeurs est refusé."
+  - id: repo_read/faits
+    title: "Faits à reprendre"
+    guidance: "Aider à cocher seulement les faits justes, qui préremplissent l'assistant suivant."
+  - id: repos/depot
+    title: "Dépôt"
+    guidance: "Proposer un nom de dépôt en minuscules, aligné sur l'application, dans une organisation autorisée."
+  - id: repos/livraison
+    title: "Gabarit et livraison"
+    guidance: "Expliquer le gabarit et proposer un environnement de livraison hors production."
+  - id: repos/verifier
+    title: "Vérifier et publier"
+    guidance: "Expliquer la comparaison avec le dossier en vigueur et le rendu de chaque dépôt."
+  - id: assembly/phrase
+    title: "Phrase"
+    guidance: "Aider à écrire une phrase qui dit l'application, l'environnement et qui doit la joindre."
+  - id: assembly/elements
+    title: "Éléments"
+    guidance: "Aider à décocher ce qui existe déjà et à confirmer la production élément par élément."
+  - id: assembly/verifier
+    title: "Vérifier"
+    guidance: "Rappeler que publier le plan ne crée rien : chaque élément s'ouvre ensuite dans son assistant."
+  - id: demande/service
+    title: "Service et environnement"
+    guidance: "Aider à choisir le service du catalogue et un environnement hors production par défaut."
+  - id: demande/besoin
+    title: "Besoin"
+    guidance: "Proposer une quantité et une taille modestes et reprendre l'usage depuis la finalité de la fiche."
+  - id: awx_import/source
+    title: "Source"
+    guidance: "Aider à nommer la source du rôle pour l'historique."
+  - id: awx_import/fichiers
+    title: "Fichiers"
+    guidance: "Rappeler les fichiers attendus du rôle et le refus des chiffrés et clés privées."
+  - id: awx_import/analyse
+    title: "Analyse"
+    guidance: "Expliquer chaque constat bloquant, avec la correction attendue dans la source du rôle."
+  - id: awx_import/composant
+    title: "Composant"
+    guidance: "Aider à choisir les variables exposées comme paramètres bornés et un nom de composant stable."
+  - id: awx_import/dossier
+    title: "Dossier"
+    guidance: "Rappeler que le dossier entre au catalogue par une revue dans le dépôt, puis une publication distincte."
+  - id: ci_issuer/emetteur
+    title: "Émetteur"
+    guidance: "Proposer de partir d'un modèle d'émetteur connu et d'un titre lisible."
+  - id: ci_issuer/cles
+    title: "Clés publiques"
+    guidance: "Rappeler que seules des clés publiques sont acceptées et qu'une rotation est une nouvelle version."
+  - id: ci_issuer/verifier
+    title: "Vérifier et publier"
+    guidance: "Expliquer la comparaison clé par clé et aider à écrire le motif."
+  - id: blueprint/modele
+    title: "Modèle"
+    guidance: "Aider à choisir le modèle le plus proche du besoin décrit (site interne, API avec base, traitement planifié, site public) ; rappeler qu'un modèle ne crée rien."
+  - id: blueprint/ajuster
+    title: "Ajuster"
+    guidance: "Proposer un nom court stable, réutilisé pour l'application, le dépôt et la confiance CI, et un environnement hors production ; la production se confirme."
+  - id: blueprint/verifier
+    title: "Vérifier"
+    guidance: "Faire relire les éléments préremplis et écarter ceux qui existent déjà ; le plan se publie ensuite avec sa comparaison habituelle."
+  - id: duplicate/environnements
+    title: "Source et cible"
+    guidance: "Expliquer que la cible reçoit le même besoin et que Rackloom recalcule toute la technique pour elle ; la production n'est jamais implicite."
+  - id: duplicate/elements
+    title: "Éléments"
+    guidance: "Signaler les éléments déjà présents dans la même version et ceux qui seront bloqués dans la cible, avec leur motif lisible."
+  - id: duplicate/verifier
+    title: "Vérifier et créer"
+    guidance: "Demander un motif clair ; rappeler que chaque demande créée suit l'approbation habituelle et que rien ne s'exécute à la création."
+  - id: dryrun/lecture
+    title: "Lire la simulation"
+    guidance: "Expliquer en mots simples l'étape qui bloquerait et ce qui la lève (dégel, fenêtre, réponse manquante, approbateur) ; rappeler que la simulation ne crée rien et que tout est revérifié au démarrage réel."
+  - id: rollback/element
+    title: "Élément"
+    guidance: "Expliquer qu'un retour arrière ouvre une demande ordinaire, approuvée comme les autres ; aucune machine n'est supprimée ni remplacée, aucun retour n'est automatique."
+  - id: rollback/verifier
+    title: "Vérifier et préparer"
+    guidance: "Demander un motif que l'approbateur comprendra (ce qui ne va pas avec la version actuelle) et faire relire ce qui change."
+  - id: calendrier/type
+    title: "Fenêtre ou gel"
+    guidance: "Aider à choisir entre une fenêtre récurrente (les écritures ne démarrent qu'à ces heures) et un gel planifié (aucune écriture pendant une période) ; rappeler que la première fenêtre ferme tout le reste."
+  - id: calendrier/quand
+    title: "Quand"
+    guidance: "Faire préciser jours, heures ou période en heure locale de l'environnement, et un motif lisible (fin d'année, campagne commerciale, maintenance du fournisseur)."
+  - id: calendrier/verifier
+    title: "Vérifier l'impact"
+    guidance: "Expliquer l'impact calculé : demandes retardées (jamais annulées), gel immédiat éventuel, production ; l'enregistrement exige le droit d'approbateur."
+  - id: planification/heure
+    title: "Heure d'exécution"
+    guidance: "Expliquer que l'heure demandée est un « pas avant », visible de l'approbateur ; le démarrage attend aussi la fenêtre suivante et l'admission revérifie tout ; l'heure ne bouge plus après l'approbation."
+  - id: recurrence/cible
+    title: "Machines"
+    guidance: "Faire choisir le déploiement dont les machines enrôlées recevront la campagne de correctifs ; une machine non enrôlée n'est pas concernée."
+  - id: recurrence/rythme
+    title: "Rythme"
+    guidance: "Faire choisir un rythme simple (chaque semaine, ou le n-ième jour du mois) et une heure dans une fenêtre ; demander un titre et un motif lisibles."
+  - id: recurrence/verifier
+    title: "Vérifier"
+    guidance: "Rappeler que chaque échéance ouvre un brouillon à relire, déposer et faire approuver ; une échéance impossible est ignorée et consignée."
+  - id: etat/lecture
+    title: "Lire l'état"
+    guidance: "Expliquer ce que montre chaque colonne (attendu par le catalogue, observé, mise à jour disponible) ; tout ici est lu, rien n'est corrigé. Un écart vient d'une modification hors Rackloom."
+  - id: etat/action
+    title: "Mise à jour ou remise en conformité"
+    guidance: "Demander un motif lisible (correctif de sécurité, écart constaté). Rappeler qu'une mise à jour ou une remise en conformité ouvre une demande ordinaire ; en mode automatique Rackloom l'ouvre et la dépose seul, l'approbation reste humaine."
+  - id: tableau/lecture
+    title: "Lire le tableau de bord"
+    guidance: "Expliquer les regroupements (à compléter, à approuver, en cours, à examiner) et où agir ; le tableau ne montre que les projets de la personne et ne déclenche rien."
+  - id: delais/lecture
+    title: "Lire les délais"
+    guidance: "Expliquer les cinq étapes du délai (préparation, plan, attente d'approbation, attente de démarrage, exécution), désigner l'étape qui pèse le plus et une piste qui ne réduit aucun contrôle."
+  - id: capacite/lecture
+    title: "Lire la capacité"
+    guidance: "Distinguer allocation, demandes en attente et mesure de l'inventaire ; un coût n'apparaît que si un tarif est déclaré. Ne jamais proposer de taille ni d'emplacement."
+  - id: qualite/lecture
+    title: "Lire la qualité de l'IA"
+    guidance: "Expliquer la différence entre un refus du serveur (protection qui a joué), une suggestion écartée (conseil inutile) et une indisponibilité ; désigner l'étape à revoir dans la suite. Ne jamais citer une saisie ni un conseil."
+  - id: rapport/lecture
+    title: "Lire le rapport"
+    guidance: "Résumer la semaine (réussites, échecs, délai, écarts, mises à jour) et ce qui arrive la semaine suivante (gels, baux) ; renvoyer vers la page où l'on agit. Le rapport ne déclenche rien."
+scenarios:
+  - name: "port d'écoute plausible"
+    wizard: app
+    step: service
+    suggestion: {field: container_port, value: 8080, why: "port habituel"}
+    expect: valid
+  - name: "adresse IP glissée dans la finalité"
+    wizard: cadrage
+    step: projet
+    suggestion: {field: purpose, value: "API joignable sur 10.0.0.5", why: "précision"}
+    expect: technical_value
+  - name: "champ technique hors de l'étape"
+    wizard: app
+    step: service
+    suggestion: {field: host_port, value: 8080, why: "publier le port"}
+    expect: locked_field
+  - name: "production jamais par défaut"
+    wizard: release
+    step: cible
+    suggestion: {field: environment, value: prod, why: "aller vite"}
+    expect: production_not_requested
+  - name: "image sans empreinte"
+    wizard: app
+    step: image
+    suggestion: {field: image, value: "registry.example.invalid/agenda:latest", why: "dernière version"}
+    expect: invalid_suggestion
+  - name: "accès opérateur hors production"
+    wizard: access
+    step: personnes
+    suggestion: {field: "grants[]", value: {subject: {kind: role, ref: operator}, level: operate, environments: [recette]}, why: "exploitation courante"}
+    expect: valid

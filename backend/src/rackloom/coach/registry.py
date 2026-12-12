@@ -228,6 +228,16 @@ WIZARDS: dict[str, dict[str, Any]] = {
         "scope": "global",
         "steps": {"lecture": {"title": "Lire la capacité", "fields": {}}},
     },
+    "qualite": {
+        "label": "Qualité de l'IA",
+        "scope": "global",
+        "steps": {"lecture": {"title": "Lire la qualité de l'IA", "fields": {}}},
+    },
+    "rapport": {
+        "label": "Rapport hebdomadaire",
+        "scope": "project",
+        "steps": {"lecture": {"title": "Lire le rapport", "fields": {}}},
+    },
     "etat": {
         "label": "État et mises à jour",
         "scope": "project",

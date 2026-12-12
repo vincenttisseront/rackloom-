@@ -62,6 +62,9 @@ export function navGroups(c: Capabilities): NavGroup[] {
   if (c.author || c.publisher || c.admin) {
     catalog.push({ to: '/admin/suites', label: 'Suites de questions', icon: 'spark', blurb: 'Questions et accompagnements versionnés du cadrage et des demandes.' })
   }
+  if (c.author || c.admin || c.auditor) {
+    catalog.push({ to: '/admin/qualite-ia', label: 'Qualité de l’IA', icon: 'spark', blurb: 'Refus du serveur, suggestions retenues ou écartées par étape, banc d’évaluation. Comptes seulement.' })
+  }
   if (c.author || c.admin) {
     catalog.push({ to: '/admin/import-awx', label: 'Import de rôles AWX', icon: 'puzzle', blurb: 'Analyser un rôle Ansible existant et le transformer en composant Rackloom à publier.' })
   }
