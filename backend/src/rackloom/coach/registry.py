@@ -246,6 +246,26 @@ WIZARDS: dict[str, dict[str, Any]] = {
             "reglages": {"title": "Destination et essai", "fields": {}},
         },
     },
+    "secrets": {
+        "label": "Renouvellement d'un identifiant de connecteur",
+        "scope": "admin",
+        "steps": {
+            "choisir": {"title": "Choisir l'identifiant", "fields": {}},
+            "valeur": {"title": "Nouvelle valeur", "fields": {}},
+            "bascule": {"title": "Basculer et vérifier", "fields": {}},
+            "retrait": {"title": "Retirer l'ancienne valeur", "fields": {}},
+        },
+    },
+    "secrets_projet": {
+        "label": "Renouvellement d'un secret du projet",
+        "scope": "project",
+        "steps": {
+            "choisir": {"title": "Choisir le secret", "fields": {}},
+            "valeur": {"title": "Nouvelle valeur", "fields": {"reason": "text500"}},
+            "livraison": {"title": "Livrer la nouvelle valeur", "fields": {"reason": "text500"}},
+            "retrait": {"title": "Retirer l'ancienne valeur", "fields": {}},
+        },
+    },
     "diffusion": {
         "label": "Diffusion du projet",
         "scope": "project",

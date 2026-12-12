@@ -286,7 +286,7 @@ visuelle.
 | EV17 | Rapport hebdomadaire par e-mail | 5b, 6a | testé localement (dans Rackloom ; e-mail par relais SMTP local) |
 | EV18 | Recherche globale ⌘K | 6a | testé localement |
 | EV19 | Notifications Teams, Slack, e-mail | 6a | testé localement (transport de test, relais SMTP local) ; vrais services non vérifiés |
-| EV20 | Rotation guidée des secrets | 6b | à faire |
+| EV20 | Rotation guidée des secrets | 6b | testé localement (livraisons simulées, aucun fournisseur réel) |
 | EV21 | État des serveurs et conteneurs d'infrastructure (Traefik…) | 4b | testé localement (observations simulées) |
 | EV22 | Mises à jour de conteneurs automatiques (demande ouverte seule) ou manuelles | 4b | testé localement |
 

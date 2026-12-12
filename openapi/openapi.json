@@ -4600,6 +4600,260 @@
         ]
       }
     },
+    "/api/v1/admin/secrets": {
+      "get": {
+        "description": "Identifiants des connecteurs : âge, échéance, renouvellement en cours ; jamais une valeur.",
+        "operationId": "platform_secrets_api_v1_admin_secrets_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Platform Secrets Api V1 Admin Secrets Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Platform Secrets",
+        "tags": [
+          "rotation des secrets"
+        ]
+      }
+    },
+    "/api/v1/admin/secrets/policy": {
+      "put": {
+        "description": "Âge maximal des secrets de la plateforme (30, 60, 90, 180 ou 365 jours), avec motif.",
+        "operationId": "platform_policy_api_v1_admin_secrets_policy_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Platform Policy Api V1 Admin Secrets Policy Put",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Platform Policy",
+        "tags": [
+          "rotation des secrets"
+        ]
+      }
+    },
+    "/api/v1/admin/secrets/rotations": {
+      "post": {
+        "description": "Nouvelle valeur scellée et contrôle propre au type ; rien ne bascule encore.",
+        "operationId": "platform_propose_api_v1_admin_secrets_rotations_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Platform Propose Api V1 Admin Secrets Rotations Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Platform Propose",
+        "tags": [
+          "rotation des secrets"
+        ]
+      }
+    },
+    "/api/v1/admin/secrets/rotations/{rotation_id}/cutover": {
+      "post": {
+        "description": "Bascule vers la nouvelle valeur ; l'ancienne reste disponible pour un retour.",
+        "operationId": "platform_cutover_api_v1_admin_secrets_rotations__rotation_id__cutover_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rotation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Rotation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Platform Cutover Api V1 Admin Secrets Rotations  Rotation Id  Cutover Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Platform Cutover",
+        "tags": [
+          "rotation des secrets"
+        ]
+      }
+    },
+    "/api/v1/admin/secrets/rotations/{rotation_id}/retire": {
+      "post": {
+        "description": "Efface l'ancienne valeur une fois les jobs en cours terminés.",
+        "operationId": "platform_retire_api_v1_admin_secrets_rotations__rotation_id__retire_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rotation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Rotation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Platform Retire Api V1 Admin Secrets Rotations  Rotation Id  Retire Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Platform Retire",
+        "tags": [
+          "rotation des secrets"
+        ]
+      }
+    },
+    "/api/v1/admin/secrets/rotations/{rotation_id}/revert": {
+      "post": {
+        "description": "Retour à l'ancienne valeur ; la valeur candidate est effacée.",
+        "operationId": "platform_revert_api_v1_admin_secrets_rotations__rotation_id__revert_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rotation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Rotation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Platform Revert Api V1 Admin Secrets Rotations  Rotation Id  Revert Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Platform Revert",
+        "tags": [
+          "rotation des secrets"
+        ]
+      }
+    },
     "/api/v1/admin/software-advisories": {
       "get": {
         "description": "F20 : imports hors ligne d'avis éditeur (USN / fin de support).",
@@ -17436,6 +17690,279 @@
         "summary": "Rollback Preview",
         "tags": [
           "sécurité des changements"
+        ]
+      }
+    },
+    "/api/v1/projects/{project}/secrets": {
+      "get": {
+        "description": "Secrets d'applications et identifiants de comptes de service : âge et version en service par lieu.",
+        "operationId": "project_secrets_api_v1_projects__project__secrets_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Project Secrets Api V1 Projects  Project  Secrets Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Project Secrets",
+        "tags": [
+          "rotation des secrets"
+        ]
+      }
+    },
+    "/api/v1/projects/{project}/secrets/policy": {
+      "put": {
+        "description": "Âge maximal propre au projet (administrateur du projet).",
+        "operationId": "project_policy_api_v1_projects__project__secrets_policy_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Project Policy Api V1 Projects  Project  Secrets Policy Put",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Project Policy",
+        "tags": [
+          "rotation des secrets"
+        ]
+      }
+    },
+    "/api/v1/projects/{project}/secrets/retire": {
+      "post": {
+        "description": "Efface une ancienne valeur qui n'est plus en service ni attendue.",
+        "operationId": "project_retire_api_v1_projects__project__secrets_retire_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Project Retire Api V1 Projects  Project  Secrets Retire Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Project Retire",
+        "tags": [
+          "rotation des secrets"
+        ]
+      }
+    },
+    "/api/v1/projects/{project}/secrets/roll-out": {
+      "post": {
+        "description": "Ouvre une demande ordinaire par environnement ou machine qui garde l'ancienne valeur.",
+        "operationId": "project_roll_out_api_v1_projects__project__secrets_roll_out_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Project Roll Out Api V1 Projects  Project  Secrets Roll Out Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Project Roll Out",
+        "tags": [
+          "rotation des secrets"
+        ]
+      }
+    },
+    "/api/v1/projects/{project}/secrets/rotate": {
+      "post": {
+        "description": "Scelle une nouvelle version ; ce qui est en service garde sa valeur.",
+        "operationId": "project_rotate_api_v1_projects__project__secrets_rotate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Project Rotate Api V1 Projects  Project  Secrets Rotate Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Project Rotate",
+        "tags": [
+          "rotation des secrets"
         ]
       }
     },

@@ -79,7 +79,7 @@ validation en direct.
 | 5a | Tableau de bord (13), capacité et coût (14), délai de bout en bout (16) | migration `0052`, 0.18.0 |
 | 5b | Qualité de l'IA (15), rapport hebdomadaire (17) | migration `0053`, 0.19.0 |
 | 6a | Recherche globale (18), notifications Teams, Slack, e-mail (19) | migration `0054`, 0.20.0 |
-| 6b | Rotation guidée des secrets (20) | à faire |
+| 6b | Rotation guidée des secrets (20) | migration `0055`, 0.21.0 |
 
 Décisions de la vague 2 :
 
@@ -263,6 +263,43 @@ Décisions de la vague 6a :
 - Niveau de preuve : webhooks Teams et Slack **testés localement** avec un transport HTTP de test, e-mail
   **testé localement** avec un relais SMTP local à STARTTLS ; envoi vers les vrais services Microsoft,
   Slack ou un relais d'entreprise **non vérifié**.
+
+Décisions de la vague 6b :
+
+- **Inventaire et échéances** (`/admin/secrets` pour l'administrateur et l'auditeur global, `/projets/<p>/secrets`
+  pour les personnes du projet) : chaque secret que Rackloom garde, avec son âge, son échéance et son état
+  (à jour, à renouveler sous 14 jours, à renouveler), **jamais sa valeur ni sa référence**. Âge maximal de 30,
+  60, 90 (défaut), 180 ou 365 jours, pour la plateforme ou par projet (`secret_policies`, ajout seul, motif).
+  Le secret du client SSO, le jeton du serveur Ollama et les clés de l'appliance sont listés « non
+  disponible » : ils se renouvellent depuis leur écran ou par la procédure de sauvegarde hors ligne.
+- **Identifiants de connecteurs** (vCenter, annuaire LDAPS, Rudder, Ipnoria, canaux de notification) : le
+  parcours guidé reprend F43 et le complète. Nouvelle valeur scellée (réauthentification), contrôle propre au
+  type tant que le clair est en mémoire (adresse https d'un webhook ; sinon « vérification après la
+  bascule »), bascule, vérification (essai du canal, test de l'annuaire), **retour à l'ancienne valeur**
+  tant qu'elle n'est pas retirée (la candidate est alors effacée), puis retrait qui **efface** l'ancienne
+  valeur une fois les jobs en cours terminés. La nouvelle destination d'un webhook est inscrite aux
+  destinations approuvées à la bascule et l'ancienne rétablie au retour. Pendant un renouvellement, la
+  saisie directe du secret d'un canal est refusée (`rotation_in_progress`).
+- **Secrets d'applications et identifiants de comptes de service** : une nouvelle valeur est une **nouvelle
+  version** à sa propre référence (`project_secret_versions`, ajout seul). Chaque livraison ou pose d'accès
+  fige la version qu'elle emporte (`secret_versions`) et le résolveur l'inscrit dans le rendu, donc dans
+  l'empreinte que l'approbation couvre (invariants 3, 9, 16). Un environnement en service garde sa valeur ;
+  « Livrer la nouvelle valeur » ouvre **une demande ordinaire par environnement ou machine**, rendu
+  recalculé, approuvée comme les autres ; un lieu bloqué (production simulée, demande en cours) est signalé,
+  jamais contourné. Remplacer un secret depuis la fiche de l'application crée aussi une version : plus aucun
+  écrasement de ce qui tourne. L'ancienne valeur ne se retire que lorsqu'aucun environnement ni aucune
+  demande ne l'utilise (`in_use` sinon) ; son chiffré est écrasé et `secret_retirements` garde la trace.
+- **Rappels** : la faucheuse du worker (au plus une fois par heure) prévient 14 jours avant l'échéance puis à
+  l'échéance, une fois par échéance : les administrateurs de plateforme pour les connecteurs, le référent,
+  les administrateurs et les opérateurs du projet (jamais une identité de service) pour les secrets du
+  projet. Notification `secret_rotation` et catégorie de diffusion « Secrets à renouveler » (Teams, Slack,
+  e-mail personnel). **Rien n'est renouvelé seul.**
+- Accompagnement des deux assistants (`secrets`, `secrets_projet`, suite `accompagnement-etapes@1.8.0`) : le
+  modèle ne reçoit ni valeur, ni référence, ni hôte ; seulement l'étape, le motif et des codes d'état.
+  Contrat `import-linter` : `rotation` n'importe ni exécutions, ni approbations, ni worker, ni chat, ni coach.
+- Niveau de preuve : **testé localement** (`test_adr0023_vague6b.py`, rappels sous le rôle `rackloom_worker`,
+  e2e `123-rotation-secrets`) ; livraisons et poses d'accès **simulées** comme dans leurs vagues d'origine ;
+  aucun fournisseur réel appelé.
 
 Choix déjà pris pour les vagues suivantes : « mise à jour automatique » d'un conteneur signifie que Rackloom
 **ouvre seul la demande de livraison** de la nouvelle empreinte ; l'approbation reste humaine (invariants 9,

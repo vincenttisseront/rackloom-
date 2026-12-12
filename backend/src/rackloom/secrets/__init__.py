@@ -34,12 +34,15 @@ def put(conn: Conn, ref: str, plaintext: bytes, created_by: UUID | None = None) 
 
 def reveal(conn: Conn, ref: str) -> bytes:
     """Worker uniquement (le rôle API n'a pas le droit de lire `ciphertext`)."""
-    row = conn.execute("SELECT ciphertext FROM secrets WHERE ref = %s", (ref,)).fetchone()
-    if row is None:
+    row = conn.execute("SELECT ciphertext, key_id FROM secrets WHERE ref = %s", (ref,)).fetchone()
+    if row is None or row["key_id"] == "retired":
         raise KeyError(ref)
     private = security.load_key(get_settings().keys_dir, "secrets-box-private")
     return security.unseal(private, bytes(row["ciphertext"]), ref.encode())
 
 
 def exists(conn: Conn, ref: str) -> bool:
-    return conn.execute("SELECT 1 FROM secrets WHERE ref = %s", (ref,)).fetchone() is not None
+    # Une valeur retirée (chiffré écrasé, ADR-0023 vague 6b) n'existe plus.
+    return conn.execute(
+        "SELECT 1 FROM secrets WHERE ref = %s AND key_id <> 'retired'", (ref,)
+    ).fetchone() is not None

@@ -37,6 +37,12 @@ CODES: dict[str, str] = {
     "channel_secret_missing": "L'adresse du webhook (ou le mot de passe SMTP) n'est pas définie : saisissez-la ; "
     "elle est scellée et ne sera jamais réaffichée.",
     "channel_unavailable": "Aucun canal e-mail n'est configuré : l'envoi par e-mail reste « non disponible ».",
+    "secret_overdue": "Ce secret a dépassé son âge maximal : renouvelez-le, puis livrez la nouvelle valeur partout "
+    "où l'ancienne est en service.",
+    "in_use": "L'ancienne valeur est encore en service ou attendue par une demande : livrez d'abord la nouvelle "
+    "valeur partout, l'ancienne se retire ensuite.",
+    "stale_in_service": "Un environnement garde l'ancienne valeur : « Livrer la nouvelle valeur » ouvre une demande "
+    "ordinaire, approuvée comme les autres.",
     "drift": "Un écart a été lu (modification faite hors Rackloom) : « Remettre en conformité » ouvre une demande "
     "qui réapplique la configuration attendue, approuvée comme les autres.",
     "update_available": "Une version plus récente est publiée : la mise à jour passe par une demande ordinaire ; "
@@ -575,6 +581,36 @@ def turn(wizard: str, step: str, values: dict[str, Any], observed: list[str], sc
                 "Envoyez un message d'essai : il part par le relais de sortie, vers la seule destination approuvée "
                 "de ce canal. Répondre à un message n'approuve rien."
             )
+
+    elif wizard == "secrets":
+        tips.append(
+            {
+                "choisir": "Commencez par les identifiants « à renouveler » ; un identifiant simulé se renouvelle "
+                "aussi, mais rien ne part réellement.",
+                "valeur": "Créez d'abord la nouvelle valeur chez le fournisseur (compte de service, webhook) sans "
+                "supprimer l'ancienne ; elle se saisit dans un champ scellé, jamais ici.",
+                "bascule": "Après la bascule, lancez la vérification (essai du canal, test de l'annuaire). En cas "
+                "d'échec, « Revenir à l'ancienne valeur » reste possible tant qu'elle n'est pas retirée.",
+                "retrait": "Retirez l'ancienne valeur une fois la vérification réussie et les jobs en cours terminés ; "
+                "pensez ensuite à la révoquer chez le fournisseur.",
+            }.get(step, "")
+        )
+
+    elif wizard == "secrets_projet":
+        if step in ("valeur", "livraison") and not v.get("reason"):
+            questions.append("Pourquoi ce renouvellement (échéance, départ d'une personne, fuite suspectée) ? "
+                             "L'approbateur le lira.")
+        tips.append(
+            {
+                "choisir": "Un secret « à renouveler » ou une « ancienne valeur en service » : commencez par là.",
+                "valeur": "La nouvelle valeur est scellée et ne change rien à ce qui tourne : chaque environnement "
+                "garde l'ancienne jusqu'à sa livraison.",
+                "livraison": "Une demande ordinaire est ouverte par environnement ou machine ; elle s'approuve comme "
+                "les autres. La production simulée reste bloquée, avec son motif.",
+                "retrait": "L'ancienne valeur se retire quand plus aucun environnement ni aucune demande ne "
+                "l'utilise ; son chiffré est alors effacé.",
+            }.get(step, "")
+        )
 
     elif wizard == "diffusion":
         tips.append(

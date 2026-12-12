@@ -164,6 +164,14 @@ forbidden_modules = ["rackloom.executions", "rackloom.approvals", "rackloom.work
 allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
+name = "rotation des secrets : prévient et prépare des demandes, sans exécution, approbation ni modèle"
+type = "forbidden"
+source_modules = ["rackloom.rotation"]
+forbidden_modules = ["rackloom.executions", "rackloom.approvals", "rackloom.worker", "rackloom.chat",
+                     "rackloom.coach"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
 name = "registry : publier ne crée aucun job"
 type = "forbidden"
 source_modules = ["rackloom.registry"]

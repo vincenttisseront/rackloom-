@@ -25,6 +25,7 @@ from ..identity.authz import Principal, require_role
 from ..ids import uuid7
 from ..resolver import accounts as resolver
 from ..resolver.containers import compare_files
+from ..secrets import versions as secret_versions_mod
 from . import compare as compare_declaration
 from . import current, get_version, members_for
 
@@ -40,6 +41,23 @@ STATE_LABELS = {
 
 def credential_ref(project_slug: str, name: str) -> str:
     return f"secret://projects/{project_slug}/service-accounts/{name}"
+
+
+CREDENTIAL = "credential"
+
+
+def credential_versions(conn: Conn, project: dict[str, Any], declaration: dict[str, Any]) -> dict[str, str]:
+    """Version courante de l'identifiant de chaque compte de service qui en a un (ADR-0023, vague 6b)."""
+    out: dict[str, str] = {}
+    for sa in declaration.get("service_accounts") or []:
+        if not sa.get("credential"):
+            continue
+        cur = secret_versions_mod.current(
+            conn, project["id"], "service_account", sa["name"], CREDENTIAL, credential_ref(project["slug"], sa["name"])
+        )
+        if cur is not None:
+            out[sa["name"]] = cur[1]
+    return out
 
 
 def _services(conn: Conn, contract: dict[str, Any]) -> list[str]:
@@ -118,11 +136,8 @@ def _render(
     policy = projects.current_policy(conn, env["id"])
     rules = dict((policy or {}).get("rules") or {})
     declaration = version_row["declaration"]
-    present = {
-        sa["name"]
-        for sa in declaration.get("service_accounts") or []
-        if sa.get("credential") and secrets_mod.exists(conn, credential_ref(project["slug"], sa["name"]))
-    }
+    in_use = credential_versions(conn, project, declaration)
+    present = set(in_use)
     result = resolver.render(
         declaration=declaration,
         access_version=version_row["version"],
@@ -133,6 +148,7 @@ def _render(
         host=host,
         previous=running["rendered"] if running else None,
         credentials_present=present,
+        credential_versions=in_use,
     )
     if env["kind"] == "prod" or env.get("is_production"):
         result["blocked"].append(
@@ -262,8 +278,9 @@ def create(
     )
     row = conn.execute(
         "INSERT INTO access_applies (id, project_id, environment_id, host_deployment_id, change_id, access_version, "
-        "rendered, rendered_digest, previous_apply_id, snapshot, reason, state, simulated, created_by) "
-        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'planned', true, %s) RETURNING *",
+        "rendered, rendered_digest, previous_apply_id, snapshot, reason, state, simulated, created_by, "
+        "secret_versions) "
+        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'planned', true, %s, %s) RETURNING *",
         (
             uuid7(),
             project["id"],
@@ -277,6 +294,7 @@ def create(
             Jsonb(running["rendered"]) if running else None,
             reason,
             principal.user_id,
+            Jsonb(credential_versions(conn, project, version_row["declaration"])),
         ),
     ).fetchone()
     assert row is not None
@@ -448,7 +466,8 @@ def credentials_status(conn: Conn, project: dict[str, Any]) -> list[dict[str, An
     names = [
         sa["name"] for sa in ((cur or {}).get("declaration") or {}).get("service_accounts") or [] if sa["credential"]
     ]
-    return [{"name": n, "present": secrets_mod.exists(conn, credential_ref(project["slug"], n))} for n in names]
+    in_use = credential_versions(conn, project, (cur or {}).get("declaration") or {})
+    return [{"name": n, "present": n in in_use} for n in names]
 
 
 def set_credential(
@@ -469,8 +488,14 @@ def set_credential(
     if not isinstance(value, str) or not value or len(value) > 4096:
         raise ApiError(422, "invalid_value", "valeur requise (4096 caractères au plus)", field="/value")
     ref = credential_ref(project["slug"], name)
-    existed = secrets_mod.exists(conn, ref)
-    secrets_mod.put(conn, ref, value.encode("utf-8"), principal.user_id)
+    existed = secret_versions_mod.current(conn, project["id"], "service_account", name, CREDENTIAL, ref) is not None
+    if existed:
+        # Jamais d'écrasement de ce qui est en service : nouvelle version, posée par une demande approuvée.
+        secret_versions_mod.add(conn, project_id=project["id"], kind="service_account", owner=name,
+                                name=CREDENTIAL, legacy_ref=ref, value=value,
+                                reason="Valeur remplacée depuis la page des accès", created_by=principal.user_id)
+    else:
+        secrets_mod.put(conn, ref, value.encode("utf-8"), principal.user_id)
     audit.record(
         conn,
         actor_type="user",

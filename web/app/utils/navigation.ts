@@ -93,6 +93,7 @@ export function navGroups(c: Capabilities): NavGroup[] {
   }
   if (c.auditor || c.admin) access.push({ to: '/audit', label: 'Journal d’audit', icon: 'audit', blurb: 'Journal en ajout seul, chaîné par hachage.' })
   if (c.auditor && !c.author && !c.admin) access.push(aiQuality)
+  if (c.admin || c.auditor) access.push({ to: '/admin/secrets', label: 'Secrets', icon: 'key', blurb: 'Âge et échéance des identifiants des connecteurs, renouvellement guidé avec retour possible.' })
   if (access.length) groups.push({ id: 'acces', title: 'Accès et sécurité', items: access })
 
   if (c.admin) {
