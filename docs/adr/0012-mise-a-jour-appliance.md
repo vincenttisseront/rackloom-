@@ -43,6 +43,7 @@ Une archive par image tient sous la limite de 2 Gio par fichier de release et é
 Un programme hôte `rackloom-update` (root, hors conteneur, au même niveau que `rackloom.service` et `rackloom-firstboot` qui pilotent déjà Compose) fait tout le travail privilégié :
 
 - `check` : lit la dernière release sur `https://api.github.com/repos/vincenttisseront/rackloom-/releases` (URL dans `/etc/rackloom/update.conf`, désactivable), télécharge et vérifie le **manifeste seul**. Timer systemd quotidien, plus à la demande.
+  - Si l'API répond 403 ou 429 pour limite de requêtes (60 par heure et par adresse publique sans jeton, souvent partagée par tout un site), `check` se replie sur la page web `https://github.com/<dépôt>/releases/latest` (redirection vers le tag) et sur les liens `releases/download/vX.Y.Z/<fichier>`, non comptés par cette limite. La confiance ne change pas : le manifeste reste vérifié par sa signature ; seules les notes de version manquent. Tout échec de téléchargement indique l'URL (sans paramètres) et le code HTTP, et l'heure de reprise si GitHub limite l'adresse.
 - `download` : télécharge les fichiers listés, vérifie taille et SHA-256 de chacun contre le manifeste signé. Rien n'est chargé dans Docker avant cette vérification.
 - `import FICHIER` : même vérification pour une archive `-update.tar` déposée hors ligne.
 - `apply X.Y.Z` : applique une version déjà téléchargée et vérifiée (point 4).

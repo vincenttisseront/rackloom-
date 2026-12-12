@@ -29,6 +29,8 @@ import sys
 import tarfile
 import tempfile
 import time
+import urllib.error
+import urllib.parse
 import urllib.request
 from collections.abc import Iterator
 from dataclasses import dataclass, field
@@ -54,6 +56,48 @@ DEFAULT_RELEASES_URL = "https://api.github.com/repos/vincenttisseront/rackloom-/
 
 class UpdateError(Exception):
     """Refus ou échec lisible par l'administrateur (aucun secret, aucun contenu non fiable)."""
+
+
+class FetchError(UpdateError):
+    """Échec réseau d'un téléchargement : code HTTP (0 sans réponse) et limite de l'API GitHub."""
+
+    def __init__(self, message: str, *, status: int = 0, rate_limited: bool = False) -> None:
+        super().__init__(message)
+        self.status = status
+        self.rate_limited = rate_limited
+
+
+def display_url(url: str) -> str:
+    """URL sans la requête (les liens signés des fichiers de release sont longs et changent à chaque fois)."""
+    parts = urllib.parse.urlsplit(url)
+    return urllib.parse.urlunsplit((parts.scheme, parts.netloc, parts.path, "", ""))[:300]
+
+
+def http_failure(url: str, exc: urllib.error.HTTPError) -> FetchError:
+    """Message lisible : URL, code HTTP et, si GitHub limite l'adresse publique, l'heure de reprise."""
+    headers = exc.headers
+    remaining = headers.get("X-RateLimit-Remaining") if headers is not None else None
+    reset = headers.get("X-RateLimit-Reset") if headers is not None else None
+    retry_after = headers.get("Retry-After") if headers is not None else None
+    rate_limited = exc.code in (403, 429) and (remaining == "0" or retry_after is not None)
+    msg = f"téléchargement impossible : HTTP {exc.code} sur {display_url(url)}"
+    if rate_limited:
+        msg += " (limite de requêtes de l'API GitHub atteinte pour l'adresse publique de l'appliance"
+        if reset and reset.isdigit():
+            msg += ", reprise à " + datetime.fromtimestamp(int(reset), UTC).strftime("%H:%M UTC")
+        msg += ")"
+    return FetchError(msg, status=exc.code, rate_limited=rate_limited)
+
+
+def github_web_base(releases_url: str) -> str | None:
+    """https://api.github.com/repos/O/R/releases -> https://github.com/O/R ; None pour un autre serveur."""
+    m = re.fullmatch(r"https://api\.github\.com/repos/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)/releases/?", releases_url)
+    return f"https://github.com/{m.group(1)}/{m.group(2)}" if m else None
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # type: ignore[no-untyped-def]
+        return None
 
 
 def now() -> str:
@@ -346,8 +390,33 @@ class Host:
                             raise UpdateError("téléchargement plus gros qu'annoncé")
                         fh.write(chunk)
                 return b""
+        except urllib.error.HTTPError as exc:
+            raise http_failure(url, exc) from exc
+        except urllib.error.URLError as exc:
+            reason = exc.reason if isinstance(exc.reason, str) else type(exc.reason).__name__
+            raise FetchError(f"téléchargement impossible : {reason[:120]} sur {display_url(url)}") from exc
         except OSError as exc:
-            raise UpdateError(f"téléchargement impossible ({type(exc).__name__})") from exc
+            raise FetchError(f"téléchargement impossible ({type(exc).__name__}) sur {display_url(url)}") from exc
+
+    def redirect_target(self, url: str) -> str:
+        """Location d'une redirection HTTPS, sans la suivre (page web « dernière release » de GitHub)."""
+        if not url.startswith("https://"):
+            raise UpdateError("seules les URL HTTPS sont acceptées")
+        req = urllib.request.Request(url, method="HEAD",  # noqa: S310 (https vérifié)
+                                     headers={"User-Agent": "rackloom-appliance-update"})
+        opener = urllib.request.build_opener(_NoRedirect)
+        try:
+            with opener.open(req, timeout=60) as resp:
+                status, location = resp.status, resp.headers.get("Location")
+        except urllib.error.HTTPError as exc:
+            if exc.code not in (301, 302, 303, 307, 308):
+                raise http_failure(url, exc) from exc
+            status, location = exc.code, exc.headers.get("Location")
+        except OSError as exc:
+            raise FetchError(f"téléchargement impossible ({type(exc).__name__}) sur {display_url(url)}") from exc
+        if not location:
+            raise FetchError(f"aucune redirection (HTTP {status}) sur {display_url(url)}", status=status)
+        return urllib.parse.urljoin(url, location)
 
 
 # ------------------------------------------------------------------- l'outil
@@ -454,7 +523,24 @@ class Updater:
         if conf["CHECK"] != "1":
             raise UpdateError("vérification en ligne désactivée (/etc/rackloom/update.conf)")
         url = conf["RELEASES_URL"]
-        listing = json.loads(self.host.fetch(f"{url}?per_page=20", None, 2 * 1024 * 1024))
+        try:
+            return self._check(url)
+        except UpdateError as exc:
+            self.write_state(last_check={"at": now(), "result": str(exc)[:500]})
+            raise
+
+    def _check(self, url: str) -> str:
+        try:
+            listing = json.loads(self.host.fetch(f"{url}?per_page=20", None, 2 * 1024 * 1024))
+        except FetchError as exc:
+            web = github_web_base(url)
+            if not exc.rate_limited or web is None:
+                raise
+            # API limitée à 60 requêtes par heure et par adresse publique, souvent partagée par tout un site :
+            # la page web « dernière release » et les liens de téléchargement ne sont pas comptés.
+            # Rien ne change côté confiance : le manifeste reste vérifié par sa signature.
+            self.log(f"{exc} ; repli sur {web}/releases/latest")
+            return self._check_web(web)
         best: tuple[tuple[int, int, int], dict[str, Any]] | None = None
         for rel in listing if isinstance(listing, list) else []:
             tag = str(rel.get("tag_name", ""))
@@ -469,6 +555,26 @@ class Updater:
         version = str(rel["tag_name"])[1:]
         assets = {a["name"]: a["browser_download_url"] for a in rel.get("assets", [])
                   if isinstance(a, dict) and isinstance(a.get("name"), str)}
+        return self._record_release(version, assets, notes=str(rel.get("body") or "")[:20000],
+                                    published_at=rel.get("published_at"), url=rel.get("html_url"))
+
+    def _check_web(self, web: str) -> str:
+        target = self.host.redirect_target(f"{web}/releases/latest")
+        m = re.fullmatch(re.escape(web) + r"/releases/tag/v([0-9.]+)", target)
+        if not m or not VERSION_RE.match(m.group(1)):
+            raise UpdateError(f"dernière release introuvable sur {web}/releases/latest")
+        version = m.group(1)
+        download = f"{web}/releases/download/v{version}"
+        names = [f"rackloom-{version}.manifest.json", f"rackloom-{version}.manifest.sig"]
+        assets = {n: f"{download}/{n}" for n in names}
+        # Les autres fichiers sont nommés par le manifeste signé ; leurs liens suivent le même schéma.
+        notes = ("Notes de version non chargées : l'API GitHub limite l'adresse publique de l'appliance. "
+                 "Voir la release.")
+        return self._record_release(version, assets, notes=notes, published_at=None,
+                                    url=f"{web}/releases/tag/v{version}", download_base=download)
+
+    def _record_release(self, version: str, assets: dict[str, str], *, notes: str, published_at: Any,
+                        url: Any, download_base: str | None = None) -> str:
         mname, sname = f"rackloom-{version}.manifest.json", f"rackloom-{version}.manifest.sig"
         if mname not in assets or sname not in assets:
             raise UpdateError(f"release {version} sans manifeste signé")
@@ -483,10 +589,11 @@ class Updater:
         (rel_dir / mname).write_bytes(raw)
         (rel_dir / sname).write_bytes(sig)
         wanted = {f["name"] for f in manifest["files"]}
-        urls = {n: u for n, u in assets.items() if n in wanted}
+        if download_base is not None:
+            assets = {**{n: f"{download_base}/{n}" for n in wanted}, **assets}
+        urls = {n: assets[n] for n in wanted if n in assets}
         (rel_dir / "assets.json").write_text(json.dumps(urls))
-        available = self._available_view(manifest, notes=str(rel.get("body") or "")[:20000],
-                                         published_at=rel.get("published_at"), url=rel.get("html_url"))
+        available = self._available_view(manifest, notes=notes, published_at=published_at, url=url)
         self.write_state(last_check={"at": now(), "result": "ok"}, available=available)
         return version
 

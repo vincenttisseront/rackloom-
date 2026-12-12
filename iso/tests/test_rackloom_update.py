@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import email.message
 import hashlib
 import io
 import json
@@ -14,6 +15,7 @@ import sys
 import tarfile
 import tempfile
 import unittest
+import urllib.error
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -349,3 +351,107 @@ class ImportTests(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+API = "https://api.github.com/repos/o/r/releases"
+WEB = "https://github.com/o/r"
+
+
+def http_error(url: str, code: int, headers: dict[str, str]) -> urllib.error.HTTPError:
+    msg = email.message.Message()
+    for k, v in headers.items():
+        msg[k] = v
+    return urllib.error.HTTPError(url, code, "x", msg, io.BytesIO(b""))
+
+
+class CheckTests(Base):
+    """Vérification de disponibilité : API GitHub, puis repli sur la page web si l'API limite l'adresse."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.paths.conf.write_text(f"RELEASES_URL={API}\n")
+        self.files = self.make_release("0.4.0")
+        self.served: dict[str, bytes] = {}
+        self.api_error: ru.FetchError | None = None
+        self.fetched: list[str] = []
+        host = self.host
+
+        def fetch(url: str, dest: Path | None, max_bytes: int) -> bytes:
+            self.fetched.append(url)
+            if url.startswith(API):
+                if self.api_error is not None:
+                    raise self.api_error
+                return json.dumps(self.listing).encode()
+            if url in self.served:
+                return self.served[url]
+            raise ru.FetchError(f"téléchargement impossible : HTTP 404 sur {url}", status=404)
+
+        host.fetch = fetch  # type: ignore[method-assign]
+        host.redirect_target = lambda url: f"{WEB}/releases/tag/v0.4.0"  # type: ignore[method-assign]
+        for n, d in self.files.items():
+            self.served[f"{WEB}/releases/download/v0.4.0/{n}"] = d
+        self.listing = [{"tag_name": "v0.4.0", "body": "notes", "published_at": "2026-12-12T10:09:51Z",
+                         "html_url": f"{WEB}/releases/tag/v0.4.0",
+                         "assets": [{"name": n, "browser_download_url": f"{WEB}/releases/download/v0.4.0/{n}"}
+                                    for n in self.files]}]
+
+    def test_par_l_api(self) -> None:
+        self.assertEqual(self.up.check(), "0.4.0")
+        state = self.up.read_state()
+        self.assertEqual(state["last_check"]["result"], "ok")
+        self.assertEqual(state["available"]["notes"], "notes")
+
+    def test_api_limitee_repli_sur_la_page_web(self) -> None:
+        self.api_error = ru.FetchError("HTTP 403", status=403, rate_limited=True)
+        self.assertEqual(self.up.check(), "0.4.0")
+        state = self.up.read_state()
+        self.assertEqual(state["available"]["version"], "0.4.0")
+        self.assertEqual(state["available"]["url"], f"{WEB}/releases/tag/v0.4.0")
+        urls = json.loads((self.paths.release("0.4.0") / "assets.json").read_text())
+        self.assertEqual(urls["rackloom-0.4.0-payload.tar.gz"],
+                         f"{WEB}/releases/download/v0.4.0/rackloom-0.4.0-payload.tar.gz")
+        self.assertNotIn("rackloom-0.4.0.manifest.json", urls)
+
+    def test_api_en_erreur_sans_limite_pas_de_repli(self) -> None:
+        self.api_error = ru.FetchError("téléchargement impossible : HTTP 500 sur " + API, status=500)
+        with self.assertRaisesRegex(ru.UpdateError, "HTTP 500"):
+            self.up.check()
+        self.assertIn("HTTP 500", self.up.read_state()["last_check"]["result"])
+
+    def test_repli_signature_toujours_verifiee(self) -> None:
+        self.api_error = ru.FetchError("HTTP 403", status=403, rate_limited=True)
+        other = gen_key(self.keydir, "autre")
+        bad = self.make_release("0.4.0", signer=other)
+        self.served[f"{WEB}/releases/download/v0.4.0/rackloom-0.4.0.manifest.sig"] = bad["rackloom-0.4.0.manifest.sig"]
+        with self.assertRaisesRegex(ru.UpdateError, "signature"):
+            self.up.check()
+
+    def test_redirection_inattendue_refusee(self) -> None:
+        self.api_error = ru.FetchError("HTTP 403", status=403, rate_limited=True)
+        self.host.redirect_target = lambda url: "https://evil.test/releases/tag/v9.9.9"  # type: ignore[method-assign]
+        with self.assertRaisesRegex(ru.UpdateError, "introuvable"):
+            self.up.check()
+
+
+class FetchMessageTests(unittest.TestCase):
+    def test_limite_github(self) -> None:
+        exc = ru.http_failure(API + "?per_page=20", http_error(API, 403, {
+            "X-RateLimit-Remaining": "0", "X-RateLimit-Reset": "1797072551"}))
+        self.assertTrue(exc.rate_limited)
+        self.assertEqual(exc.status, 403)
+        self.assertIn(f"HTTP 403 sur {API}", str(exc))
+        self.assertNotIn("per_page", str(exc))
+        self.assertIn("reprise à 10:49 UTC", str(exc))
+
+    def test_403_ordinaire(self) -> None:
+        exc = ru.http_failure(API, http_error(API, 403, {"X-RateLimit-Remaining": "12"}))
+        self.assertFalse(exc.rate_limited)
+        self.assertEqual(str(exc), f"téléchargement impossible : HTTP 403 sur {API}")
+
+    def test_url_signee_raccourcie(self) -> None:
+        url = "https://release-assets.githubusercontent.com/x/y?sig=abc&jwt=def"
+        self.assertEqual(ru.display_url(url), "https://release-assets.githubusercontent.com/x/y")
+
+    def test_base_web(self) -> None:
+        self.assertEqual(ru.github_web_base(API), WEB)
+        self.assertIsNone(ru.github_web_base("https://miroir.test/releases"))
