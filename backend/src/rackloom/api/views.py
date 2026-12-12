@@ -49,6 +49,7 @@ SOURCE_LABELS = {
     "inventory": "Inventaire", "tie_break": "Départage", "platform": "Plateforme",
     "deployment_pinned": "Version du déploiement", "template_latest_published": "Dernière version publiée",
     "template_latest_promoted": "Dernière version promue pour l'environnement",
+    "upgrade_requested": "Mise à jour du socle (dernière version promue)",
     "project_preference": "Préférence de projet",
 }
 

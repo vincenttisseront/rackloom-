@@ -224,6 +224,14 @@ class Worker:
                             scheduling.sweep(conn)
                     except Exception:  # noqa: BLE001
                         log.exception("planification : tour en erreur")
+                    # ADR-0023 (vague 4b) : vérifications continues échues et mises à jour automatiques.
+                    from ..fleet import actions as fleet_actions
+
+                    try:
+                        with conn.transaction():
+                            fleet_actions.sweep(conn)
+                    except Exception:  # noqa: BLE001
+                        log.exception("parc : tour en erreur")
             except Exception:  # noqa: BLE001
                 log.exception("faucheuse en erreur")
 

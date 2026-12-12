@@ -14366,6 +14366,391 @@
         ]
       }
     },
+    "/api/v1/projects/{project}/fleet": {
+      "get": {
+        "description": "Serveurs, conteneurs d'infrastructure, applications : attendu, observé, mises à jour, politiques.",
+        "operationId": "fleet_status_api_v1_projects__project__fleet_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Fleet Status Api V1 Projects  Project  Fleet Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Fleet Status",
+        "tags": [
+          "état du parc et mises à jour"
+        ]
+      }
+    },
+    "/api/v1/projects/{project}/fleet/check": {
+      "post": {
+        "description": "Lit tout le projet maintenant : dérive des machines, observation des conteneurs. Rien n'est corrigé.",
+        "operationId": "fleet_check_api_v1_projects__project__fleet_check_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "default": {},
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Fleet Check Api V1 Projects  Project  Fleet Check Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Fleet Check",
+        "tags": [
+          "état du parc et mises à jour"
+        ]
+      }
+    },
+    "/api/v1/projects/{project}/fleet/checks": {
+      "put": {
+        "description": "Vérification continue : intervalle (0 = désactivée, 60, 360 ou 1440 minutes) et motif.",
+        "operationId": "fleet_checks_api_v1_projects__project__fleet_checks_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Fleet Checks Api V1 Projects  Project  Fleet Checks Put",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Fleet Checks",
+        "tags": [
+          "état du parc et mises à jour"
+        ]
+      }
+    },
+    "/api/v1/projects/{project}/fleet/hosts/{deployment_id}/observe": {
+      "post": {
+        "description": "Met en file la lecture des conteneurs d'infrastructure d'un hôte d'applications.",
+        "operationId": "fleet_observe_host_api_v1_projects__project__fleet_hosts__deployment_id__observe_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "deployment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Deployment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Fleet Observe Host Api V1 Projects  Project  Fleet Hosts  Deployment Id  Observe Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Fleet Observe Host",
+        "tags": [
+          "état du parc et mises à jour"
+        ]
+      }
+    },
+    "/api/v1/projects/{project}/fleet/policy": {
+      "put": {
+        "description": "Mise à jour manuelle ou automatique (demande ouverte et déposée seule, approbation humaine).",
+        "operationId": "fleet_policy_api_v1_projects__project__fleet_policy_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Fleet Policy Api V1 Projects  Project  Fleet Policy Put",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Fleet Policy",
+        "tags": [
+          "état du parc et mises à jour"
+        ]
+      }
+    },
+    "/api/v1/projects/{project}/fleet/reconcile": {
+      "post": {
+        "description": "Ouvre la demande de remise en conformité (même besoin ou même version, recalculés).",
+        "operationId": "fleet_reconcile_api_v1_projects__project__fleet_reconcile_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Fleet Reconcile Api V1 Projects  Project  Fleet Reconcile Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Fleet Reconcile",
+        "tags": [
+          "état du parc et mises à jour"
+        ]
+      }
+    },
+    "/api/v1/projects/{project}/fleet/update": {
+      "post": {
+        "description": "Ouvre la demande de mise à jour (dernière version d'une application, socle plus récent d'un hôte).",
+        "operationId": "fleet_update_api_v1_projects__project__fleet_update_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Fleet Update Api V1 Projects  Project  Fleet Update Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Fleet Update",
+        "tags": [
+          "état du parc et mises à jour"
+        ]
+      }
+    },
     "/api/v1/projects/{project}/hosts": {
       "get": {
         "operationId": "list_hosts_api_v1_projects__project__hosts_get",

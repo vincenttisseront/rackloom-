@@ -75,7 +75,7 @@ validation en direct.
 | 2 | Modèles de projets (2), phrase → parcours complet (3), duplication vers un autre environnement (6) | migration `0048`, 0.14.0 |
 | 3 | Simulation à blanc (4), retour arrière en un clic (9), ordre déduit des dépendances (12) | migration `0049`, 0.15.0 |
 | 4a | Fenêtres et gel (8), planification, rappels et récurrences (10) | migration `0050`, 0.16.0 |
-| 4b | Dérive continue (11), état des serveurs et conteneurs d'infrastructure, mises à jour de conteneurs automatiques ou manuelles | à faire |
+| 4b | Dérive continue (11), état des serveurs et conteneurs d'infrastructure, mises à jour de conteneurs automatiques ou manuelles | migration `0051`, 0.17.0 |
 | 5 | Tableau de bord (13), capacité (14), qualité de l'IA (15), délai de bout en bout (16), rapport hebdomadaire (17) | à faire |
 | 6 | Recherche globale (18), notifications Teams, Slack, e-mail (19), rotation guidée des secrets (20) | à faire |
 
@@ -146,6 +146,39 @@ Décisions de la vague 4a :
   droit retiré suspend la récurrence. Tables `recurring_plans` et `recurring_runs` (ajout seul), audit
   `recurrence.*`. Le test `test_faucheuse_sous_le_role_worker` exécute la faucheuse sous `rackloom_worker`.
 
+Décisions de la vague 4b :
+
+- **État et mises à jour** (`/projets/<p>/etat`, `GET /projects/<p>/fleet`) : une seule vue par projet,
+  en lecture seule. Serveurs (état du service, dernière lecture de dérive), **conteneurs d'infrastructure**
+  des hôtes d'applications (moteur Docker, Traefik : composant et image épinglés par le rôle du catalogue
+  contre état observé, avec badge « Simulé ») et applications livrées (version en service, dernière version
+  publiée, observation, livraison en attente). L'image attendue se lit dans les défauts du rôle du catalogue
+  (`*_image`, empreinte sha256) ; le modèle n'en voit rien.
+- **Observation des conteneurs d'infrastructure** : job de lecture `infra_observe` (classe lecture, admission
+  au démarrage, aucune correction), table `infra_observations` en ajout seul. En démonstration la lecture est
+  **simulée** ; aucun connecteur réel n'est livré ici.
+- **Dérive continue** (`PUT /projects/<p>/fleet/checks`, 0, 60, 360 ou 1440 minutes, motif, droit
+  opérateur) : la faucheuse du worker relit les machines (scan de dérive F09), met en file les observations
+  des conteneurs et des applications. Bouton « Vérifier tout maintenant ». Rien n'est corrigé.
+- **Remise en conformité** (`POST /projects/<p>/fleet/reconcile`) : toujours une demande ordinaire. Machine
+  ou hôte : modification qui rejoue le besoin de la dernière demande réussie ; application : nouvelle
+  livraison de la version en service (rendu recalculé, empreinte de l'aperçu vérifiée).
+- **Mise à jour du socle d'un hôte** (`POST /projects/<p>/fleet/update`, élément `host:<déploiement>`) :
+  dernière version **promue** du même template, choisie par Rackloom et **fixée sur la demande**
+  (`changes.target_template_version_id`). Le résolveur la prend à la place de la version épinglée (source
+  « mise à jour demandée ») ; une nouvelle version du besoin garde la même cible, jamais recalculée en silence
+  (invariant 3). Le plan appliqué épingle la nouvelle version sur le déploiement. Aucune version plus récente
+  de Traefik n'est inventée dans le catalogue : le mécanisme est testé avec une version de test publiée dans
+  un catalogue temporaire.
+- **Manuelle ou automatique** (`PUT /projects/<p>/fleet/policy`, par application et environnement, ou par
+  hôte ; manuelle par défaut) : en automatique, la faucheuse **ouvre et dépose** la demande de mise à jour au
+  nom de la personne qui a choisi ce mode, si elle a toujours le droit d'opérateur ; l'approbation reste
+  humaine (invariants 9, 11, 12), le calendrier et l'admission s'appliquent. Une mise à jour n'est ouverte
+  qu'une fois par version ; une impossibilité (droit retiré, secret manquant, demande en cours) est consignée
+  « ignorée » (`update_runs`, ajout seul) et notifiée. Une version, une image ou une cible fournie par
+  l'appelant est refusée (`locked_field`).
+- Contrat `import-linter` : `fleet` n'importe ni approbations, ni worker, ni secrets.
+
 Choix déjà pris pour les vagues suivantes : « mise à jour automatique » d'un conteneur signifie que Rackloom
 **ouvre seul la demande de livraison** de la nouvelle empreinte ; l'approbation reste humaine (invariants 9,
 11, 12). Le retour arrière en un clic prépare une demande de retour à la version précédente, approuvée comme
@@ -169,3 +202,6 @@ les autres (invariant 17 : aucun retour automatique).
   `117-simulation-retour-arriere`).
 - Niveau de preuve de la vague 4a : **testé localement** (`test_adr0023_vague4a.py`, e2e
   `118-calendrier-planification`) ; correctifs des campagnes ouvertes : **simulés**.
+- Niveau de preuve de la vague 4b : **testé localement** (`test_adr0023_vague4b.py`, dont la faucheuse sous
+  le rôle `rackloom_worker`, e2e `119-etat-mises-a-jour`) ; observations des conteneurs et livraisons :
+  **simulées** ; lecture réelle de Docker et Traefik sur un hôte : **non vérifiée**.

@@ -15,6 +15,10 @@ from .. import chat
 
 # Explication des codes de blocage ou de constat que l'étape montre déjà à la personne.
 CODES: dict[str, str] = {
+    "drift": "Un écart a été lu (modification faite hors Rackloom) : « Remettre en conformité » ouvre une demande "
+    "qui réapplique la configuration attendue, approuvée comme les autres.",
+    "update_available": "Une version plus récente est publiée : la mise à jour passe par une demande ordinaire ; "
+    "rien ne change tant qu'elle n'est pas approuvée.",
     "image_not_pinned": "L'image n'a pas d'empreinte : copiez la référence complète « …@sha256:… » depuis votre CI.",
     "registry_not_approved": "Ce registre n'est pas approuvé pour l'environnement : demandez à l'administrateur de "
     "l'ajouter dans « Conteneurs et exposition », ou poussez l'image dans un registre approuvé.",
@@ -517,6 +521,20 @@ def turn(wizard: str, step: str, values: dict[str, Any], observed: list[str], sc
         )
         if step == "rythme" and not v.get("reason"):
             questions.append("Quel est le but de cette récurrence (correctifs de sécurité mensuels…) ?")
+
+    elif wizard == "etat":
+        if step == "lecture":
+            tips.append(
+                "Tout ici est lu, rien n'est corrigé : un écart ou une mise à jour se règle par une demande "
+                "ordinaire, approuvée comme les autres."
+            )
+        else:
+            if not v.get("reason"):
+                questions.append("Pourquoi maintenant (correctif de sécurité, écart constaté) ? L'approbateur le lira.")
+            tips.append(
+                "« Automatique » ouvre et dépose la demande dès qu'une version plus récente est publiée ; "
+                "l'approbation reste humaine."
+            )
 
     elif wizard == "ci_issuer":
         tips.append(

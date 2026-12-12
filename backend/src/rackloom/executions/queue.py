@@ -38,6 +38,7 @@ JOB_CLASS = {
     "app_deploy": "write",
     "access_apply": "write",
     "app_observe": "read",
+    "infra_observe": "read",
 }
 
 JOB_LABELS = {
@@ -63,6 +64,7 @@ JOB_LABELS = {
     "app_deploy": "Livraison d'application conteneurisée (simulée)",
     "access_apply": "Pose des accès Linux (simulée)",
     "app_observe": "Observation des conteneurs (lecture seule)",
+    "infra_observe": "Observation des conteneurs d'infrastructure (lecture seule)",
 }
 
 

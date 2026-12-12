@@ -55,6 +55,7 @@ CAPABILITIES = frozenset(
         "app_deploy",
         "access_apply",
         "app_observe",
+        "infra_observe",
         # Alias de famille pour l'enrôlement (étendus aux kinds concrets).
         "terraform",
         "ansible",

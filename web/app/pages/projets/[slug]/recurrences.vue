@@ -127,7 +127,7 @@ function applyCoach(field: string, value: any) {
   if (field === 'reason') form.reason = value
 }
 const observed = computed(() => (preview.value?.blocked || []).map((b: any) => b.code) as string[])
-const TONE: Record<string, string> = { active: 'ok', paused: 'warn', revoked: '' }
+const TONE: Record<string, string> = { active: 'ok', paused: 'warn', revoked: 'neutral' }
 </script>
 
 <template>
@@ -161,7 +161,7 @@ const TONE: Record<string, string> = { active: 'ok', paused: 'warn', revoked: ''
               <th scope="row">{{ r.title }}<div class="small muted">{{ r.kind_label }} · {{ r.deployment.label }} · {{ r.environment }} · portée par {{ r.owner }}</div></th>
               <td class="small">{{ r.rhythm }}<div class="muted">{{ r.timezone }}</div></td>
               <td class="small">{{ r.next_due || '—' }}</td>
-              <td><span class="pill" :class="TONE[r.state]">{{ r.state_label }}</span><div v-if="r.state_reason" class="small muted">{{ r.state_reason }}</div></td>
+              <td><span class="badge" :class="TONE[r.state]">{{ r.state_label }}</span><div v-if="r.state_reason" class="small muted">{{ r.state_reason }}</div></td>
               <td class="small">
                 <div v-for="x in r.runs.slice(0, 3)" :key="x.due_at">
                   {{ dateTime(x.due_at) }} · {{ x.outcome_label }}

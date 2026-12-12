@@ -180,6 +180,10 @@ function envChanged(updated: any) {
           <NuxtLink :to="`/projets/${slug}/calendrier`" data-testid="open-calendar">Calendrier</NuxtLink>
           <span class="small muted">Fenêtres de déploiement, gels planifiés, demandes qui attendent leur heure, récurrences.</span>
         </li>
+        <li>
+          <NuxtLink :to="`/projets/${slug}/etat`" data-testid="open-fleet">État et mises à jour</NuxtLink>
+          <span class="small muted">Serveurs, conteneurs d’infrastructure (Docker, Traefik), applications : écarts, versions, mises à jour manuelles ou automatiques.</span>
+        </li>
       </ul>
     </section>
 

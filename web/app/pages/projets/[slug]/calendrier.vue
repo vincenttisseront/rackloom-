@@ -194,7 +194,7 @@ const TONE: Record<string, string> = { frozen: 'bad', calendar_frozen: 'bad', ou
             <tr v-for="e in cal.environments" :key="e.id" :data-testid="`cal-row-${e.slug}`">
               <th scope="row">
                 {{ e.name }}<span v-if="e.is_production" class="badge warn">production</span>
-                <div><span class="pill" :class="TONE[e.state.code]" :data-testid="`cal-state-${e.slug}`">{{ e.state.label }}</span></div>
+                <div><span class="badge" :class="TONE[e.state.code]" :data-testid="`cal-state-${e.slug}`">{{ e.state.label }}</span></div>
                 <div v-if="e.state.next_open && !e.state.writable" class="small muted">ouvre {{ dateTime(e.state.next_open) }}</div>
               </th>
               <td v-for="d in e.week" :key="d.date" class="small">
