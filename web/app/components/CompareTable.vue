@@ -13,24 +13,26 @@ const shown = computed(() => (props.onlyChanged ? props.rows.filter(r => r.chang
 
 <template>
   <p v-if="!shown.length" class="empty">Aucune différence.</p>
-  <table v-else :data-testid="props.testid || 'compare-table'">
-    <thead>
-      <tr>
-        <th scope="col">Champ</th>
-        <th scope="col">Avant (instantané)</th>
-        <th scope="col">Après</th>
-        <th scope="col">Changement</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr v-for="r in shown" :key="r.field" :data-testid="`compare-${r.field}`" :class="{ changed: r.change !== 'unchanged' }">
-        <th scope="row">{{ r.label }}</th>
-        <td>{{ r.before }}</td>
-        <td>{{ r.after }}</td>
-        <td><span class="badge" :class="tone[r.change]">{{ labels[r.change] || r.change }}</span></td>
-      </tr>
-    </tbody>
-  </table>
+  <div v-else class="table-scroll">
+    <table :data-testid="props.testid || 'compare-table'">
+      <thead>
+        <tr>
+          <th scope="col">Champ</th>
+          <th scope="col">Avant (instantané)</th>
+          <th scope="col">Après</th>
+          <th scope="col">Changement</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr v-for="r in shown" :key="r.field" :data-testid="`compare-${r.field}`" :class="{ changed: r.change !== 'unchanged' }">
+          <th scope="row">{{ r.label }}</th>
+          <td>{{ r.before }}</td>
+          <td>{{ r.after }}</td>
+          <td><span class="badge" :class="tone[r.change]">{{ labels[r.change] || r.change }}</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
 </template>
 
 <style scoped>

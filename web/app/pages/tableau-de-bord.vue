@@ -97,19 +97,17 @@ const observed = computed(() => {
 </template>
 
 <style scoped>
-.question { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 1rem; }
-.q-main { min-width: 0; }
 .head-links { display: flex; gap: 1rem; }
-.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr)); gap: 1rem; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(24rem, 1fr)); gap: 1rem; }
 .project-head { display: flex; justify-content: space-between; gap: 0.75rem; align-items: flex-start; flex-wrap: wrap; }
 .project-head h2 { margin: 0; }
 .project-head h2 a { color: var(--text); text-decoration: none; }
 .project-head h2 a:hover { color: var(--primary-text); }
 .envs { display: flex; gap: 0.3rem; flex-wrap: wrap; }
-.groups { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.4rem; margin: 0.85rem 0 0.6rem; }
-.groups div { border: 1px solid var(--border); border-radius: var(--radius); padding: 0.4rem 0.5rem; }
+.groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr)); gap: 0.4rem; margin: 0.85rem 0 0.6rem; }
+.groups div { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 0.15rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); padding: 0.5rem 0.6rem; }
 .groups dt { font-size: 0.6rem; color: var(--muted); line-height: 1.25; }
-.groups dd { margin: 0.15rem 0 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.groups dd { margin: 0; font-size: 1rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .groups .dim { border-style: dashed; }
 .groups .dim dd { color: var(--faint); font-weight: 500; }
 .attention { list-style: none; margin: 0.5rem 0; padding: 0; }
@@ -118,7 +116,6 @@ const observed = computed(() => {
 .links { display: flex; gap: 0.9rem; flex-wrap: wrap; margin-top: 0.6rem; font-size: 0.72rem; }
 .empty-state { border: 1px dashed var(--border-strong); border-radius: var(--radius-lg); padding: 1.25rem 1.35rem; }
 @media (max-width: 720px) {
-  .question { grid-template-columns: minmax(0, 1fr); }
   .groups { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cards { grid-template-columns: minmax(0, 1fr); }
 }

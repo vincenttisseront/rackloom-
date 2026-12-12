@@ -135,7 +135,7 @@ const observed = computed(() => (report.value?.changes.failed ? ['report_failed'
             <tbody>
               <tr v-for="c in report.changes.list" :key="c.change_id">
                 <th scope="row"><NuxtLink :to="`/demandes/${c.change_id}`"><span class="muted">{{ c.ref }}</span> {{ c.title }}</NuxtLink></th>
-                <td>{{ c.environment || '—' }}<span v-if="c.is_production" class="badge warn">production</span></td>
+                <td>{{ c.environment || '—' }}<span v-if="c.is_production" class="badge warn prod-badge">Production</span></td>
                 <td><span class="badge" :class="c.outcome === 'Échec' ? 'bad' : 'ok'">{{ c.outcome }}</span></td>
               </tr>
             </tbody>
@@ -173,8 +173,6 @@ const observed = computed(() => (report.value?.changes.failed ? ['report_failed'
 </template>
 
 <style scoped>
-.question { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 1rem; }
-.q-main { min-width: 0; }
 .check { display: flex; gap: 0.5rem; align-items: center; }
 .sub { font-size: 0.78rem; margin: 1rem 0 0.35rem; }
 .weeks { list-style: none; margin: 0; padding: 0; }
@@ -184,7 +182,6 @@ const observed = computed(() => (report.value?.changes.failed ? ['report_failed'
 .weeks .on { color: var(--primary-text); font-weight: 600; }
 .highlights { margin: 0.25rem 0 0.75rem; padding-left: 1.1rem; }
 .highlights li { margin: 0.15rem 0; }
-.table-scroll { overflow-x: auto; }
 .badge.warn { margin-left: 0.35rem; }
 .kv { display: grid; grid-template-columns: max-content 1fr; gap: 0.3rem 1rem; margin: 0 0 0.6rem; }
 .kv dt { color: var(--muted); }
@@ -192,7 +189,4 @@ const observed = computed(() => (report.value?.changes.failed ? ['report_failed'
 .plain { list-style: none; padding: 0; margin: 0 0 0.5rem; }
 .plain li { padding: 0.2rem 0; }
 .bad-text { color: var(--bad); }
-@media (max-width: 720px) {
-  .question { grid-template-columns: minmax(0, 1fr); }
-}
 </style>

@@ -92,7 +92,7 @@ const observed = computed(() => (data.value?.summary.bottleneck_key ? [`bottlene
           <thead><tr><th scope="col">Projet</th><th scope="col">Demandes</th><th scope="col">Médiane</th><th scope="col">9 sur 10</th><th scope="col">Répartition</th><th scope="col">Étape la plus longue</th></tr></thead>
           <tbody>
             <tr v-for="s in data.scopes" :key="`${s.project}-${s.environment}`">
-              <th scope="row">{{ s.project_name }}<div class="small muted">{{ s.environment_name || '—' }}<span v-if="s.is_production" class="badge warn">production</span></div></th>
+              <th scope="row">{{ s.project_name }}<div class="small muted">{{ s.environment_name || '—' }}<span v-if="s.is_production" class="badge warn prod-badge">Production</span></div></th>
               <td>{{ s.count }}</td>
               <td>{{ s.median_label }}</td>
               <td>{{ s.p90_label }}</td>
@@ -117,8 +117,6 @@ const observed = computed(() => (data.value?.summary.bottleneck_key ? [`bottlene
 </template>
 
 <style scoped>
-.question { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 1rem; }
-.q-main { min-width: 0; }
 .filters { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; margin: 0.25rem 0 0.75rem; }
 .periods { border: 0; margin: 0; padding: 0; display: inline-flex; border: 1px solid var(--border-strong); border-radius: 999px; overflow: hidden; }
 .periods label { padding: 0.3rem 0.8rem; font-size: 0.72rem; cursor: pointer; color: var(--muted); }
@@ -126,14 +124,10 @@ const observed = computed(() => (data.value?.summary.bottleneck_key ? [`bottlene
 .periods label:focus-within { outline: 2px solid var(--primary-hover); outline-offset: -2px; }
 .legend { list-style: none; padding: 0; margin: 0.6rem 0; display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; font-size: 0.72rem; }
 .legend .strong { font-weight: 600; }
-.table-scroll { overflow-x: auto; }
 .bar-cell { min-width: 8rem; }
 .badge.warn { margin-left: 0.35rem; }
 .slow { list-style: none; margin: 0; padding: 0; }
 .slow li { display: flex; flex-direction: column; gap: 0.15rem; padding: 0.5rem 0; border-top: 1px solid var(--border); }
 .slow a { color: var(--text); text-decoration: none; }
 .slow a:hover { color: var(--primary-text); }
-@media (max-width: 720px) {
-  .question { grid-template-columns: minmax(0, 1fr); }
-}
 </style>

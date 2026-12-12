@@ -208,14 +208,16 @@ function addComponent() {
 
     <section class="card">
       <h2>Provenance</h2>
-      <table>
-        <thead><tr><th scope="col">Réglage</th><th scope="col">Valeur</th><th scope="col">Origine</th></tr></thead>
-        <tbody>
-          <tr v-for="p in draft.provenance" :key="p.path">
-            <td class="mono small">{{ p.path }}</td><td>{{ p.value }}</td><td>{{ p.source_label }}<span v-if="p.by" class="muted"> · {{ p.by }}</span></td>
-          </tr>
-        </tbody>
-      </table>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th scope="col">Réglage</th><th scope="col">Valeur</th><th scope="col">Origine</th></tr></thead>
+          <tbody>
+            <tr v-for="p in draft.provenance" :key="p.path">
+              <td class="mono small">{{ p.path }}</td><td>{{ p.value }}</td><td>{{ p.source_label }}<span v-if="p.by" class="muted"> · {{ p.by }}</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </section>
 
     <section class="card">

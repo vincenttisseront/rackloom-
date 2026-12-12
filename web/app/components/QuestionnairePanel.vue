@@ -41,27 +41,29 @@ const label: Record<string, string> = { answered: 'Répondu', missing: 'À répo
         <span v-if="q.context_version" class="small muted"> · fiche projet v{{ q.context_version }} prise en compte</span>
         <NuxtLink v-else :to="`/projets/${props.project}/cadrage`" class="small"> · remplir la fiche projet</NuxtLink>
       </p>
-      <table>
-        <thead><tr><th scope="col">Question</th><th scope="col">État</th><th scope="col">Accompagnement</th></tr></thead>
-        <tbody>
-          <tr v-for="x in q.questions" :key="x.field" :data-testid="`question-${x.field.split('/').pop()}`" :class="{ next: x.field === q.next_question }">
-            <td>
-              {{ x.question }}
-              <div v-if="x.answer_label" class="small muted">{{ x.answer_label }}</div>
-            </td>
-            <td><span class="badge" :class="tone[x.status]">{{ label[x.status] }}</span></td>
-            <td class="small">
-              {{ x.help }}
-              <div v-if="x.suggestion && x.status !== 'answered'">
-                <button type="button" class="small" :data-testid="`use-suggestion-${x.field.split('/').pop()}`"
-                        @click="emit('apply', { path: x.field, value: x.suggestion.value })">
-                  Reprendre « {{ x.suggestion.value }} » ({{ x.suggestion.source }})
-                </button>
-              </div>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th scope="col">Question</th><th scope="col">État</th><th scope="col">Accompagnement</th></tr></thead>
+          <tbody>
+            <tr v-for="x in q.questions" :key="x.field" :data-testid="`question-${x.field.split('/').pop()}`" :class="{ next: x.field === q.next_question }">
+              <td>
+                {{ x.question }}
+                <div v-if="x.answer_label" class="small muted">{{ x.answer_label }}</div>
+              </td>
+              <td><span class="badge" :class="tone[x.status]">{{ label[x.status] }}</span></td>
+              <td class="small">
+                {{ x.help }}
+                <div v-if="x.suggestion && x.status !== 'answered'">
+                  <button type="button" class="small" :data-testid="`use-suggestion-${x.field.split('/').pop()}`"
+                          @click="emit('apply', { path: x.field, value: x.suggestion.value })">
+                    Reprendre « {{ x.suggestion.value }} » ({{ x.suggestion.source }})
+                  </button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </template>
   </section>
 </template>

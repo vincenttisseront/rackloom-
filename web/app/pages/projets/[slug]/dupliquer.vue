@@ -314,23 +314,15 @@ const observed = computed(() => [...new Set((preview.value?.items || []).flatMap
 </template>
 
 <style scoped>
-.question { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 1rem; padding: 0.85rem 0; border-top: 1px solid var(--border); }
-.question.wide { grid-template-columns: minmax(0, 1fr); }
-.q-label { display: block; font-weight: 500; margin: 0.6rem 0 0.35rem; }
+.question { padding: 0.85rem 0; border-top: 1px solid var(--border); }
 .q-main { min-width: 0; overflow-x: auto; }
 .checks { border: none; padding: 0; margin: 0.6rem 0 0; display: flex; flex-wrap: wrap; gap: 0.2rem 0.75rem; }
-.check { display: inline-flex; align-items: center; gap: 0.35rem; }
-.wizard-actions { margin-top: 1rem; display: flex; justify-content: space-between; }
 td { overflow-wrap: anywhere; }
 thead th { white-space: nowrap; }
-@media (max-width: 760px) {
-  .question { grid-template-columns: minmax(0, 1fr); }
-}
 .pair { display: flex; align-items: flex-end; gap: 0.75rem; flex-wrap: wrap; }
 .pair select { min-width: 12rem; }
 .arrow { font-size: 1.2em; padding-bottom: 0.4rem; color: var(--muted); }
 .prod-confirm { margin-top: 0.75rem; }
 tr.dropped > * { background: var(--surface-2); color: var(--muted); }
 .plain { list-style: none; padding: 0; margin: 0.25rem 0 0; }
-.table-scroll { overflow-x: auto; }
 </style>

@@ -161,6 +161,7 @@ async function onProposeRetirement() {
     <div class="page-head">
       <div>
         <div v-if="deployment" class="crumbs">
+          <NuxtLink to="/">Accueil</NuxtLink> ›
           <NuxtLink :to="`/projets/${deployment.service_card?.project?.slug || ''}`">
             {{ deployment.service_card?.project?.name || 'Projet' }}
           </NuxtLink>

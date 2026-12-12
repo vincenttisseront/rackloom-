@@ -89,9 +89,7 @@ const coachValues = computed(() => (form.reason ? { reason: form.reason } : {}))
 </template>
 
 <style scoped>
-.question { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 1rem; padding: 0.85rem 0; border-top: 1px solid var(--border); }
-.q-label { display: block; font-weight: 500; margin: 0.6rem 0 0.35rem; }
-.q-main { min-width: 0; }
+.question { padding: 0.85rem 0; border-top: 1px solid var(--border); }
 .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
 .actions { margin-top: 0.75rem; }
 @media (max-width: 720px) {

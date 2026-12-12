@@ -37,66 +37,68 @@ async function submit(env: any) {
 </script>
 
 <template>
-  <table data-testid="environments">
-    <thead>
-      <tr>
-        <th scope="col">Environnement</th>
-        <th scope="col">État</th>
-        <th scope="col">Jobs d'écriture</th>
-        <th scope="col"><span class="sr-only">Action</span></th>
-      </tr>
-    </thead>
-    <tbody>
-      <template v-for="env in props.environments" :key="env.id">
-        <tr :data-testid="`env-${props.showProject ? `${env.project.slug}-` : ''}${env.slug}`">
-          <td>
-            <strong>{{ props.showProject ? `${env.project.name} / ` : '' }}{{ env.name }}</strong>
-            <span v-if="env.is_production" class="badge warn">Production</span>
-          </td>
-          <td>
-            <span class="badge" :class="env.frozen ? 'bad' : 'ok'" data-testid="env-state">{{ env.frozen ? 'Gelé' : 'Actif' }}</span>
-            <div v-if="env.freeze" class="small" data-testid="env-freeze">
-              depuis le {{ dateTime(env.freeze.frozen_at) }} par {{ env.freeze.frozen_by }} : « {{ env.freeze.reason }} »
-            </div>
-          </td>
-          <td class="small">
-            {{ env.write_jobs.queued }} en attente<span v-if="env.frozen && env.write_jobs.queued"> (ne démarreront pas)</span>
-            · {{ env.write_jobs.dispatched }} déjà envoyé{{ env.write_jobs.dispatched > 1 ? 's' : '' }}<span v-if="env.frozen && env.write_jobs.dispatched"> (poursuivis, suivis)</span>
-          </td>
-          <td>
-            <button
-              v-if="toggle(env) && openId !== env.id" type="button" :class="toggle(env).action === 'freeze' ? 'danger' : 'primary'"
-              :data-testid="`env-${toggle(env).action}`" @click="open(env)"
-            >{{ toggle(env).label }}</button>
-          </td>
+  <div class="table-scroll">
+    <table data-testid="environments">
+      <thead>
+        <tr>
+          <th scope="col">Environnement</th>
+          <th scope="col">État</th>
+          <th scope="col">Jobs d'écriture</th>
+          <th scope="col"><span class="sr-only">Action</span></th>
         </tr>
-        <tr v-if="openId === env.id">
-          <td colspan="4">
-            <form @submit.prevent="submit(env)">
-              <label :for="`freeze-reason-${env.id}`">{{ toggle(env)?.action === 'freeze' ? 'Motif du gel' : 'Motif du dégel' }}</label>
-              <textarea :id="`freeze-reason-${env.id}`" v-model="reason" minlength="3" maxlength="500" required data-testid="freeze-reason" />
-              <p class="hint">
-                <template v-if="toggle(env)?.action === 'freeze'">
-                  Aucun job d'écriture de cet environnement ne démarrera pendant le gel, même déjà approuvé et en file.
-                  Les jobs déjà envoyés au fournisseur continuent et leur état réel reste affiché. L'inventaire, la collecte,
-                  la vérification et le diagnostic restent disponibles. Le gel et son motif sont audités.
-                </template>
-                <template v-else>
-                  Les jobs bloqués pendant le gel ne repartent pas d'eux-mêmes : une demande bloquée repasse par une nouvelle
-                  version, une configuration interrompue par une reprise approuvée.
-                </template>
-              </p>
-              <div class="actions">
-                <button type="submit" :class="toggle(env)?.action === 'freeze' ? 'danger' : 'primary'" :disabled="busy || reason.trim().length < 3" data-testid="freeze-confirm">
-                  {{ toggle(env)?.action === 'freeze' ? 'Confirmer le gel' : 'Confirmer le dégel' }}
-                </button>
-                <button type="button" :disabled="busy" @click="openId = null">Annuler</button>
+      </thead>
+      <tbody>
+        <template v-for="env in props.environments" :key="env.id">
+          <tr :data-testid="`env-${props.showProject ? `${env.project.slug}-` : ''}${env.slug}`">
+            <td>
+              <strong>{{ props.showProject ? `${env.project.name} / ` : '' }}{{ env.name }}</strong>
+              <span v-if="env.is_production" class="badge warn prod-badge">Production</span>
+            </td>
+            <td>
+              <span class="badge" :class="env.frozen ? 'bad' : 'ok'" data-testid="env-state">{{ env.frozen ? 'Gelé' : 'Actif' }}</span>
+              <div v-if="env.freeze" class="small" data-testid="env-freeze">
+                depuis le {{ dateTime(env.freeze.frozen_at) }} par {{ env.freeze.frozen_by }} : « {{ env.freeze.reason }} »
               </div>
-              <p v-if="error" class="field-error" role="alert">{{ error }}</p>
-            </form>
-          </td>
-        </tr>
-      </template>
-    </tbody>
-  </table>
+            </td>
+            <td class="small">
+              {{ env.write_jobs.queued }} en attente<span v-if="env.frozen && env.write_jobs.queued"> (ne démarreront pas)</span>
+              · {{ env.write_jobs.dispatched }} déjà envoyé{{ env.write_jobs.dispatched > 1 ? 's' : '' }}<span v-if="env.frozen && env.write_jobs.dispatched"> (poursuivis, suivis)</span>
+            </td>
+            <td>
+              <button
+                v-if="toggle(env) && openId !== env.id" type="button" :class="toggle(env).action === 'freeze' ? 'danger' : 'primary'"
+                :data-testid="`env-${toggle(env).action}`" @click="open(env)"
+              >{{ toggle(env).label }}</button>
+            </td>
+          </tr>
+          <tr v-if="openId === env.id">
+            <td colspan="4">
+              <form @submit.prevent="submit(env)">
+                <label :for="`freeze-reason-${env.id}`">{{ toggle(env)?.action === 'freeze' ? 'Motif du gel' : 'Motif du dégel' }}</label>
+                <textarea :id="`freeze-reason-${env.id}`" v-model="reason" minlength="3" maxlength="500" required data-testid="freeze-reason" />
+                <p class="hint">
+                  <template v-if="toggle(env)?.action === 'freeze'">
+                    Aucun job d'écriture de cet environnement ne démarrera pendant le gel, même déjà approuvé et en file.
+                    Les jobs déjà envoyés au fournisseur continuent et leur état réel reste affiché. L'inventaire, la collecte,
+                    la vérification et le diagnostic restent disponibles. Le gel et son motif sont audités.
+                  </template>
+                  <template v-else>
+                    Les jobs bloqués pendant le gel ne repartent pas d'eux-mêmes : une demande bloquée repasse par une nouvelle
+                    version, une configuration interrompue par une reprise approuvée.
+                  </template>
+                </p>
+                <div class="actions">
+                  <button type="submit" :class="toggle(env)?.action === 'freeze' ? 'danger' : 'primary'" :disabled="busy || reason.trim().length < 3" data-testid="freeze-confirm">
+                    {{ toggle(env)?.action === 'freeze' ? 'Confirmer le gel' : 'Confirmer le dégel' }}
+                  </button>
+                  <button type="button" :disabled="busy" @click="openId = null">Annuler</button>
+                </div>
+                <p v-if="error" class="field-error" role="alert">{{ error }}</p>
+              </form>
+            </td>
+          </tr>
+        </template>
+      </tbody>
+    </table>
+  </div>
 </template>

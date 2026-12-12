@@ -43,7 +43,7 @@ function href(ex: any): string {
       >
         <div class="field-head">
           <strong>{{ ex.title }}</strong>
-          <span v-if="ex.is_production" class="badge warn">Production</span>
+          <span v-if="ex.is_production" class="badge warn prod-badge">Production</span>
         </div>
         <p v-if="ex.description" class="small muted">{{ ex.description }}</p>
         <p class="small">

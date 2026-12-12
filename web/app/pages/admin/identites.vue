@@ -105,23 +105,27 @@ async function runExport(id: string) {
 </script>
 
 <template>
-  <div class="page">
-    <h1>Identités et audit</h1>
-    <p class="lead">
-      SCIM (arrivées/départs), revue périodique des accès, copie d’audit hors appliance et alertes certificats TLS.
-      Aucun secret ni clé privée n’est affiché.
-    </p>
-    <p v-if="error" class="error" role="alert" data-testid="error">{{ error }}</p>
-    <p v-if="notice" class="notice" data-testid="notice">{{ notice }}</p>
+  <div>
+    <div class="page-head">
+      <div>
+        <h1>Identités et audit</h1>
+        <p class="small muted">
+          SCIM (arrivées/départs), revue périodique des accès, copie d’audit hors appliance et alertes certificats TLS.
+          Aucun secret ni clé privée n’est affiché.
+        </p>
+      </div>
+    </div>
+    <p v-if="error" class="banner bad" role="alert" data-testid="error">{{ error }}</p>
+    <p v-if="notice" class="banner ok" role="status" data-testid="notice">{{ notice }}</p>
 
-    <section data-testid="scim-panel">
+    <section class="card" data-testid="scim-panel">
       <h2>SCIM</h2>
       <p>Client d’annuaire de test : jeton Bearer pour provisionner / désactiver des comptes.</p>
       <button type="button" data-testid="scim-mint" :disabled="busy" @click="mintScim">Créer un jeton SCIM</button>
       <p v-if="scimToken" class="token" data-testid="scim-token">Jeton (une fois) : {{ scimToken }}</p>
     </section>
 
-    <section data-testid="review-panel">
+    <section class="card" data-testid="review-panel">
       <h2>Revue d’accès</h2>
       <button type="button" data-testid="review-prepare" :disabled="busy" @click="prepareReview">Préparer une campagne</button>
       <div v-if="campaign" class="campaign" data-testid="review-campaign">
@@ -140,7 +144,7 @@ async function runExport(id: string) {
       </div>
     </section>
 
-    <section data-testid="export-panel">
+    <section class="card" data-testid="export-panel">
       <h2>Copie d’audit</h2>
       <button type="button" data-testid="export-create" :disabled="busy" @click="createExport">Créer une destination verrouillée</button>
       <ul>
@@ -151,7 +155,7 @@ async function runExport(id: string) {
       </ul>
     </section>
 
-    <section data-testid="tls-panel">
+    <section class="card" data-testid="tls-panel">
       <h2>Certificats TLS</h2>
       <p v-if="!tlsAlerts.length">Aucune alerte d’expiration pour l’instant.</p>
       <ul v-else>
@@ -164,14 +168,8 @@ async function runExport(id: string) {
 </template>
 
 <style scoped>
-.page { max-width: 52rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
-.lead { color: var(--muted, #444); margin-bottom: 1.5rem; }
-section { margin: 1.75rem 0; padding-top: 0.5rem; border-top: 1px solid var(--border); }
-h2 { font-size: 0.92rem; margin-bottom: 0.5rem; }
 button { margin: 0.25rem 0.5rem 0.25rem 0; }
 .token { font-family: ui-monospace, monospace; word-break: break-all; }
-.error { color: var(--bad); }
-.notice { color: var(--ok); }
 .actions { margin-left: 0.75rem; }
 .status { margin-left: 0.75rem; font-style: italic; }
 ul { padding-left: 1.2rem; }

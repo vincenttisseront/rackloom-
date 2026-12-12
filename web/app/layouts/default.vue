@@ -80,7 +80,9 @@ const isOpen = (g: { id: string; title: string }) => !g.title || openId.value ==
 
 const initials = computed(() => {
   const name = session.value?.user.display_name || ''
-  return name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]?.toUpperCase()).join('') || '?'
+  // Seuls les mots qui commencent par une lettre comptent : « Alice (opératrice) » donne « AO », pas « A( ».
+  const words = name.split(/\s+/).map(w => w.replace(/^[^\p{L}]+/u, '')).filter(Boolean)
+  return words.slice(0, 2).map(w => w[0]!.toUpperCase()).join('') || '?'
 })
 
 async function logout() {

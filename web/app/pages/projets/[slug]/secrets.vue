@@ -234,12 +234,10 @@ const coachValues = computed(() => (step.value === 'valeur' ? { reason: form.rea
 </template>
 
 <style scoped>
-.question { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 1rem; }
 .q-main { min-width: 0; display: flex; flex-direction: column; gap: 0.5rem; }
 .actions { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.25rem; }
 .places { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.4rem; }
 .places li { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; font-size: 0.78rem; }
-.table-scroll { overflow-x: auto; }
 .row-actions { white-space: nowrap; }
 .policy { display: flex; gap: 0.75rem; align-items: flex-end; flex-wrap: wrap; }
 .policy label { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.7rem; color: var(--muted); }

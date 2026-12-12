@@ -289,4 +289,5 @@ visuelle.
 | EV20 | Rotation guidée des secrets | 6b | testé localement (livraisons simulées, aucun fournisseur réel) |
 | EV21 | État des serveurs et conteneurs d'infrastructure (Traefik…) | 4b | testé localement (observations simulées) |
 | EV22 | Mises à jour de conteneurs automatiques (demande ouverte seule) ou manuelles | 4b | testé localement |
+| EV23 | Cohérence visuelle de tous les écrans (grand écran et téléphone) | 7 | testé localement (e2e `124-coherence-visuelle`, 54 écrans × 2 largeurs) |
 

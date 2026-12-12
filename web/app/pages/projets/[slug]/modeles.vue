@@ -236,19 +236,23 @@ function toggleSkip(kind: string, keep: boolean) {
           <div class="bp-grid">
             <div>
               <h3>Fiche préremplie</h3>
-              <table data-testid="bp-context">
-                <tbody>
-                  <tr v-for="(v, k) in preview.context" :key="k"><th scope="row">{{ FIELDS[k] || k }}</th><td>{{ show(String(k), v) }}</td></tr>
-                </tbody>
-              </table>
+              <div class="table-scroll">
+                <table data-testid="bp-context">
+                  <tbody>
+                    <tr v-for="(v, k) in preview.context" :key="k"><th scope="row">{{ FIELDS[k] || k }}</th><td>{{ show(String(k), v) }}</td></tr>
+                  </tbody>
+                </table>
+              </div>
             </div>
             <div>
               <h3>Application préremplie</h3>
-              <table data-testid="bp-app">
-                <tbody>
-                  <tr v-for="(v, k) in preview.app" :key="k"><th scope="row">{{ FIELDS[k] || k }}</th><td>{{ show(String(k), v) }}</td></tr>
-                </tbody>
-              </table>
+              <div class="table-scroll">
+                <table data-testid="bp-app">
+                  <tbody>
+                    <tr v-for="(v, k) in preview.app" :key="k"><th scope="row">{{ FIELDS[k] || k }}</th><td>{{ show(String(k), v) }}</td></tr>
+                  </tbody>
+                </table>
+              </div>
               <p class="small muted">L’image, épinglée par empreinte, reste à indiquer dans l’assistant de l’application.</p>
             </div>
           </div>
@@ -290,18 +294,11 @@ function toggleSkip(kind: string, keep: boolean) {
 </template>
 
 <style scoped>
-.question { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 1rem; padding: 0.85rem 0; border-top: 1px solid var(--border); }
-.question.wide { grid-template-columns: minmax(0, 1fr); }
-.q-label { display: block; font-weight: 500; margin: 0.6rem 0 0.35rem; }
+.question { padding: 0.85rem 0; border-top: 1px solid var(--border); }
 .q-main { min-width: 0; overflow-x: auto; }
 .checks { border: none; padding: 0; margin: 0.6rem 0 0; display: flex; flex-wrap: wrap; gap: 0.2rem 0.75rem; }
-.check { display: inline-flex; align-items: center; gap: 0.35rem; }
-.wizard-actions { margin-top: 1rem; display: flex; justify-content: space-between; }
 td { overflow-wrap: anywhere; }
 thead th { white-space: nowrap; }
-@media (max-width: 760px) {
-  .question { grid-template-columns: minmax(0, 1fr); }
-}
 .bp-list { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 0.75rem; }
 .bp-item { border: 1px solid var(--border); border-radius: var(--radius); padding: 0.85rem; display: flex; flex-direction: column; gap: 0.4rem; background: var(--surface-2); }
 .bp-item.selected { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary) inset; }
@@ -312,6 +309,5 @@ thead th { white-space: nowrap; }
 .bp-kinds { display: flex; flex-wrap: wrap; gap: 0.3rem; }
 .bp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1rem; margin-top: 1rem; }
 .prod-confirm { margin-top: 0.5rem; }
-.table-scroll { overflow-x: auto; }
 .uses td, .uses th { white-space: nowrap; }
 </style>

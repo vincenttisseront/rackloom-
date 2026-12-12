@@ -80,6 +80,7 @@ validation en direct.
 | 5b | Qualité de l'IA (15), rapport hebdomadaire (17) | migration `0053`, 0.19.0 |
 | 6a | Recherche globale (18), notifications Teams, Slack, e-mail (19) | migration `0054`, 0.20.0 |
 | 6b | Rotation guidée des secrets (20) | migration `0055`, 0.21.0 |
+| 7 | Passe de cohérence visuelle sur tous les écrans | aucune migration, 0.21.1 |
 
 Décisions de la vague 2 :
 

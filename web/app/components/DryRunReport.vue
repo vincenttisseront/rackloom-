@@ -98,6 +98,5 @@ const estimate = computed(() => {
 .dr-order { margin: 0.25rem 0 0; padding-left: 1.2rem; }
 .dr-reason { display: block; margin-top: 0.2rem; }
 .plain { list-style: none; padding: 0; margin: 0.25rem 0; }
-.table-scroll { overflow-x: auto; }
 details { margin-top: 0.5rem; }
 </style>

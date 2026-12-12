@@ -106,37 +106,41 @@ async function closeEmergency() {
     <section class="card" aria-labelledby="exc-title" data-testid="exceptions-panel">
       <h2 id="exc-title">Exceptions de politique</h2>
       <p v-if="!exceptions.length" class="empty">Aucune exception.</p>
-      <table v-else>
-        <thead>
-          <tr><th>Règle</th><th>Propriétaire</th><th>Expire</th><th>Active</th></tr>
-        </thead>
-        <tbody>
-          <tr v-for="e in exceptions" :key="e.id">
-            <td class="mono">{{ e.rule_id }}</td>
-            <td>{{ e.owner_name }}</td>
-            <td>{{ dateTime(e.expires_at) }}</td>
-            <td>{{ e.active ? 'oui' : 'non' }}</td>
-          </tr>
-        </tbody>
-      </table>
+      <div v-else class="table-scroll">
+        <table>
+          <thead>
+            <tr><th>Règle</th><th>Propriétaire</th><th>Expire</th><th>Active</th></tr>
+          </thead>
+          <tbody>
+            <tr v-for="e in exceptions" :key="e.id">
+              <td class="mono">{{ e.rule_id }}</td>
+              <td>{{ e.owner_name }}</td>
+              <td>{{ dateTime(e.expires_at) }}</td>
+              <td>{{ e.active ? 'oui' : 'non' }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </section>
 
     <section class="card" aria-labelledby="grant-title" data-testid="grants-panel">
       <h2 id="grant-title">Droits temporaires</h2>
       <p v-if="!grants.length" class="empty">Aucun droit temporaire.</p>
-      <table v-else>
-        <thead>
-          <tr><th>Personne</th><th>Rôle</th><th>Expire</th><th>Actif</th></tr>
-        </thead>
-        <tbody>
-          <tr v-for="g in grants" :key="g.id">
-            <td>{{ g.display_name }}</td>
-            <td class="mono">{{ g.role }} / {{ g.operation }}</td>
-            <td>{{ dateTime(g.expires_at) }}</td>
-            <td>{{ g.active ? 'oui' : 'non' }}</td>
-          </tr>
-        </tbody>
-      </table>
+      <div v-else class="table-scroll">
+        <table>
+          <thead>
+            <tr><th>Personne</th><th>Rôle</th><th>Expire</th><th>Actif</th></tr>
+          </thead>
+          <tbody>
+            <tr v-for="g in grants" :key="g.id">
+              <td>{{ g.display_name }}</td>
+              <td class="mono">{{ g.role }} / {{ g.operation }}</td>
+              <td>{{ dateTime(g.expires_at) }}</td>
+              <td>{{ g.active ? 'oui' : 'non' }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </section>
 
     <section class="card" aria-labelledby="em-title" data-testid="emergency-panel">
@@ -146,7 +150,7 @@ async function closeEmergency() {
         (<code>rackloom emergency activate</code>
         — voir <code>docs/emergency-access.md</code>.
       </p>
-      <dl v-if="emergency" class="small">
+      <dl v-if="emergency" class="kv small">
         <dt>SSO disponible</dt>
         <dd data-testid="sso-available">{{ emergency.sso_available ? 'oui' : 'non' }}</dd>
         <dt>Intervention</dt>

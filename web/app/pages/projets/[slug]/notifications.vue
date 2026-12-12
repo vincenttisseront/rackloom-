@@ -119,7 +119,6 @@ const fmt = (iso: string) => new Date(iso).toLocaleString('fr-FR', { day: 'numer
 </template>
 
 <style scoped>
-.question { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 1rem; }
 .q-main { min-width: 0; display: flex; flex-direction: column; gap: 0.5rem; }
 .routes { list-style: none; margin: 0; padding: 0; }
 .routes li { display: flex; justify-content: space-between; gap: 1rem; align-items: flex-start; padding: 0.6rem 0; border-top: 1px solid var(--border); }
@@ -127,6 +126,5 @@ const fmt = (iso: string) => new Date(iso).toLocaleString('fr-FR', { day: 'numer
 .sub { font-size: 0.78rem; margin: 0.75rem 0 0; }
 .cats { border: 0; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 0.35rem 1rem; }
 .check { display: flex; gap: 0.5rem; align-items: center; font-size: 0.75rem; }
-.table-scroll { overflow-x: auto; }
 @media (max-width: 720px) { .question { grid-template-columns: minmax(0, 1fr); } }
 </style>

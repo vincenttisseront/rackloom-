@@ -240,7 +240,7 @@ const TONE: Record<string, string> = { active: 'ok', paused: 'warn', revoked: 'n
           <dl class="kv">
             <dt>Prochaines échéances</dt><dd data-testid="rec-next">{{ preview.next.join(' · ') }} <span class="small muted">({{ preview.timezone }})</span></dd>
             <dt>Machines</dt><dd>{{ preview.hosts.join(', ') || '—' }}</dd>
-            <dt>Environnement</dt><dd>{{ preview.environment }}<span v-if="preview.is_production" class="badge warn">production</span></dd>
+            <dt>Environnement</dt><dd>{{ preview.environment }}<span v-if="preview.is_production" class="badge warn prod-badge">Production</span></dd>
           </dl>
           <div v-if="preview.blocked.length" class="banner bad">{{ preview.blocked.map((b: any) => b.message).join(' ; ') }}</div>
         </div>
@@ -262,11 +262,7 @@ const TONE: Record<string, string> = { active: 'ok', paused: 'warn', revoked: 'n
 </template>
 
 <style scoped>
-.question { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 1rem; padding: 0.85rem 0; border-top: 1px solid var(--border); }
-.q-label { display: block; font-weight: 500; margin: 0.6rem 0 0.35rem; }
-.q-main { min-width: 0; }
-.wizard-actions { margin-top: 1rem; display: flex; justify-content: space-between; }
-.table-scroll { overflow-x: auto; }
+.question { padding: 0.85rem 0; border-top: 1px solid var(--border); }
 .choices { border: 0; padding: 0; margin: 0; display: flex; gap: 1rem; }
 .row3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; }
 .actions-cell { white-space: nowrap; }

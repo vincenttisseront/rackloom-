@@ -187,7 +187,6 @@ const fmtDefault = (v: any) => (v === null || v === undefined ? '—' : typeof v
   <div>
     <div class="page-head">
       <div>
-        <div class="crumbs">Catalogue › Import de rôles AWX</div>
         <h1>Import de rôles AWX</h1>
         <p class="small muted">
           Voie A : un rôle Ansible déjà utilisé dans AWX devient un composant Rackloom. Le serveur lit les fichiers sans
@@ -202,24 +201,26 @@ const fmtDefault = (v: any) => (v === null || v === undefined ? '—' : typeof v
 
     <section v-if="data" class="card" aria-labelledby="src-title" data-testid="awx-sources">
       <h2 id="src-title">Sources</h2>
-      <table>
-        <thead><tr><th scope="col">Source</th><th scope="col">Disponibilité</th><th scope="col">Précision</th></tr></thead>
-        <tbody>
-          <tr v-for="s in data.sources" :key="s.id" :data-testid="`awx-source-${s.id}`">
-            <th scope="row">{{ s.label }}</th>
-            <td>
-              <span v-if="!s.available" class="badge neutral">Non disponible</span>
-              <span v-else-if="s.simulated" class="badge warn">Simulé</span>
-              <span v-else class="badge ok">Disponible</span>
-            </td>
-            <td class="small">
-              <template v-if="s.id === 'pasted'">Jusqu’à {{ data.limits.files }} fichiers de {{ data.limits.file_kib }} Kio : {{ data.layout.join(', ') }}</template>
-              <template v-else-if="s.id === 'demo'">{{ s.demos.map((d: any) => d.title).join(' ; ') }}</template>
-              <template v-else>{{ s.reason }}</template>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th scope="col">Source</th><th scope="col">Disponibilité</th><th scope="col">Précision</th></tr></thead>
+          <tbody>
+            <tr v-for="s in data.sources" :key="s.id" :data-testid="`awx-source-${s.id}`">
+              <th scope="row">{{ s.label }}</th>
+              <td>
+                <span v-if="!s.available" class="badge neutral">Non disponible</span>
+                <span v-else-if="s.simulated" class="badge warn">Simulé</span>
+                <span v-else class="badge ok">Disponible</span>
+              </td>
+              <td class="small">
+                <template v-if="s.id === 'pasted'">Jusqu’à {{ data.limits.files }} fichiers de {{ data.limits.file_kib }} Kio : {{ data.layout.join(', ') }}</template>
+                <template v-else-if="s.id === 'demo'">{{ s.demos.map((d: any) => d.title).join(' ; ') }}</template>
+                <template v-else>{{ s.reason }}</template>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
       <p class="small muted">{{ data.publication.label }} : {{ data.publication.reason }}</p>
     </section>
 
@@ -289,25 +290,29 @@ const fmtDefault = (v: any) => (v === null || v === undefined ? '—' : typeof v
             <div class="grid2">
               <div>
                 <h3>Modules utilisés</h3>
-                <table data-testid="awx-modules">
-                  <thead><tr><th scope="col">Module</th><th scope="col">Nom complet</th><th scope="col">Tâches</th></tr></thead>
-                  <tbody>
-                    <tr v-for="m in analysis.modules" :key="m.module"><th scope="row" class="mono">{{ m.module }}</th><td class="mono small">{{ m.fqcn }}</td><td>{{ m.count }}</td></tr>
-                  </tbody>
-                </table>
+                <div class="table-scroll">
+                  <table data-testid="awx-modules">
+                    <thead><tr><th scope="col">Module</th><th scope="col">Nom complet</th><th scope="col">Tâches</th></tr></thead>
+                    <tbody>
+                      <tr v-for="m in analysis.modules" :key="m.module"><th scope="row" class="mono">{{ m.module }}</th><td class="mono small">{{ m.fqcn }}</td><td>{{ m.count }}</td></tr>
+                    </tbody>
+                  </table>
+                </div>
               </div>
               <div>
                 <h3>Effets attendus</h3>
-                <table data-testid="awx-effects">
-                  <tbody>
-                    <tr><th scope="row">Paquets</th><td class="mono small">{{ analysis.effects.packages.join(', ') || '—' }}</td></tr>
-                    <tr><th scope="row">Services</th><td class="mono small">{{ analysis.effects.services.map((s: any) => `${s.unit}${s.enabled ? ' (au démarrage)' : ''}`).join(', ') || '—' }}</td></tr>
-                    <tr><th scope="row">Fichiers posés</th><td class="mono small">{{ analysis.effects.files.join(', ') || '—' }}</td></tr>
-                    <tr><th scope="row">Ports</th><td class="mono small">{{ analysis.effects.ports.map((p: any) => `${p.port}/${p.proto}`).join(', ') || '—' }}</td></tr>
-                    <tr><th scope="row">Redémarrage</th><td>{{ analysis.effects.reboot === 'may' ? 'Possible' : 'Jamais' }}</td></tr>
-                    <tr><th scope="row">Élévation</th><td>{{ analysis.effects.become ? 'Oui (become)' : 'Non' }}</td></tr>
-                  </tbody>
-                </table>
+                <div class="table-scroll">
+                  <table data-testid="awx-effects">
+                    <tbody>
+                      <tr><th scope="row">Paquets</th><td class="mono small">{{ analysis.effects.packages.join(', ') || '—' }}</td></tr>
+                      <tr><th scope="row">Services</th><td class="mono small">{{ analysis.effects.services.map((s: any) => `${s.unit}${s.enabled ? ' (au démarrage)' : ''}`).join(', ') || '—' }}</td></tr>
+                      <tr><th scope="row">Fichiers posés</th><td class="mono small">{{ analysis.effects.files.join(', ') || '—' }}</td></tr>
+                      <tr><th scope="row">Ports</th><td class="mono small">{{ analysis.effects.ports.map((p: any) => `${p.port}/${p.proto}`).join(', ') || '—' }}</td></tr>
+                      <tr><th scope="row">Redémarrage</th><td>{{ analysis.effects.reboot === 'may' ? 'Possible' : 'Jamais' }}</td></tr>
+                      <tr><th scope="row">Élévation</th><td>{{ analysis.effects.become ? 'Oui (become)' : 'Non' }}</td></tr>
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </div>
             <h3>Variables</h3>
@@ -326,12 +331,14 @@ const fmtDefault = (v: any) => (v === null || v === undefined ? '—' : typeof v
               </table>
             </div>
             <h3>Fichiers lus</h3>
-            <table data-testid="awx-files">
-              <thead><tr><th scope="col">Chemin</th><th scope="col">Lignes</th><th scope="col">Octets</th><th scope="col">Empreinte</th></tr></thead>
-              <tbody>
-                <tr v-for="f in analysis.files" :key="f.path"><th scope="row" class="mono">{{ f.path }}</th><td>{{ f.lines }}</td><td>{{ f.bytes }}</td><td class="mono small">{{ f.sha256.slice(0, 12) }}</td></tr>
-              </tbody>
-            </table>
+            <div class="table-scroll">
+              <table data-testid="awx-files">
+                <thead><tr><th scope="col">Chemin</th><th scope="col">Lignes</th><th scope="col">Octets</th><th scope="col">Empreinte</th></tr></thead>
+                <tbody>
+                  <tr v-for="f in analysis.files" :key="f.path"><th scope="row" class="mono">{{ f.path }}</th><td>{{ f.lines }}</td><td>{{ f.bytes }}</td><td class="mono small">{{ f.sha256.slice(0, 12) }}</td></tr>
+                </tbody>
+              </table>
+            </div>
           </template>
 
           <template v-else-if="stepId === 'composant' && choices">
@@ -394,12 +401,14 @@ const fmtDefault = (v: any) => (v === null || v === undefined ? '—' : typeof v
               <div>
                 <h3>Paramètres du composant</h3>
                 <p v-if="!dossier.parameters.length" class="empty">Aucun paramètre.</p>
-                <table v-else data-testid="awx-dossier-params">
-                  <thead><tr><th scope="col">Paramètre</th><th scope="col">Type</th><th scope="col">Par défaut</th></tr></thead>
-                  <tbody>
-                    <tr v-for="p in dossier.parameters" :key="p.name"><th scope="row" class="mono">{{ p.name }}</th><td>{{ TYPES[p.type] }}</td><td class="mono small">{{ fmtDefault(p.default) }}</td></tr>
-                  </tbody>
-                </table>
+                <div v-else class="table-scroll">
+                  <table data-testid="awx-dossier-params">
+                    <thead><tr><th scope="col">Paramètre</th><th scope="col">Type</th><th scope="col">Par défaut</th></tr></thead>
+                    <tbody>
+                      <tr v-for="p in dossier.parameters" :key="p.name"><th scope="row" class="mono">{{ p.name }}</th><td>{{ TYPES[p.type] }}</td><td class="mono small">{{ fmtDefault(p.default) }}</td></tr>
+                    </tbody>
+                  </table>
+                </div>
               </div>
               <div>
                 <h3>Valeurs fixes du rôle</h3>
@@ -475,12 +484,14 @@ const fmtDefault = (v: any) => (v === null || v === undefined ? '—' : typeof v
       <button v-if="!perimeter" type="button" data-testid="awx-show-perimeter" @click="showPerimeter">Afficher le périmètre</button>
       <template v-else>
         <p v-if="!perimeter.hosts.length" class="empty">Aucune machine gérée.</p>
-        <table v-else>
-          <thead><tr><th scope="col">Machine</th><th scope="col">Projet</th><th scope="col">Environnement</th><th scope="col">État</th></tr></thead>
-          <tbody>
-            <tr v-for="h in perimeter.hosts" :key="h.name"><th scope="row" class="mono">{{ h.name }}</th><td>{{ h.project }}</td><td>{{ h.environment }}</td><td>{{ h.state }}</td></tr>
-          </tbody>
-        </table>
+        <div v-else class="table-scroll">
+          <table>
+            <thead><tr><th scope="col">Machine</th><th scope="col">Projet</th><th scope="col">Environnement</th><th scope="col">État</th></tr></thead>
+            <tbody>
+              <tr v-for="h in perimeter.hosts" :key="h.name"><th scope="row" class="mono">{{ h.name }}</th><td>{{ h.project }}</td><td>{{ h.environment }}</td><td>{{ h.state }}</td></tr>
+            </tbody>
+          </table>
+        </div>
         <pre class="file" data-testid="awx-perimeter-inventory">{{ perimeter.inventory }}</pre>
       </template>
     </section>
@@ -488,13 +499,8 @@ const fmtDefault = (v: any) => (v === null || v === undefined ? '—' : typeof v
 </template>
 
 <style scoped>
-.question { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 1rem; padding: 0.85rem 0; border-top: 1px solid var(--border); }
-.question.wide { grid-template-columns: minmax(0, 1fr); }
-.question.wide .q-help { order: -1; }
-.q-label { display: block; font-weight: 500; margin: 0.6rem 0 0.35rem; }
+.question { padding: 0.85rem 0; border-top: 1px solid var(--border); }
 .q-main { min-width: 0; overflow-x: auto; }
-.q-help { background: var(--surface-2); border-radius: var(--radius); padding: 0.6rem 0.8rem; align-self: start; }
-.q-help p { margin: 0 0 0.4rem; }
 .choices { border: none; padding: 0; margin: 0; display: grid; gap: 0.35rem; }
 .check { display: flex; align-items: center; gap: 0.4rem; }
 .check.disabled { opacity: 0.6; }
@@ -509,13 +515,11 @@ const fmtDefault = (v: any) => (v === null || v === undefined ? '—' : typeof v
 tr.dropped > * { background: var(--surface-2); }
 tr.selected th { color: var(--accent); }
 pre.file { background: var(--surface-2); border-radius: var(--radius); padding: 0.6rem 0.8rem; overflow-x: auto; max-height: 24rem; font-size: 0.85em; }
-.wizard-actions { margin-top: 1rem; display: flex; justify-content: space-between; }
 .sub { margin-top: 1rem; }
 td { overflow-wrap: anywhere; }
 td button { white-space: nowrap; }
 thead th { white-space: nowrap; }
 .nowrap { white-space: nowrap; }
-.table-scroll { overflow-x: auto; }
 @media (max-width: 760px) {
   .question { grid-template-columns: minmax(0, 1fr); }
   .card { overflow-x: auto; }

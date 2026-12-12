@@ -147,7 +147,7 @@ const observed = computed(() => (preview.value?.blocked || []).map((b: any) => b
               <tbody>
                 <tr v-for="it in [...eligible, ...others]" :key="it.id" :class="{ dropped: !it.eligible }" :data-testid="`rb-item-${it.id}`">
                   <th scope="row">{{ it.label }}<div class="small muted">{{ it.kind_label }}<template v-if="it.reason"> · {{ it.reason }}</template></div></th>
-                  <td>{{ it.environment_name }}<span v-if="it.is_production" class="badge warn">production</span></td>
+                  <td>{{ it.environment_name }}<span v-if="it.is_production" class="badge warn prod-badge">Production</span></td>
                   <td class="small">{{ it.current || '—' }}</td>
                   <td class="small">{{ it.target || '—' }}</td>
                   <td>
@@ -221,15 +221,11 @@ const observed = computed(() => (preview.value?.blocked || []).map((b: any) => b
 </template>
 
 <style scoped>
-.question { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 1rem; padding: 0.85rem 0; border-top: 1px solid var(--border); }
-.question.wide { grid-template-columns: minmax(0, 1fr); }
-.q-label { display: block; font-weight: 500; margin: 0.6rem 0 0.35rem; }
+.question { padding: 0.85rem 0; border-top: 1px solid var(--border); }
 .q-main { min-width: 0; overflow-x: auto; }
-.wizard-actions { margin-top: 1rem; display: flex; justify-content: space-between; }
 td { overflow-wrap: anywhere; }
 thead th { white-space: nowrap; }
 tr.dropped > * { background: var(--surface-2); color: var(--muted); }
 .docs { list-style: none; padding: 0; margin: 0.25rem 0 0; display: grid; gap: 0.25rem; }
 .badge.warn { margin-left: 0.35rem; }
-.table-scroll { overflow-x: auto; }
 </style>

@@ -82,17 +82,19 @@ async function act(action: string) {
           <h2 id="tpl-title">Templates</h2>
           <div v-for="t in templates" :key="t.slug">
             <h3>{{ t.title }} <span class="muted small mono">{{ t.slug }}</span></h3>
-            <table>
-              <thead><tr><th scope="col">Version</th><th scope="col">Statut</th><th scope="col">Empreinte</th><th scope="col"></th></tr></thead>
-              <tbody>
-                <tr v-for="v in t.versions" :key="v.version">
-                  <td>{{ v.version }}<span v-if="v.version === t.latest_published" class="badge ok" style="margin-left: 0.4rem">dernière publiée</span></td>
-                  <td>{{ STATUS[v.status] || v.status }}</td>
-                  <td class="mono small">{{ v.digest.slice(0, 12) }}…</td>
-                  <td><button type="button" :data-testid="`open-${t.slug}-${v.version}`" @click="open(t.slug, v.version)">Ouvrir</button></td>
-                </tr>
-              </tbody>
-            </table>
+            <div class="table-scroll">
+              <table>
+                <thead><tr><th scope="col">Version</th><th scope="col">Statut</th><th scope="col">Empreinte</th><th scope="col"></th></tr></thead>
+                <tbody>
+                  <tr v-for="v in t.versions" :key="v.version">
+                    <td>{{ v.version }}<span v-if="v.version === t.latest_published" class="badge ok" style="margin-left: 0.4rem">dernière publiée</span></td>
+                    <td>{{ STATUS[v.status] || v.status }}</td>
+                    <td class="mono small">{{ v.digest.slice(0, 12) }}…</td>
+                    <td><button type="button" :data-testid="`open-${t.slug}-${v.version}`" @click="open(t.slug, v.version)">Ouvrir</button></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
           </div>
         </section>
 

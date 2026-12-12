@@ -178,7 +178,7 @@ function machines(s: any) {
             <thead><tr><th scope="col">Machines</th><th scope="col">Service</th><th scope="col">État du service</th><th scope="col">Dérive</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
             <tbody>
               <tr v-for="s in state.servers" :key="s.id" :data-testid="`fleet-server-${s.deployment_id}`">
-                <th scope="row">{{ machines(s) }}<div class="small muted">{{ s.environment_name }}<span v-if="s.is_production" class="badge warn">production</span></div></th>
+                <th scope="row">{{ machines(s) }}<div class="small muted">{{ s.environment_name }}<span v-if="s.is_production" class="badge warn prod-badge">Production</span></div></th>
                 <td class="small">{{ s.service }}</td>
                 <td><span class="badge" :class="SERVICE[s.service_status]?.[1] || 'neutral'">{{ SERVICE[s.service_status]?.[0] || s.service_status }}</span><div class="small muted">{{ s.service_reason }}</div></td>
                 <td>
@@ -209,7 +209,7 @@ function machines(s: any) {
           <header class="host-head">
             <div>
               <h3>{{ h.host }}</h3>
-              <div class="small muted">{{ h.service }} · {{ h.environment_name }}<span v-if="h.is_production" class="badge warn">production</span></div>
+              <div class="small muted">{{ h.service }} · {{ h.environment_name }}<span v-if="h.is_production" class="badge warn prod-badge">Production</span></div>
             </div>
             <div class="host-actions">
               <span class="badge" :class="h.policy.mode === 'auto' ? 'info' : 'neutral'" :data-testid="`fleet-policy-${h.deployment_id}`">Mises à jour : {{ h.policy.mode === 'auto' ? 'automatiques' : 'manuelles' }}</span>
@@ -271,7 +271,7 @@ function machines(s: any) {
             <thead><tr><th scope="col">Application</th><th scope="col">En service</th><th scope="col">Observé</th><th scope="col">Mise à jour</th><th scope="col">Mode</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
             <tbody>
               <tr v-for="a in state.apps" :key="a.id" :data-testid="`fleet-app-${a.app}-${a.environment}`">
-                <th scope="row">{{ a.title }}<div class="small muted">{{ a.app }} · {{ a.environment_name }}<span v-if="a.is_production" class="badge warn">production</span></div></th>
+                <th scope="row">{{ a.title }}<div class="small muted">{{ a.app }} · {{ a.environment_name }}<span v-if="a.is_production" class="badge warn prod-badge">Production</span></div></th>
                 <td class="small">v{{ a.deployed_version }}<div class="mono">{{ a.image }}</div></td>
                 <td>
                   <span class="badge" :class="TONE[a.observation.status]">{{ a.observation.status_label }}</span>
@@ -350,10 +350,6 @@ function machines(s: any) {
 </template>
 
 <style scoped>
-.question { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 1rem; }
-.q-label { display: block; font-weight: 500; margin: 0.6rem 0 0.35rem; }
-.q-main { min-width: 0; }
-.table-scroll { overflow-x: auto; }
 .checks { border-top: 1px solid var(--border); padding-top: 0.75rem; }
 .checks h3 { margin: 0 0 0.25rem; }
 .row3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; }

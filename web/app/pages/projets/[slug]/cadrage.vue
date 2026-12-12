@@ -324,14 +324,16 @@ async function confirmRestore() {
             <p class="small muted">
               Version {{ current.version }} · {{ dateTime(current.created_at) }} · {{ current.author || '—' }}
             </p>
-            <table>
-              <tbody>
-                <tr v-for="r in current.table" :key="r.field">
-                  <th scope="row">{{ r.label }}</th>
-                  <td>{{ r.value }}</td>
-                </tr>
-              </tbody>
-            </table>
+            <div class="table-scroll">
+              <table>
+                <tbody>
+                  <tr v-for="r in current.table" :key="r.field">
+                    <th scope="row">{{ r.label }}</th>
+                    <td>{{ r.value }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
           </template>
         </section>
         <section class="card" aria-labelledby="ready-title" data-testid="cadrage-readiness">
@@ -344,34 +346,36 @@ async function confirmRestore() {
     <section class="card" aria-labelledby="history-title" data-testid="cadrage-history">
       <h2 id="history-title">Historique des versions</h2>
       <p v-if="!data?.versions?.length" class="empty">Aucune version.</p>
-      <table v-else>
-        <thead>
-          <tr>
-            <th scope="col">Version</th>
-            <th scope="col">Date</th>
-            <th scope="col">Auteur</th>
-            <th scope="col">Motif</th>
-            <th scope="col">Empreinte</th>
-            <th scope="col">Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="v in data.versions" :key="v.version" :data-testid="`version-${v.version}`">
-            <td>{{ v.version }}<span v-if="v.restored_from" class="small muted"> (retour à {{ v.restored_from }})</span></td>
-            <td class="small">{{ dateTime(v.created_at) }}</td>
-            <td>{{ v.author || '—' }}</td>
-            <td>{{ v.reason }}</td>
-            <td class="mono small">{{ v.digest.slice(0, 12) }}</td>
-            <td class="actions">
-              <button type="button" :data-testid="`open-version-${v.version}`" @click="openVersion(v.version)">Voir les changements</button>
-              <button
-                v-if="data.can_edit && v.version !== current?.version" type="button"
-                :data-testid="`restore-version-${v.version}`" @click="prepareRestore(v.version)"
-              >Revenir à cette version</button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+      <div v-else class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Version</th>
+              <th scope="col">Date</th>
+              <th scope="col">Auteur</th>
+              <th scope="col">Motif</th>
+              <th scope="col">Empreinte</th>
+              <th scope="col">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="v in data.versions" :key="v.version" :data-testid="`version-${v.version}`">
+              <td>{{ v.version }}<span v-if="v.restored_from" class="small muted"> (retour à {{ v.restored_from }})</span></td>
+              <td class="small">{{ dateTime(v.created_at) }}</td>
+              <td>{{ v.author || '—' }}</td>
+              <td>{{ v.reason }}</td>
+              <td class="mono small">{{ v.digest.slice(0, 12) }}</td>
+              <td class="actions">
+                <button type="button" :data-testid="`open-version-${v.version}`" @click="openVersion(v.version)">Voir les changements</button>
+                <button
+                  v-if="data.can_edit && v.version !== current?.version" type="button"
+                  :data-testid="`restore-version-${v.version}`" @click="prepareRestore(v.version)"
+                >Revenir à cette version</button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
 
       <div v-if="detail" class="sub" data-testid="version-detail">
         <h3>Version {{ detail.version.version }} : changements par rapport à l’instantané précédent</h3>
@@ -401,18 +405,14 @@ async function confirmRestore() {
 </template>
 
 <style scoped>
-.question { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 1rem; padding: 0.85rem 0; border-top: 1px solid var(--border); }
+.question { padding: 0.85rem 0; border-top: 1px solid var(--border); }
 .question.invalid .q-main { border-left: 3px solid var(--bad); padding-left: 0.6rem; }
 .q-label { display: block; font-weight: 500; margin-bottom: 0.35rem; }
 .q-main textarea, .q-main input, .q-main select { width: 100%; }
 .q-main input[type='checkbox'], .q-main input[type='radio'] { width: auto; margin: 0; }
-.q-help { background: var(--surface-2); border-radius: var(--radius); padding: 0.6rem 0.8rem; align-self: start; }
 .q-help p { margin: 0 0 0.3rem; }
 .checks { border: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; }
-.check { display: inline-flex; align-items: center; gap: 0.35rem; }
 .reason-label { margin-top: 1rem; }
-.wizard-actions { margin-top: 1rem; display: flex; justify-content: space-between; }
 .sub { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-@media (max-width: 760px) { .question { grid-template-columns: 1fr; } }
 </style>

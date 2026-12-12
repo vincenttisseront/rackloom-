@@ -82,19 +82,21 @@ async function doImport() {
 </script>
 
 <template>
-  <div class="page">
-    <header>
-      <h1>Bundles hors ligne</h1>
-      <p class="lead">
-        Lots signés pour sites déconnectés (images, dépendances, providers, collections, modèles).
-        Intégrité et compatibilité vérifiées avant import. Un lot altéré est refusé.
-      </p>
-    </header>
+  <div>
+    <div class="page-head">
+      <div>
+        <h1>Bundles hors ligne</h1>
+        <p class="small muted">
+            Lots signés pour sites déconnectés (images, dépendances, providers, collections, modèles).
+            Intégrité et compatibilité vérifiées avant import. Un lot altéré est refusé.
+        </p>
+      </div>
+    </div>
 
-    <p v-if="error" class="error" role="alert" data-testid="bundle-error">{{ error }}</p>
-    <p v-if="notice" class="notice" role="status" data-testid="bundle-notice">{{ notice }}</p>
+    <p v-if="error" class="banner bad" role="alert" data-testid="bundle-error">{{ error }}</p>
+    <p v-if="notice" class="banner ok" role="status" data-testid="bundle-notice">{{ notice }}</p>
 
-    <section class="panel">
+    <section class="card">
       <h2>Actions</h2>
       <button
         type="button"
@@ -109,7 +111,7 @@ async function doImport() {
       </p>
     </section>
 
-    <section class="panel">
+    <section class="card">
       <h2>Clés de confiance</h2>
       <ul v-if="trustKeys.length" data-testid="bundle-trust-keys">
         <li v-for="k in trustKeys" :key="k.key_id">
@@ -120,7 +122,7 @@ async function doImport() {
       <p v-else class="muted">Aucune clé enregistrée.</p>
     </section>
 
-    <section class="panel">
+    <section class="card">
       <h2>Lots</h2>
       <ul v-if="bundles.length" class="list" data-testid="bundle-list">
         <li v-for="b in bundles" :key="b.id">
@@ -137,7 +139,7 @@ async function doImport() {
       <p v-else class="muted">Aucun lot inspecté.</p>
     </section>
 
-    <section v-if="selected" class="panel" data-testid="bundle-detail">
+    <section v-if="selected" class="card" data-testid="bundle-detail">
       <h2>Contenu exact</h2>
       <p>
         <strong>{{ selected.slug }}@{{ selected.version }}</strong>
@@ -158,26 +160,28 @@ async function doImport() {
       </dl>
 
       <h3>Items</h3>
-      <table data-testid="bundle-items">
-        <thead>
-          <tr>
-            <th>Type</th>
-            <th>Nom</th>
-            <th>Version</th>
-            <th>Taille</th>
-            <th>Empreinte</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="i in selected.items" :key="`${i.kind}-${i.name}-${i.version}`">
-            <td>{{ KIND_LABEL[i.kind] || i.kind }}</td>
-            <td>{{ i.name }}</td>
-            <td>{{ i.version }}</td>
-            <td>{{ i.size_bytes }} o</td>
-            <td><code>{{ i.digest.slice(0, 12) }}…</code></td>
-          </tr>
-        </tbody>
-      </table>
+      <div class="table-scroll">
+        <table data-testid="bundle-items">
+          <thead>
+            <tr>
+              <th>Type</th>
+              <th>Nom</th>
+              <th>Version</th>
+              <th>Taille</th>
+              <th>Empreinte</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="i in selected.items" :key="`${i.kind}-${i.name}-${i.version}`">
+              <td>{{ KIND_LABEL[i.kind] || i.kind }}</td>
+              <td>{{ i.name }}</td>
+              <td>{{ i.version }}</td>
+              <td>{{ i.size_bytes }} o</td>
+              <td><code>{{ i.digest.slice(0, 12) }}…</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
 
       <button
         v-if="selected.actions?.includes('import') || selected.status === 'inspected'"
@@ -194,16 +198,11 @@ async function doImport() {
 </template>
 
 <style scoped>
-.page { max-width: 52rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
-.lead { color: var(--muted, #444); margin-bottom: 1rem; }
-.panel { margin: 1.25rem 0; padding: 0.85rem 0; border-top: 1px solid var(--border); }
 .list { list-style: none; padding: 0; margin: 0; }
 .linkish {
   background: none; border: none; color: inherit; text-decoration: underline;
   cursor: pointer; padding: 0.25rem 0; font: inherit; text-align: left;
 }
-.error { color: var(--bad); }
-.notice { color: var(--ok); }
 .muted, .hint { color: var(--muted, #666); font-size: 0.76rem; }
 .meta { display: grid; grid-template-columns: 8rem 1fr; gap: 0.35rem 0.75rem; }
 .meta dt { font-weight: 600; }

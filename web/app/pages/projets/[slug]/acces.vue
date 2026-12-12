@@ -360,82 +360,88 @@ const sudoLabels: Record<string, string> = { none: 'Aucun', operate: 'Exploitati
             <div class="question">
               <div class="q-main">
                 <template v-if="stepId === 'personnes'">
-                  <table class="edit-table" data-testid="access-grants">
-                    <thead>
-                      <tr>
-                        <th scope="col">Qui</th><th scope="col">Niveau</th><th scope="col">Environnements</th>
-                        <th scope="col"><span class="sr-only">Retirer</span></th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <tr v-for="(g, i) in form.grants" :key="i" :class="{ invalid: errorField?.startsWith(`/grants/${i}`) }">
-                        <td>
-                          <select v-model="g.kind" :aria-label="`Type de sujet ${n(i)}`" :data-testid="`grant-kind-${i}`" @change="g.ref = g.kind === 'role' ? 'operator' : (schema.members[0]?.email || '')">
-                            <option value="role">Rôle du projet</option>
-                            <option value="user">Personne</option>
-                          </select>
-                          <select v-if="g.kind === 'role'" v-model="g.ref" :aria-label="`Rôle ${n(i)}`" :data-testid="`grant-ref-${i}`">
-                            <option v-for="r in schema.roles" :key="r.value" :value="r.value">{{ r.label }}</option>
-                          </select>
-                          <select v-else v-model="g.ref" :aria-label="`Personne ${n(i)}`" :data-testid="`grant-ref-${i}`">
-                            <option v-for="m in schema.members" :key="m.email" :value="m.email">{{ m.display_name }} ({{ m.email }})</option>
-                          </select>
-                        </td>
-                        <td>
-                          <select v-model="g.level" :aria-label="`Niveau ${n(i)}`" :data-testid="`grant-level-${i}`">
-                            <option v-for="l in schema.levels" :key="l.value" :value="l.value">{{ l.label }}</option>
-                          </select>
-                        </td>
-                        <td>
-                          <fieldset class="env-checks">
-                            <legend class="sr-only">Environnements de l’accès {{ n(i) }}</legend>
-                            <label v-for="e in schema.environments" :key="e.slug" class="check">
-                              <input type="checkbox" :checked="g.environments.includes(e.slug)" :data-testid="`grant-env-${i}-${e.slug}`" @change="toggleEnv(g.environments, e.slug)">
-                              {{ e.name }}
-                            </label>
-                          </fieldset>
-                          <span v-if="!g.environments.length" class="small muted">Tous sauf production</span>
-                        </td>
-                        <td><button type="button" :aria-label="`Retirer l’accès ${n(i)}`" @click="form.grants.splice(i, 1)">Retirer</button></td>
-                      </tr>
-                    </tbody>
-                  </table>
+                  <div class="table-scroll">
+                    <table class="edit-table" data-testid="access-grants">
+                      <thead>
+                        <tr>
+                          <th scope="col">Qui</th><th scope="col">Niveau</th><th scope="col">Environnements</th>
+                          <th scope="col"><span class="sr-only">Retirer</span></th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr v-for="(g, i) in form.grants" :key="i" :class="{ invalid: errorField?.startsWith(`/grants/${i}`) }">
+                          <td>
+                            <select v-model="g.kind" :aria-label="`Type de sujet ${n(i)}`" :data-testid="`grant-kind-${i}`" @change="g.ref = g.kind === 'role' ? 'operator' : (schema.members[0]?.email || '')">
+                              <option value="role">Rôle du projet</option>
+                              <option value="user">Personne</option>
+                            </select>
+                            <select v-if="g.kind === 'role'" v-model="g.ref" :aria-label="`Rôle ${n(i)}`" :data-testid="`grant-ref-${i}`">
+                              <option v-for="r in schema.roles" :key="r.value" :value="r.value">{{ r.label }}</option>
+                            </select>
+                            <select v-else v-model="g.ref" :aria-label="`Personne ${n(i)}`" :data-testid="`grant-ref-${i}`">
+                              <option v-for="m in schema.members" :key="m.email" :value="m.email">{{ m.display_name }} ({{ m.email }})</option>
+                            </select>
+                          </td>
+                          <td>
+                            <select v-model="g.level" :aria-label="`Niveau ${n(i)}`" :data-testid="`grant-level-${i}`">
+                              <option v-for="l in schema.levels" :key="l.value" :value="l.value">{{ l.label }}</option>
+                            </select>
+                          </td>
+                          <td>
+                            <fieldset class="env-checks">
+                              <legend class="sr-only">Environnements de l’accès {{ n(i) }}</legend>
+                              <label v-for="e in schema.environments" :key="e.slug" class="check">
+                                <input type="checkbox" :checked="g.environments.includes(e.slug)" :data-testid="`grant-env-${i}-${e.slug}`" @change="toggleEnv(g.environments, e.slug)">
+                                {{ e.name }}
+                              </label>
+                            </fieldset>
+                            <span v-if="!g.environments.length" class="small muted">Tous sauf production</span>
+                          </td>
+                          <td><button type="button" :aria-label="`Retirer l’accès ${n(i)}`" @click="form.grants.splice(i, 1)">Retirer</button></td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
                   <button type="button" data-testid="grant-add" @click="addGrant">Ajouter un accès</button>
-                  <table class="level-table">
-                    <thead><tr><th scope="col">Niveau</th><th scope="col">Ce que cela donne sur la machine</th></tr></thead>
-                    <tbody>
-                      <tr v-for="l in schema.levels" :key="l.value"><th scope="row">{{ l.label }}</th><td class="small">{{ levelHelp[l.value] }}</td></tr>
-                    </tbody>
-                  </table>
+                  <div class="table-scroll">
+                    <table class="level-table">
+                      <thead><tr><th scope="col">Niveau</th><th scope="col">Ce que cela donne sur la machine</th></tr></thead>
+                      <tbody>
+                        <tr v-for="l in schema.levels" :key="l.value"><th scope="row">{{ l.label }}</th><td class="small">{{ levelHelp[l.value] }}</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
                 </template>
 
                 <template v-else-if="stepId === 'services'">
-                  <table class="edit-table" data-testid="access-service-accounts">
-                    <thead>
-                      <tr>
-                        <th scope="col">Nom</th><th scope="col">Usage</th><th scope="col">Environnements</th>
-                        <th scope="col">Données</th><th scope="col">Secret scellé</th><th scope="col"><span class="sr-only">Retirer</span></th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <tr v-for="(s, i) in form.service_accounts" :key="i" :class="{ invalid: errorField?.startsWith(`/service_accounts/${i}`) }">
-                        <td><input v-model="s.name" type="text" class="mono" maxlength="16" placeholder="sauvegarde" :aria-label="`Nom du compte ${n(i)}`" :data-testid="`sa-name-${i}`"></td>
-                        <td><input v-model="s.purpose" type="text" maxlength="120" :aria-label="`Usage du compte ${n(i)}`" :data-testid="`sa-purpose-${i}`"></td>
-                        <td>
-                          <fieldset class="env-checks">
-                            <legend class="sr-only">Environnements du compte {{ n(i) }}</legend>
-                            <label v-for="e in schema.environments" :key="e.slug" class="check">
-                              <input type="checkbox" :checked="s.environments.includes(e.slug)" @change="toggleEnv(s.environments, e.slug)">
-                              {{ e.name }}
-                            </label>
-                          </fieldset>
-                        </td>
-                        <td><input v-model="s.data_dir" type="checkbox" :aria-label="`Répertoire de données ${n(i)}`" :data-testid="`sa-data-${i}`"></td>
-                        <td><input v-model="s.credential" type="checkbox" :aria-label="`Secret scellé ${n(i)}`" :data-testid="`sa-credential-${i}`"></td>
-                        <td><button type="button" :aria-label="`Retirer le compte ${n(i)}`" @click="form.service_accounts.splice(i, 1)">Retirer</button></td>
-                      </tr>
-                    </tbody>
-                  </table>
+                  <div class="table-scroll">
+                    <table class="edit-table" data-testid="access-service-accounts">
+                      <thead>
+                        <tr>
+                          <th scope="col">Nom</th><th scope="col">Usage</th><th scope="col">Environnements</th>
+                          <th scope="col">Données</th><th scope="col">Secret scellé</th><th scope="col"><span class="sr-only">Retirer</span></th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr v-for="(s, i) in form.service_accounts" :key="i" :class="{ invalid: errorField?.startsWith(`/service_accounts/${i}`) }">
+                          <td><input v-model="s.name" type="text" class="mono" maxlength="16" placeholder="sauvegarde" :aria-label="`Nom du compte ${n(i)}`" :data-testid="`sa-name-${i}`"></td>
+                          <td><input v-model="s.purpose" type="text" maxlength="120" :aria-label="`Usage du compte ${n(i)}`" :data-testid="`sa-purpose-${i}`"></td>
+                          <td>
+                            <fieldset class="env-checks">
+                              <legend class="sr-only">Environnements du compte {{ n(i) }}</legend>
+                              <label v-for="e in schema.environments" :key="e.slug" class="check">
+                                <input type="checkbox" :checked="s.environments.includes(e.slug)" @change="toggleEnv(s.environments, e.slug)">
+                                {{ e.name }}
+                              </label>
+                            </fieldset>
+                          </td>
+                          <td><input v-model="s.data_dir" type="checkbox" :aria-label="`Répertoire de données ${n(i)}`" :data-testid="`sa-data-${i}`"></td>
+                          <td><input v-model="s.credential" type="checkbox" :aria-label="`Secret scellé ${n(i)}`" :data-testid="`sa-credential-${i}`"></td>
+                          <td><button type="button" :aria-label="`Retirer le compte ${n(i)}`" @click="form.service_accounts.splice(i, 1)">Retirer</button></td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
                   <button type="button" data-testid="sa-add" @click="addServiceAccount">Déclarer un compte de service</button>
                   <p class="small muted">Identifiant posé : <span class="mono">svc-{{ data.project.code }}-&lt;nom&gt;</span>, sans shell, sans SSH, sans sudo.</p>
                 </template>
@@ -484,18 +490,22 @@ const sudoLabels: Record<string, string> = { none: 'Aucun', operate: 'Exploitati
           <p v-if="!data?.current" class="empty">Aucune déclaration publiée.</p>
           <template v-else>
             <p class="small muted">Version {{ data.current.version }} · {{ dateTime(data.current.created_at) }} · {{ data.current.author || '—' }}</p>
-            <table>
-              <thead><tr><th scope="col">Qui</th><th scope="col">Niveau</th><th scope="col">Où</th></tr></thead>
-              <tbody>
-                <tr v-for="g in data.current.grants" :key="g.key"><th scope="row">{{ g.subject }}</th><td>{{ g.level_label }}</td><td class="small">{{ g.environments }}</td></tr>
-              </tbody>
-            </table>
-            <table v-if="data.current.service_accounts.length">
-              <thead><tr><th scope="col">Compte de service</th><th scope="col">Usage</th><th scope="col">Où</th></tr></thead>
-              <tbody>
-                <tr v-for="s in data.current.service_accounts" :key="s.key"><th scope="row" class="mono">{{ s.name }}</th><td class="small">{{ s.purpose }}</td><td class="small">{{ s.environments }}</td></tr>
-              </tbody>
-            </table>
+            <div class="table-scroll">
+              <table>
+                <thead><tr><th scope="col">Qui</th><th scope="col">Niveau</th><th scope="col">Où</th></tr></thead>
+                <tbody>
+                  <tr v-for="g in data.current.grants" :key="g.key"><th scope="row">{{ g.subject }}</th><td>{{ g.level_label }}</td><td class="small">{{ g.environments }}</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div v-if="data.current.service_accounts.length" class="table-scroll">
+              <table>
+                <thead><tr><th scope="col">Compte de service</th><th scope="col">Usage</th><th scope="col">Où</th></tr></thead>
+                <tbody>
+                  <tr v-for="s in data.current.service_accounts" :key="s.key"><th scope="row" class="mono">{{ s.name }}</th><td class="small">{{ s.purpose }}</td><td class="small">{{ s.environments }}</td></tr>
+                </tbody>
+              </table>
+            </div>
           </template>
         </section>
 
@@ -503,19 +513,21 @@ const sudoLabels: Record<string, string> = { none: 'Aucun', operate: 'Exploitati
           <h2 id="cred-title">Secrets des comptes de service</h2>
           <p class="small muted">Une valeur scellée n’est jamais relue ni réaffichée ; seul le worker la dépose, lisible par le compte seul.</p>
           <p v-if="!data?.credentials?.length" class="empty">Aucun secret attendu.</p>
-          <table v-else>
-            <thead><tr><th scope="col">Compte</th><th scope="col">État</th><th v-if="data.can_edit" scope="col">Nouvelle valeur</th></tr></thead>
-            <tbody>
-              <tr v-for="c in data.credentials" :key="c.name" :data-testid="`cred-${c.name}`">
-                <th scope="row" class="mono">{{ c.name }}</th>
-                <td><span class="badge" :class="c.present ? 'ok' : 'warn'">{{ c.present ? 'Scellé' : 'Manquant' }}</span></td>
-                <td v-if="data.can_edit" class="secret-cell">
-                  <input v-model="credValues[c.name]" type="password" autocomplete="new-password" :aria-label="`Secret de ${c.name}`" :data-testid="`cred-input-${c.name}`">
-                  <button type="button" :disabled="busy || !credValues[c.name]" :data-testid="`cred-seal-${c.name}`" @click="seal(c.name)">Sceller</button>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+          <div v-else class="table-scroll">
+            <table>
+              <thead><tr><th scope="col">Compte</th><th scope="col">État</th><th v-if="data.can_edit" scope="col">Nouvelle valeur</th></tr></thead>
+              <tbody>
+                <tr v-for="c in data.credentials" :key="c.name" :data-testid="`cred-${c.name}`">
+                  <th scope="row" class="mono">{{ c.name }}</th>
+                  <td><span class="badge" :class="c.present ? 'ok' : 'warn'">{{ c.present ? 'Scellé' : 'Manquant' }}</span></td>
+                  <td v-if="data.can_edit" class="secret-cell">
+                    <input v-model="credValues[c.name]" type="password" autocomplete="new-password" :aria-label="`Secret de ${c.name}`" :data-testid="`cred-input-${c.name}`">
+                    <button type="button" :disabled="busy || !credValues[c.name]" :data-testid="`cred-seal-${c.name}`" @click="seal(c.name)">Sceller</button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </section>
       </div>
     </div>
@@ -594,18 +606,20 @@ const sudoLabels: Record<string, string> = { none: 'Aucun', operate: 'Exploitati
         <CompareTable :rows="appPreview.declaration_rows" only-changed testid="apply-decl-compare" />
 
         <h3>Fichiers rendus (lecture seule)</h3>
-        <table data-testid="apply-files">
-          <thead><tr><th scope="col">Fichier</th><th scope="col">Empreinte avant</th><th scope="col">Empreinte après</th><th scope="col">Changement</th><th scope="col"><span class="sr-only">Contenu</span></th></tr></thead>
-          <tbody>
-            <tr v-for="f in appPreview.file_rows" :key="f.path">
-              <th scope="row" class="mono small">{{ f.path }}</th>
-              <td class="mono small">{{ f.before_sha256?.slice(0, 12) || '—' }}</td>
-              <td class="mono small">{{ f.after_sha256?.slice(0, 12) || '—' }}</td>
-              <td><span class="badge" :class="changeTone[f.change]">{{ changeLabels[f.change] }}</span></td>
-              <td><button type="button" :data-testid="`apply-show-${f.path}`" @click="openFile = openFile === f.path ? null : f.path">{{ openFile === f.path ? 'Masquer' : 'Voir' }}</button></td>
-            </tr>
-          </tbody>
-        </table>
+        <div class="table-scroll">
+          <table data-testid="apply-files">
+            <thead><tr><th scope="col">Fichier</th><th scope="col">Empreinte avant</th><th scope="col">Empreinte après</th><th scope="col">Changement</th><th scope="col"><span class="sr-only">Contenu</span></th></tr></thead>
+            <tbody>
+              <tr v-for="f in appPreview.file_rows" :key="f.path">
+                <th scope="row" class="mono small">{{ f.path }}</th>
+                <td class="mono small">{{ f.before_sha256?.slice(0, 12) || '—' }}</td>
+                <td class="mono small">{{ f.after_sha256?.slice(0, 12) || '—' }}</td>
+                <td><span class="badge" :class="changeTone[f.change]">{{ changeLabels[f.change] }}</span></td>
+                <td><button type="button" :data-testid="`apply-show-${f.path}`" @click="openFile = openFile === f.path ? null : f.path">{{ openFile === f.path ? 'Masquer' : 'Voir' }}</button></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
         <pre v-if="openFile" class="file-view" data-testid="apply-file-content">{{ appPreview.rendered.files.find((f: any) => f.path === openFile)?.content }}</pre>
         <p class="small muted">Empreinte du rendu : <span class="mono">{{ appPreview.digest }}</span>. C’est elle que l’approbation engage.</p>
 
@@ -668,27 +682,29 @@ const sudoLabels: Record<string, string> = { none: 'Aucun', operate: 'Exploitati
 
     <section v-if="data?.versions?.length" class="card" aria-labelledby="ver-title" data-testid="access-history">
       <h2 id="ver-title">Historique des versions</h2>
-      <table>
-        <thead>
-          <tr><th scope="col">Version</th><th scope="col">Date</th><th scope="col">Auteur</th><th scope="col">Accès / comptes</th><th scope="col">Motif</th><th scope="col">Actions</th></tr>
-        </thead>
-        <tbody>
-          <tr v-for="v in data.versions" :key="v.version" :data-testid="`access-version-${v.version}`">
-            <td>{{ v.version }}<span v-if="v.restored_from" class="small muted"> (retour à {{ v.restored_from }})</span></td>
-            <td class="small">{{ dateTime(v.created_at) }}</td>
-            <td>{{ v.author || '—' }}</td>
-            <td>{{ v.grants }} / {{ v.service_accounts }}</td>
-            <td>{{ v.reason }}</td>
-            <td class="actions">
-              <button type="button" :data-testid="`access-open-version-${v.version}`" @click="openVersion(v.version)">Voir les changements</button>
-              <button
-                v-if="data.can_edit && v.version !== data.current?.version" type="button"
-                :data-testid="`access-restore-version-${v.version}`" @click="prepareRestore(v.version)"
-              >Revenir à cette version</button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr><th scope="col">Version</th><th scope="col">Date</th><th scope="col">Auteur</th><th scope="col">Accès / comptes</th><th scope="col">Motif</th><th scope="col">Actions</th></tr>
+          </thead>
+          <tbody>
+            <tr v-for="v in data.versions" :key="v.version" :data-testid="`access-version-${v.version}`">
+              <td>{{ v.version }}<span v-if="v.restored_from" class="small muted"> (retour à {{ v.restored_from }})</span></td>
+              <td class="small">{{ dateTime(v.created_at) }}</td>
+              <td>{{ v.author || '—' }}</td>
+              <td>{{ v.grants }} / {{ v.service_accounts }}</td>
+              <td>{{ v.reason }}</td>
+              <td class="actions">
+                <button type="button" :data-testid="`access-open-version-${v.version}`" @click="openVersion(v.version)">Voir les changements</button>
+                <button
+                  v-if="data.can_edit && v.version !== data.current?.version" type="button"
+                  :data-testid="`access-restore-version-${v.version}`" @click="prepareRestore(v.version)"
+                >Revenir à cette version</button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
       <div v-if="detail" class="sub" data-testid="access-version-detail">
         <h3>Version {{ detail.version.version }} : changements par rapport à l’instantané précédent</h3>
         <CompareTable :rows="detail.rows" only-changed testid="access-version-compare" />
@@ -713,12 +729,9 @@ const sudoLabels: Record<string, string> = { none: 'Aucun', operate: 'Exploitati
 </template>
 
 <style scoped>
-.question { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 1rem; padding: 0.85rem 0; border-top: 1px solid var(--border); }
-.q-label { display: block; font-weight: 500; margin: 0.6rem 0 0.35rem; }
+.question { padding: 0.85rem 0; border-top: 1px solid var(--border); }
 .q-main { min-width: 0; overflow-x: auto; }
 .q-main > select, .q-main > input { width: 100%; max-width: 100%; }
-.q-help { background: var(--surface-2); border-radius: var(--radius); padding: 0.6rem 0.8rem; align-self: start; }
-.q-help p { margin: 0 0 0.4rem; }
 .edit-table { margin-bottom: 0.5rem; }
 .edit-table select { display: block; width: 100%; min-width: 8rem; margin-bottom: 0.25rem; }
 .edit-table input[type='text'] { width: 100%; min-width: 7rem; }
@@ -732,12 +745,10 @@ thead th { white-space: nowrap; }
 tr.invalid td { box-shadow: inset 3px 0 0 var(--bad); }
 tr.changed th, tr.changed td { background: var(--surface-2); }
 .reason-label { margin-top: 1rem; }
-.wizard-actions { margin-top: 1rem; display: flex; justify-content: space-between; }
 .sub { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border); }
 .secret-cell { display: flex; gap: 0.4rem; }
 .secret-cell input { flex: 1; min-width: 0; }
 .file-view { max-height: 22rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--surface-2); padding: 0.75rem; border-radius: var(--radius); font-size: 0.85em; }
-.table-scroll { overflow-x: auto; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 td button { white-space: nowrap; }
 @media (max-width: 760px) {

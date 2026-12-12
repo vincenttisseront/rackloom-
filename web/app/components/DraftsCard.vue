@@ -27,16 +27,18 @@ onMounted(async () => {
   <section v-if="drafts.length" class="card" aria-labelledby="drafts-title" data-testid="drafts-card">
     <h2 id="drafts-title">Reprendre où vous en étiez</h2>
     <p class="small muted">Brouillons enregistrés automatiquement, visibles par vous seul et repris sur tous vos appareils. Ils n’ont aucune valeur tant qu’ils ne sont pas publiés.</p>
-    <table>
-      <thead><tr><th scope="col">Assistant</th><th scope="col">Projet</th><th scope="col">Dernière saisie</th><th scope="col"><span class="sr-only">Reprendre</span></th></tr></thead>
-      <tbody>
-        <tr v-for="d in drafts" :key="`${d.wizard}-${d.project}-${d.key}`" :data-testid="`draft-${d.wizard}`">
-          <th scope="row">{{ d.wizard_label }}<div v-if="d.title" class="small muted">{{ d.title }}</div></th>
-          <td>{{ d.project_name || 'Administration' }}</td>
-          <td class="small">{{ dateTime(d.updated_at) }}<span v-if="d.device" class="muted"> · {{ d.device }}</span></td>
-          <td><NuxtLink class="button small-btn" :to="PATHS[d.wizard]!(d.project, d.key)">Reprendre</NuxtLink></td>
-        </tr>
-      </tbody>
-    </table>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th scope="col">Assistant</th><th scope="col">Projet</th><th scope="col">Dernière saisie</th><th scope="col"><span class="sr-only">Reprendre</span></th></tr></thead>
+        <tbody>
+          <tr v-for="d in drafts" :key="`${d.wizard}-${d.project}-${d.key}`" :data-testid="`draft-${d.wizard}`">
+            <th scope="row">{{ d.wizard_label }}<div v-if="d.title" class="small muted">{{ d.title }}</div></th>
+            <td>{{ d.project_name || 'Administration' }}</td>
+            <td class="small">{{ dateTime(d.updated_at) }}<span v-if="d.device" class="muted"> · {{ d.device }}</span></td>
+            <td><NuxtLink class="button small-btn" :to="PATHS[d.wizard]!(d.project, d.key)">Reprendre</NuxtLink></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
   </section>
 </template>

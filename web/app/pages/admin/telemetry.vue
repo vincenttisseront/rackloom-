@@ -66,7 +66,6 @@ onMounted(load)
   <div>
     <div class="page-head">
       <div>
-        <div class="crumbs"><NuxtLink to="/admin">Administration</NuxtLink> › Télémétrie</div>
         <h1>Agents de télémétrie</h1>
         <p class="small muted">
           Enrôlement mTLS (F23). L'identité du certificat fixe le projet ; un projet déclaré
@@ -100,34 +99,36 @@ onMounted(load)
     <section class="card" aria-labelledby="agents-title">
       <h2 id="agents-title">Agents</h2>
       <p v-if="!agents.length" class="empty">Aucun agent enrôlé.</p>
-      <table v-else data-testid="telemetry-agents">
-        <thead>
-          <tr>
-            <th scope="col">Slug</th>
-            <th scope="col">Projet</th>
-            <th scope="col">État</th>
-            <th scope="col">Empreinte</th>
-            <th scope="col"></th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="a in agents" :key="a.id">
-            <td>{{ a.slug }}</td>
-            <td>{{ a.project_slug }}</td>
-            <td><span class="badge">{{ a.status }}</span></td>
-            <td class="small muted">{{ a.cert_fingerprint_sha256.slice(0, 12) }}…</td>
-            <td>
-              <button
-                v-if="isAdmin && a.status !== 'revoked'"
-                type="button"
-                class="button"
-                :disabled="busy"
-                @click="revoke(a.id)"
-              >Révoquer</button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+      <div v-else class="table-scroll">
+        <table data-testid="telemetry-agents">
+          <thead>
+            <tr>
+              <th scope="col">Slug</th>
+              <th scope="col">Projet</th>
+              <th scope="col">État</th>
+              <th scope="col">Empreinte</th>
+              <th scope="col"></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="a in agents" :key="a.id">
+              <td>{{ a.slug }}</td>
+              <td>{{ a.project_slug }}</td>
+              <td><span class="badge">{{ a.status }}</span></td>
+              <td class="small muted">{{ a.cert_fingerprint_sha256.slice(0, 12) }}…</td>
+              <td>
+                <button
+                  v-if="isAdmin && a.status !== 'revoked'"
+                  type="button"
+                  class="button"
+                  :disabled="busy"
+                  @click="revoke(a.id)"
+                >Révoquer</button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </section>
   </div>
 </template>

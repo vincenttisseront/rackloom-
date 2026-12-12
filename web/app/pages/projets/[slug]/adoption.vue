@@ -108,37 +108,39 @@ async function run(action: 'observe' | 'preview' | 'propose-import' | 'approve' 
       <h2 id="cand-title">Candidats (inventaire fictif)</h2>
       <p class="small muted">Observations fictives explicites — pas de laboratoire vSphere réel.</p>
       <p v-if="!candidates.length" class="empty">Aucun candidat.</p>
-      <table v-else>
-        <thead>
-          <tr>
-            <th scope="col">Nom</th>
-            <th scope="col">Identité</th>
-            <th scope="col">Propriété</th>
-            <th scope="col">Action</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="c in candidates" :key="c.vm_stable_id" :data-testid="`candidate-${c.vm_stable_id}`">
-            <td>{{ c.name }}</td>
-            <td class="mono small">{{ c.vm_stable_id }}</td>
-            <td>
-              <span class="badge" :class="c.conflict ? 'bad' : 'ok'">{{ c.ownership }}</span>
-              <span v-if="c.conflict" class="small muted"> conflit</span>
-            </td>
-            <td>
-              <button
-                type="button"
-                class="primary"
-                :disabled="busy || c.already_enrolled || c.already_host"
-                data-testid="enroll-vm"
-                @click="enroll(c)"
-              >
-                Enrôler (lecture seule)
-              </button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+      <div v-else class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Nom</th>
+              <th scope="col">Identité</th>
+              <th scope="col">Propriété</th>
+              <th scope="col">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="c in candidates" :key="c.vm_stable_id" :data-testid="`candidate-${c.vm_stable_id}`">
+              <td>{{ c.name }}</td>
+              <td class="mono small">{{ c.vm_stable_id }}</td>
+              <td>
+                <span class="badge" :class="c.conflict ? 'bad' : 'ok'">{{ c.ownership }}</span>
+                <span v-if="c.conflict" class="small muted"> conflit</span>
+              </td>
+              <td>
+                <button
+                  type="button"
+                  class="primary"
+                  :disabled="busy || c.already_enrolled || c.already_host"
+                  data-testid="enroll-vm"
+                  @click="enroll(c)"
+                >
+                  Enrôler (lecture seule)
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </section>
 
     <section class="card" aria-labelledby="ado-title" data-testid="adoption-list">

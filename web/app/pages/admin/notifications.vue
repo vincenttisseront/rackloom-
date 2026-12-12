@@ -180,7 +180,6 @@ const STATUS: Record<string, string> = { pending: 'en attente', sending: 'en cou
 </template>
 
 <style scoped>
-.question { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 1rem; }
 .q-main { min-width: 0; display: flex; flex-direction: column; gap: 0.5rem; }
 .kinds { border: 0; padding: 0; margin: 0; display: flex; gap: 0.5rem; flex-wrap: wrap; }
 .choice { border: 1px solid var(--border-strong); border-radius: var(--radius); padding: 0.45rem 0.8rem; cursor: pointer; font-size: 0.75rem; }
@@ -191,7 +190,6 @@ const STATUS: Record<string, string> = { pending: 'en attente', sending: 'en cou
 .smtp { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 0.5rem 0.75rem; }
 .smtp label { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.7rem; color: var(--muted); }
 .smtp .actions { grid-column: 1 / -1; }
-.table-scroll { overflow-x: auto; }
 .row-actions { white-space: nowrap; display: flex; gap: 0.75rem; }
 .badge + .badge { margin-left: 0.25rem; }
 @media (max-width: 720px) { .question { grid-template-columns: minmax(0, 1fr); } }
