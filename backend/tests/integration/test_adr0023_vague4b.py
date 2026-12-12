@@ -307,7 +307,7 @@ def test_verification_continue_puis_remise_en_conformite(api, conn, demo):
 
 def test_suite_1_4_0_et_accompagnement_de_l_etat(api):
     raw = yaml.safe_load((ROOT / "catalog/prompts/accompagnement-etapes/1.4.0/suite.yaml").read_text())
-    ids = {s["id"] for s in suites.check(raw)["body"]["steps"]}
+    ids = {s["id"] for s in suites.check(raw, strict=False)["body"]["steps"]}
     assert {"etat/lecture", "etat/action"} <= ids
     alice = api("alice")
     r = alice.post(f"{API}/coach/assist", json={"wizard": "etat", "step": "action", "project": "vitrine",

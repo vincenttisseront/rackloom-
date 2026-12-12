@@ -76,7 +76,8 @@ validation en direct.
 | 3 | Simulation à blanc (4), retour arrière en un clic (9), ordre déduit des dépendances (12) | migration `0049`, 0.15.0 |
 | 4a | Fenêtres et gel (8), planification, rappels et récurrences (10) | migration `0050`, 0.16.0 |
 | 4b | Dérive continue (11), état des serveurs et conteneurs d'infrastructure, mises à jour de conteneurs automatiques ou manuelles | migration `0051`, 0.17.0 |
-| 5 | Tableau de bord (13), capacité (14), qualité de l'IA (15), délai de bout en bout (16), rapport hebdomadaire (17) | à faire |
+| 5a | Tableau de bord (13), capacité et coût (14), délai de bout en bout (16) | migration `0052`, 0.18.0 |
+| 5b | Qualité de l'IA (15), rapport hebdomadaire (17) | à faire |
 | 6 | Recherche globale (18), notifications Teams, Slack, e-mail (19), rotation guidée des secrets (20) | à faire |
 
 Décisions de la vague 2 :
@@ -179,6 +180,27 @@ Décisions de la vague 4b :
   l'appelant est refusée (`locked_field`).
 - Contrat `import-linter` : `fleet` n'importe ni approbations, ni worker, ni secrets.
 
+Décisions de la vague 5a :
+
+- **Tableau de bord** (`/tableau-de-bord`, `GET /dashboard`) : lecture seule, limitée aux projets de la
+  personne (l'administrateur de plateforme sans rôle projet n'y voit aucun projet, décision D7). Par
+  projet : demandes regroupées (à compléter, à approuver, approuvées en attente, en cours, à examiner),
+  services, réussites et échecs sur 7 jours, écarts de configuration, mises à jour disponibles, baux à
+  échéance sous 14 jours, environnements non inscriptibles (gel, hors fenêtre) et délai médian ; chaque
+  point renvoie vers la page où l'on agit.
+- **Délais de bout en bout** (`/delais`, `GET /insights/lead-times?days=7|30|90&project=`) : calculés sur
+  `state_transitions` des demandes abouties de la période, en cinq étapes (préparation, plan, attente
+  d'approbation, attente de démarrage, exécution) ; médiane, 9e décile, étape la plus longue, évolution par
+  rapport à la période précédente, demandes les plus longues. Rien n'est estimé.
+- **Capacité et coût** (`/capacite`, `GET /insights/capacity`) : allocation des déploiements actifs par
+  projet et environnement, demandes résolues en attente, coût mensuel **seulement** avec un tarif déclaré
+  (F29), sinon « non disponible ». Pour l'administrateur et l'auditeur global : marge des clusters et
+  datastores de l'inventaire (badge « Simulé » si le connecteur l'est) et projection au rythme des 30
+  derniers jours, avec la marge minimale du contrôle F05. Aucune réservation.
+- Accompagnement des trois écrans (suite `accompagnement-etapes@1.5.0`) ; contrat `import-linter` :
+  `insights` n'importe ni exécutions, ni approbations, ni worker, ni secrets. Migration `0052` : index des
+  délais et des déploiements actifs.
+
 Choix déjà pris pour les vagues suivantes : « mise à jour automatique » d'un conteneur signifie que Rackloom
 **ouvre seul la demande de livraison** de la nouvelle empreinte ; l'approbation reste humaine (invariants 9,
 11, 12). Le retour arrière en un clic prépare une demande de retour à la version précédente, approuvée comme
@@ -205,3 +227,5 @@ les autres (invariant 17 : aucun retour automatique).
 - Niveau de preuve de la vague 4b : **testé localement** (`test_adr0023_vague4b.py`, dont la faucheuse sous
   le rôle `rackloom_worker`, e2e `119-etat-mises-a-jour`) ; observations des conteneurs et livraisons :
   **simulées** ; lecture réelle de Docker et Traefik sur un hôte : **non vérifiée**.
+- Niveau de preuve de la vague 5a : **testé localement** (`test_adr0023_vague5a.py`, e2e
+  `120-tableau-delais-capacite`) ; inventaire de la plateforme : **simulé**.

@@ -42,6 +42,9 @@ export function navGroups(c: Capabilities): NavGroup[] {
 
   const work: NavItem[] = [
     { to: '/', label: 'Accueil', icon: 'home', blurb: 'Vos actions en attente, vos projets et la santé de la plateforme.' },
+    { to: '/tableau-de-bord', label: 'Tableau de bord', icon: 'chart', blurb: 'Santé de vos projets : demandes par étape, services, écarts, mises à jour, gels, délai médian.' },
+    { to: '/delais', label: 'Délais', icon: 'clock', blurb: 'Délai de bout en bout des demandes abouties, étape par étape.' },
+    { to: '/capacite', label: 'Capacité et coût', icon: 'gauge', blurb: 'Allocation, demandes en attente, coût déclaré et marge de la plateforme.' },
     { to: '/dependances', label: 'Dépendances', icon: 'deps', blurb: 'Ce qui dépend de quoi : réseaux, datastores, templates, certificats.' },
   ]
   groups.push({ id: 'travail', title: '', items: work })

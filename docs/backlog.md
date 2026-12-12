@@ -279,11 +279,11 @@ visuelle.
 | EV10 | Planification différée ou récurrente, rappel | 4a | testé localement |
 | EV11 | Dérive continue (vCenter, Docker, Traefik) et réconciliation proposée | 4b | testé localement (observations simulées) |
 | EV12 | Ordre déduit des dépendances entre composants | 3 | testé localement |
-| EV13 | Tableau de bord des déploiements | 5 | à faire |
-| EV14 | Capacité CPU, mémoire, disque par projet, alerte de saturation | 5 | à faire |
-| EV15 | Qualité des propositions de l'IA | 5 | à faire (données collectées dès la vague 1) |
-| EV16 | Délai de bout en bout | 5 | à faire |
-| EV17 | Rapport hebdomadaire par e-mail | 5 | à faire |
+| EV13 | Tableau de bord des déploiements | 5a | testé localement |
+| EV14 | Capacité CPU, mémoire, disque par projet, alerte de saturation | 5a | testé localement (inventaire simulé) |
+| EV15 | Qualité des propositions de l'IA | 5b | à faire (données collectées dès la vague 1) |
+| EV16 | Délai de bout en bout | 5a | testé localement |
+| EV17 | Rapport hebdomadaire par e-mail | 5b | à faire (envoi par e-mail avec la vague 6) |
 | EV18 | Recherche globale ⌘K | 6 | à faire |
 | EV19 | Notifications Teams, Slack, e-mail | 6 | à faire |
 | EV20 | Rotation guidée des secrets | 6 | à faire |

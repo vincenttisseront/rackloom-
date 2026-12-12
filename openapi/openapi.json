@@ -8721,6 +8721,30 @@
         ]
       }
     },
+    "/api/v1/dashboard": {
+      "get": {
+        "description": "Santé de vos projets : demandes par étape, services, écarts, mises à jour, baux, gels, délai médian.",
+        "operationId": "dashboard_api_v1_dashboard_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Dashboard Api V1 Dashboard Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Dashboard",
+        "tags": [
+          "tableau de bord et indicateurs"
+        ]
+      }
+    },
     "/api/v1/dependency-graph": {
       "get": {
         "description": "F04 : graphe de dépendances filtré par projet (hors périmètre exclus).",
@@ -10943,6 +10967,92 @@
         "summary": "Get Inbox",
         "tags": [
           "ressources"
+        ]
+      }
+    },
+    "/api/v1/insights/capacity": {
+      "get": {
+        "description": "Allocation, demandes en attente et coût déclaré par projet ; marge de la plateforme pour l'administrateur.",
+        "operationId": "capacity_overview_api_v1_insights_capacity_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Capacity Overview Api V1 Insights Capacity Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Capacity Overview",
+        "tags": [
+          "tableau de bord et indicateurs"
+        ]
+      }
+    },
+    "/api/v1/insights/lead-times": {
+      "get": {
+        "description": "Délai de bout en bout des demandes abouties, par étape, sur vos projets (ou un seul).",
+        "operationId": "lead_times_api_v1_insights_lead_times_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "title": "Days",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "project",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Lead Times Api V1 Insights Lead Times Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Lead Times",
+        "tags": [
+          "tableau de bord et indicateurs"
         ]
       }
     },

@@ -15,6 +15,16 @@ from .. import chat
 
 # Explication des codes de blocage ou de constat que l'étape montre déjà à la personne.
 CODES: dict[str, str] = {
+    "bottleneck_approval": "L'attente d'approbation pèse le plus : un approbateur suppléant par environnement, ou "
+    "des fenêtres de relecture régulières, raccourcissent le délai sans affaiblir le contrôle.",
+    "bottleneck_start": "L'attente de démarrage pèse le plus : elle suit les heures demandées et les fenêtres du "
+    "calendrier ; élargir une fenêtre se fait dans « Calendrier », avec l'impact affiché avant.",
+    "bottleneck_preparation": "La préparation pèse le plus : les modèles de projets et l'assistant de cadrage "
+    "préremplissent le besoin.",
+    "cost_unavailable": "Aucun tarif déclaré : le coût reste « non disponible » plutôt qu'estimé au hasard ; un "
+    "tarif se déclare dans « Consommation ».",
+    "capacity_low": "Une ressource approche de la marge minimale : prévoyez l'extension avec l'équipe "
+    "plateforme ; Rackloom refusera une demande qui la dépasserait (contrôle de capacité à l'admission).",
     "drift": "Un écart a été lu (modification faite hors Rackloom) : « Remettre en conformité » ouvre une demande "
     "qui réapplique la configuration attendue, approuvée comme les autres.",
     "update_available": "Une version plus récente est publiée : la mise à jour passe par une demande ordinaire ; "
@@ -521,6 +531,18 @@ def turn(wizard: str, step: str, values: dict[str, Any], observed: list[str], sc
         )
         if step == "rythme" and not v.get("reason"):
             questions.append("Quel est le but de cette récurrence (correctifs de sécurité mensuels…) ?")
+
+    elif wizard in ("tableau", "delais", "capacite"):
+        tips.append(
+            {
+                "tableau": "Chaque chiffre mène à la page où l'on agit ; le tableau ne montre que vos projets et ne "
+                "déclenche rien.",
+                "delais": "Le délai court de la création à la fin de l'exécution réussie ; il ne compte que les "
+                "demandes abouties sur la période choisie.",
+                "capacite": "L'allocation vient des déploiements actifs ; « en attente », des demandes résolues pas "
+                "encore exécutées. Rien n'est réservé.",
+            }[wizard]
+        )
 
     elif wizard == "etat":
         if step == "lecture":

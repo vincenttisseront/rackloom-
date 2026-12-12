@@ -213,6 +213,21 @@ WIZARDS: dict[str, dict[str, Any]] = {
             "verifier": {"title": "Vérifier", "fields": {}},
         },
     },
+    "tableau": {
+        "label": "Tableau de bord",
+        "scope": "global",
+        "steps": {"lecture": {"title": "Lire le tableau de bord", "fields": {}}},
+    },
+    "delais": {
+        "label": "Délais de bout en bout",
+        "scope": "global",
+        "steps": {"lecture": {"title": "Lire les délais", "fields": {}}},
+    },
+    "capacite": {
+        "label": "Capacité et coût",
+        "scope": "global",
+        "steps": {"lecture": {"title": "Lire la capacité", "fields": {}}},
+    },
     "etat": {
         "label": "État et mises à jour",
         "scope": "project",

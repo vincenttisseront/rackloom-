@@ -308,3 +308,25 @@ dialog::backdrop { background: rgba(3, 5, 10, 0.7); }
 .draft-saved { font-size: 0.62rem; color: var(--faint); }
 .step-coach-wide { margin-top: 1rem; }
 .wizard-actions .draft-saved { flex-basis: 100%; order: 3; text-align: right; }
+
+/* Indicateurs (ADR-0023, vagues 4b et 5a) : chiffres résumés, barres d'étapes et jauges. */
+.sum { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 0.6rem; margin: 0.5rem 0 1rem; }
+.sum-item { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); padding: 0.6rem 0.75rem; display: flex; flex-direction: column; gap: 0.15rem; color: var(--text); text-decoration: none; }
+a.sum-item:hover { border-color: var(--border-strong); }
+.sum-item .n { font-size: 1.35rem; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.sum-item .l { font-size: 0.68rem; color: var(--muted); }
+.sum-item.bad { border-color: var(--bad-line); background: var(--bad-soft); }
+.sum-item.warn { border-color: var(--warn-line); background: var(--warn-soft); }
+.sum-item.ok { border-color: var(--ok-line); }
+.stage-bar { display: flex; height: 0.6rem; border-radius: 999px; overflow: hidden; background: var(--surface-3); }
+.stage-bar span { display: block; height: 100%; }
+.stage-preparation { background: #7c8598; }
+.stage-plan { background: var(--info); }
+.stage-approval { background: var(--warn); }
+.stage-start { background: var(--sim); }
+.stage-execution { background: var(--ok); }
+.stage-dot { display: inline-block; width: 0.55rem; height: 0.55rem; border-radius: 2px; margin-right: 0.35rem; vertical-align: middle; }
+.meter { height: 0.5rem; border-radius: 999px; background: var(--surface-3); overflow: hidden; }
+.meter span { display: block; height: 100%; background: var(--ok); }
+.meter.warn span { background: var(--warn); }
+.meter.bad span { background: var(--bad); }
