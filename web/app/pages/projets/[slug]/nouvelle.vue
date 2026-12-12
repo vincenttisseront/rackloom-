@@ -255,6 +255,20 @@ async function save() {
   }
 }
 
+// Simulation à blanc (ADR-0023) : ce qui se passerait si la demande partait maintenant ; rien n'est créé.
+const dryRun = ref<any | null>(null)
+async function simulate() {
+  saving.value = true
+  error.value = null
+  try {
+    dryRun.value = await api.post(`/changes/${change.value.id}/dry-run`, {})
+  } catch (e) {
+    error.value = errorText(e)
+  } finally {
+    saving.value = false
+  }
+}
+
 async function submit() {
   saving.value = true
   error.value = null
@@ -459,8 +473,13 @@ const inputs = computed(() => service.value?.inputs || {})
 
       <PlanDetails v-if="revision.details" :details="revision.details" />
 
+      <DryRunReport v-if="dryRun" :result="dryRun" :project="slug" />
+
       <div class="actions">
-        <button type="button" @click="step = 1">Modifier le besoin</button>
+        <button type="button" @click="step = 1; dryRun = null">Modifier le besoin</button>
+        <button v-if="change?.id" type="button" :disabled="saving" data-testid="dryrun-run" @click="simulate">
+          {{ dryRun ? 'Relancer la simulation' : 'Simuler à blanc' }}
+        </button>
         <button v-if="canSubmit" type="button" class="primary" :disabled="saving" data-testid="submit" @click="submit">Soumettre</button>
         <span v-else-if="revision.outcome === 'resolved' && unconfirmed" class="small" role="status">Des valeurs proposées par l'assistant ne sont pas confirmées : revenez au besoin pour les confirmer.</span>
         <span v-else-if="revision.outcome === 'resolved'" class="small muted">Soumission indisponible dans l'état actuel.</span>

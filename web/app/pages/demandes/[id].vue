@@ -122,6 +122,12 @@ async function openDuplicateTo() {
   dupEnvs.value = (d?.environments || []).filter((e: any) => e.slug !== change.value.environment?.slug)
   dupTarget.value = dupEnvs.value.find(e => !e.is_production)?.slug || dupEnvs.value[0]?.slug || ''
 }
+// Simulation à blanc de la version courante, sans la soumettre (ADR-0023).
+const dryRun = ref<any | null>(null)
+async function simulate() {
+  const res = await run(() => api.post(`/changes/${id.value}/dry-run`, {}))
+  if (res) dryRun.value = res
+}
 async function duplicateTo() {
   const res = await run(() => api.post(`/changes/${id.value}/duplicate`, {
     environment: dupTarget.value, ...(dupProd.value ? { confirm_production: dupConfirm.value } : {}),
@@ -262,6 +268,7 @@ async function syncItsm() {
       <div class="actions">
         <NuxtLink v-if="can('edit')" class="button" :to="`/projets/${change.project.slug}/nouvelle?change=${change.id}`">{{ label('edit') }}</NuxtLink>
         <NuxtLink v-if="can('submit')" class="button primary" :to="`/projets/${change.project.slug}/nouvelle?change=${change.id}&etape=2`">{{ label('submit') }}</NuxtLink>
+        <button v-if="(can('edit') || can('submit')) && change.current_version_no" type="button" :disabled="busy" data-testid="dryrun-run" @click="simulate">Simuler à blanc</button>
         <button v-if="can('replan')" type="button" :disabled="busy" @click="replan">{{ label('replan') }}</button>
         <button v-if="can('duplicate')" type="button" :disabled="busy" @click="duplicate">{{ label('duplicate') }}</button>
         <button v-if="can('duplicate')" type="button" :disabled="busy" :aria-expanded="dupOpen" data-testid="duplicate-to" @click="openDuplicateTo">Dupliquer vers…</button>
@@ -280,6 +287,8 @@ async function syncItsm() {
         <button type="submit" class="primary" :disabled="busy || !dupTarget || (dupProd && !dupConfirm)" data-testid="duplicate-to-go">Dupliquer</button>
       </div>
     </form>
+
+    <DryRunReport v-if="dryRun" :result="dryRun" :project="change.project.slug" />
 
     <StepIndicator :current="3" />
     <div v-if="error" class="banner bad" role="alert" data-testid="error">{{ error }}</div>

@@ -73,7 +73,7 @@ validation en direct.
 |---|---|---|
 | 1 | Accompagnement de chaque étape, brouillons (1), validation en direct (5) | migration `0047`, 0.13.0 |
 | 2 | Modèles de projets (2), phrase → parcours complet (3), duplication vers un autre environnement (6) | migration `0048`, 0.14.0 |
-| 3 | Simulation à blanc (4), retour arrière en un clic (9), ordre déduit des dépendances (12) | à faire |
+| 3 | Simulation à blanc (4), retour arrière en un clic (9), ordre déduit des dépendances (12) | migration `0049`, 0.15.0 |
 | 4 | Fenêtres et gel (8), planification et rappels (10), dérive continue (11), état des serveurs et conteneurs d'infrastructure, mises à jour de conteneurs automatiques ou manuelles | à faire |
 | 5 | Tableau de bord (13), capacité (14), qualité de l'IA (15), délai de bout en bout (16), rapport hebdomadaire (17) | à faire |
 | 6 | Recherche globale (18), notifications Teams, Slack, e-mail (19), rotation guidée des secrets (20) | à faire |
@@ -100,6 +100,27 @@ Décisions de la vague 2 :
 - Chaque nouvel assistant (modèle, duplication) a son accompagnement dans la suite
   `accompagnement-etapes@1.1.0` ; la version 1.0.0 reste chargée sans contrôle de couverture.
 
+Décisions de la vague 3 :
+
+- **Ordre déduit des dépendances** : `registry.template_components` rend les composants dans l'ordre
+  d'installation déduit de `depends_on` et des `requires_component` activés (tri topologique stable :
+  l'ordre du template ne compte plus quand une dépendance l'impose), chacun avec ce qu'il attend
+  (`after`). Une dépendance circulaire refuse le template au chargement. Les résolutions déjà enregistrées
+  ne sont jamais recalculées (invariant 3) ; l'ordre est affiché dans le plan et le catalogue.
+- **Simulation à blanc** (`POST /projects/<p>/dry-run` avec le même schéma de besoin, `POST
+  /changes/<id>/dry-run`) : résolution, plan annoncé (création, suppression ou remplacement bloqués),
+  approbateurs possibles, contrôles du point d'admission évaluables aujourd'hui en lecture seule et sans
+  verrou (R010, R020, R080, R090 avec prochaine fenêtre, R095, R140), contrôles vérifiés seulement au
+  démarrage réel (listés, jamais simulés), configuration dans l'ordre déduit, contrôles de santé, durée
+  estimée. Aucune demande, révision, job ni réservation n'est créé ; seule une trace est consignée
+  (`dry_runs`). L'admission réelle reste évaluée par le worker au démarrage (invariant 10).
+- **Retour arrière en un clic** (`/projets/<p>/retour-arriere`) : un clic prépare une **demande
+  ordinaire**, jamais exécutée seule. Application : livraison N-1 du même environnement, rendu recalculé,
+  empreinte de l'aperçu exigée. Machine : besoin de la demande réussie précédente (source `rollback`),
+  recalculé par le résolveur ; un retour qui supprimerait ou remplacerait une machine est **bloqué**
+  (invariant 17). Les documents du projet gardent leur « Revenir à cette version ». Trace `rollbacks`,
+  audit `rollback.prepare`.
+
 Choix déjà pris pour les vagues suivantes : « mise à jour automatique » d'un conteneur signifie que Rackloom
 **ouvre seul la demande de livraison** de la nouvelle empreinte ; l'approbation reste humaine (invariants 9,
 11, 12). Le retour arrière en un clic prépare une demande de retour à la version précédente, approuvée comme
@@ -119,3 +140,5 @@ les autres (invariant 17 : aucun retour automatique).
 - Niveau de preuve de la vague 2 : **testé localement** (`test_adr0023_vague2.py`, e2e
   `116-modeles-parcours-duplication`) ; les livraisons et machines de la cible restent soumises aux
   connecteurs du profil (simulés en démonstration, refusés en production).
+- Niveau de preuve de la vague 3 : **testé localement** (`test_adr0023_vague3.py`, e2e
+  `117-simulation-retour-arriere`).

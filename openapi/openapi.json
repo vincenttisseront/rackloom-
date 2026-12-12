@@ -6467,6 +6467,64 @@
         ]
       }
     },
+    "/api/v1/changes/{change_id}/dry-run": {
+      "post": {
+        "description": "Simule la version courante d'une demande, sans la soumettre.",
+        "operationId": "dry_run_change_api_v1_changes__change_id__dry_run_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "change_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Change Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "default": {},
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Dry Run Change Api V1 Changes  Change Id  Dry Run Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Dry Run Change",
+        "tags": [
+          "sécurité des changements"
+        ]
+      }
+    },
     "/api/v1/changes/{change_id}/duplicate": {
       "post": {
         "description": "Même besoin, nouvelle résolution ; `environment` reprend le besoin pour un autre environnement.",
@@ -13677,6 +13735,108 @@
         ]
       }
     },
+    "/api/v1/projects/{project}/dry-run": {
+      "post": {
+        "description": "Simule un besoin (même schéma que la demande) sans rien créer ; seule la trace est consignée.",
+        "operationId": "dry_run_need_api_v1_projects__project__dry_run_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Dry Run Need Api V1 Projects  Project  Dry Run Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Dry Run Need",
+        "tags": [
+          "sécurité des changements"
+        ]
+      }
+    },
+    "/api/v1/projects/{project}/dry-runs": {
+      "get": {
+        "description": "Dernières simulations à blanc du projet.",
+        "operationId": "dry_run_history_api_v1_projects__project__dry_runs_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Dry Run History Api V1 Projects  Project  Dry Runs Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Dry Run History",
+        "tags": [
+          "sécurité des changements"
+        ]
+      }
+    },
     "/api/v1/projects/{project}/duplication": {
       "get": {
         "description": "Environnements du projet, contenu de la source face à la cible si elles sont choisies, historique.",
@@ -15561,6 +15721,163 @@
         "summary": "Get Repos Version",
         "tags": [
           "dépôts"
+        ]
+      }
+    },
+    "/api/v1/projects/{project}/rollback": {
+      "get": {
+        "description": "Ce qui peut revenir à l'état précédent, environnement par environnement, et l'historique.",
+        "operationId": "rollback_candidates_api_v1_projects__project__rollback_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Rollback Candidates Api V1 Projects  Project  Rollback Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rollback Candidates",
+        "tags": [
+          "sécurité des changements"
+        ]
+      },
+      "post": {
+        "description": "Ouvre la demande de retour arrière, à soumettre puis approuver comme les autres.",
+        "operationId": "rollback_prepare_api_v1_projects__project__rollback_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Rollback Prepare Api V1 Projects  Project  Rollback Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rollback Prepare",
+        "tags": [
+          "sécurité des changements"
+        ]
+      }
+    },
+    "/api/v1/projects/{project}/rollback/preview": {
+      "post": {
+        "description": "Ce que le retour changerait, recalculé maintenant ; rien n'est écrit.",
+        "operationId": "rollback_preview_api_v1_projects__project__rollback_preview_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Rollback Preview Api V1 Projects  Project  Rollback Preview Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rollback Preview",
+        "tags": [
+          "sécurité des changements"
         ]
       }
     },

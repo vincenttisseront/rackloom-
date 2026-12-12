@@ -57,9 +57,7 @@ GROUP_LABELS = {"service": "Service et versions", "placement": "Placement", "res
                 "dimensionnement": "Dimensionnement", "execution": "Exécution", "gouvernance": "Gouvernance"}
 
 
-SIMULATED_STEPS = {"vm_inventory": "Inventaire vCenter (connecteur fictif)",
-                   "guest_customization": "Personnalisation invitée (vCenter fictif)",
-                   "ip_assignment": "Attribution d'adresse (nœud de labo associé)"}
+SIMULATED_STEPS = resolver.SIMULATED_STEP_LABELS
 
 
 def iso(value: datetime | None) -> str | None:
@@ -154,6 +152,7 @@ def plan_details(resolution: dict[str, Any]) -> dict[str, Any]:
 
 def ansible_contract(resolution: dict[str, Any]) -> dict[str, Any]:
     comps = []
+    titles = {c["slug"]: c["title"] for c in resolution.get("components", [])}
     for c in resolution.get("components", []):
         effects = c.get("effects", {})
         ports = [{"port": str(p["port"]).format(**c["config"]), "proto": p.get("proto", "tcp")}
@@ -162,7 +161,10 @@ def ansible_contract(resolution: dict[str, Any]) -> dict[str, Any]:
                       "role": f"{c['role']['name']}@{c['role']['version']}", "config": c["config"],
                       "packages": effects.get("packages", []), "services": effects.get("services", []),
                       "ports": ports, "files": effects.get("files", []), "reboot": effects.get("reboot"),
-                      "elevation": "rackloom-config (sudo)", "verification_level": c.get("verification_level")})
+                      "elevation": "rackloom-config (sudo)", "verification_level": c.get("verification_level"),
+                      # Résolutions antérieures à l'ordre déduit : position d'origine, aucune attente connue.
+                      "position": c.get("position", len(comps) + 1),
+                      "after": [{"slug": d, "title": titles.get(d, d)} for d in c.get("after", [])]})
     return {"components": comps,
             "check_mode": {"covered": [], "not_covered": ["toutes les tâches : les VM n'existent pas avant "
                                                           "l'application"],

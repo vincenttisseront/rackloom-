@@ -168,6 +168,8 @@ def get_template(slug: str, version: str, request: Request) -> dict[str, Any]:
                     "digest": c["digest"],
                     "title": c["title"],
                     "verification_level": c["verification_level"],
+                    "position": c["position"],
+                    "after": c["after"],
                     "evidence": registry.evidence_summary(
                         u.conn, registry.component(u.conn, c["slug"], c["version"])["id"]
                     ),

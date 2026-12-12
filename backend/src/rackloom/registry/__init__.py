@@ -465,6 +465,7 @@ def check_template_references(m: dict[str, Any], component_lookup, artifact_look
                 f"template {m['slug']}@{m['version']} : composant {comp['slug']} incompatible avec {os_}"
             )
         slugs.add(comp["slug"])
+    order_items: list[tuple[str, list[str]]] = []
     for ref in m["components"]:
         comp = component_lookup(ref["component"], ref["version"])
         for other in comp.get("incompatible_with", []):
@@ -479,6 +480,11 @@ def check_template_references(m: dict[str, Any], component_lookup, artifact_look
             needed = spec.get("requires_component")
             if needed and config.get(name) and needed not in slugs:
                 raise CatalogError(f"template {m['slug']} : {comp['slug']}.{name} exige le composant {needed}")
+        order_items.append((comp["slug"], _component_deps(comp, config)))
+    try:
+        component_order(order_items)
+    except CatalogError as exc:
+        raise CatalogError(f"template {m['slug']}@{m['version']} : {exc}") from exc
 
 
 def load(conn: Conn, catalog_dir: Path, *, source_pin_id: UUID | None = None) -> dict[str, int]:
@@ -709,8 +715,40 @@ def granted_services(conn: Conn, project_id: UUID,
     return [r["stable_id"] for r in conn.execute(query + " ORDER BY stable_id", params).fetchall()]
 
 
+def component_order(items: list[tuple[str, list[str]]]) -> list[str]:
+    """Ordre d'installation déduit des dépendances (ADR-0023, évolution n° 12).
+
+    `items` : (slug, dépendances) dans l'ordre du template. Tri topologique stable : parmi les composants
+    prêts, le premier déclaré passe d'abord ; l'ordre d'écriture du template ne compte plus quand une
+    dépendance l'impose. Une dépendance circulaire est refusée.
+    """
+    present = [slug for slug, _ in items]
+    deps = {slug: [d for d in wanted if d in present and d != slug] for slug, wanted in items}
+    done: list[str] = []
+    while len(done) < len(present):
+        ready = [s for s in present if s not in done and all(d in done for d in deps[s])]
+        if not ready:
+            stuck = [s for s in present if s not in done]
+            raise CatalogError("dépendance circulaire entre composants : " + ", ".join(stuck))
+        done.append(ready[0])
+    return done
+
+
+def _component_deps(contract: dict[str, Any], config: dict[str, Any]) -> list[str]:
+    """Dépendances déclarées, plus les composants exigés par un paramètre booléen activé."""
+    wanted = list(contract.get("depends_on") or [])
+    for name, spec in (contract.get("parameters") or {}).items():
+        needed = spec.get("requires_component")
+        if needed and config.get(name) and needed not in wanted:
+            wanted.append(needed)
+    return wanted
+
+
 def template_components(conn: Conn, contract: dict[str, Any]) -> list[dict[str, Any]]:
-    """Composants épinglés par une version de template, configuration complète (défauts inclus)."""
+    """Composants épinglés par une version de template, configuration complète (défauts inclus).
+
+    Rendus dans l'ordre d'installation déduit des dépendances, chacun avec ce qu'il attend (`after`).
+    """
     result = []
     for ref in contract["components"]:
         row = component(conn, ref["component"], ref["version"])
@@ -725,8 +763,18 @@ def template_components(conn: Conn, contract: dict[str, Any]) -> list[dict[str, 
                        "status": row["status"], "verification_level": row["verification_level"],
                        "config": config, "effects": c["effects"], "checks": c["checks"],
                        "role": {"name": impl["ansible_role"], "version": impl["version"],
-                                "digest": role["digest"] if role else None}})
-    return result
+                                "digest": role["digest"] if role else None},
+                       "after": _component_deps(c, config)})
+    order = component_order([(r["slug"], r["after"]) for r in result])
+    present = {r["slug"] for r in result}
+    by_slug = {r["slug"]: r for r in result}
+    ordered = []
+    for position, slug in enumerate(order, start=1):
+        item = by_slug[slug]
+        item["after"] = [d for d in item["after"] if d in present]
+        item["position"] = position
+        ordered.append(item)
+    return ordered
 
 
 def impact(conn: Conn, slug: str, version: str) -> dict[str, Any]:

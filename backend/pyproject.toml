@@ -113,6 +113,13 @@ forbidden_modules = ["rackloom.inventory", "rackloom.secrets", "rackloom.executi
 allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
+name = "simulation à blanc et retour arrière : aucun job, aucune approbation, aucun secret"
+type = "forbidden"
+source_modules = ["rackloom.dryrun", "rackloom.rollback"]
+forbidden_modules = ["rackloom.executions", "rackloom.approvals", "rackloom.worker", "rackloom.secrets"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
 name = "registry : publier ne crée aucun job"
 type = "forbidden"
 source_modules = ["rackloom.registry"]

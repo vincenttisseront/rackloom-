@@ -22,7 +22,7 @@ from ..identity.authz import Principal, require_project, require_role
 from ..ids import uuid7
 from .transitions import EDITABLE, STATES, release_names, transition
 
-SOURCES = ("webui", "chat", "api", "ci", "duplicate")
+SOURCES = ("webui", "chat", "api", "ci", "duplicate", "rollback")
 ACTIVE_STATES = {"validated", "planning", "plan_ready", "approved", "executing", "verifying", "uncertain",
                  "reconciling"}
 

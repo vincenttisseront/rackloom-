@@ -172,6 +172,10 @@ function envChanged(updated: any) {
           <NuxtLink :to="`/projets/${slug}/dupliquer`" data-testid="open-duplicate">Dupliquer vers un autre environnement</NuxtLink>
           <span class="small muted">Même besoin, technique recalculée pour la cible, demandes approuvées comme les autres.</span>
         </li>
+        <li>
+          <NuxtLink :to="`/projets/${slug}/retour-arriere`" data-testid="open-rollback">Retour arrière</NuxtLink>
+          <span class="small muted">Version précédente d’une application ou configuration précédente d’une machine, en une demande à approuver.</span>
+        </li>
       </ul>
     </section>
 
