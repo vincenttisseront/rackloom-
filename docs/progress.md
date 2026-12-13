@@ -683,6 +683,14 @@ Les décisions marquées « décidé » sont tranchées ; les autres restent ouv
 - Commandes exécutées : `uv run pytest tests/integration/test_inventory_schedule.py tests/integration/test_vcenter_ollama_setup.py tests/integration/test_tls_verification_toggle.py` (OK) ; `uv run pytest` complet avec PostgreSQL local : 57 échecs, **les mêmes 57 sur la base sans ces changements** (runners réels absents du bac à sable) ; `ruff check`, `lint-imports` OK ; `mypy src` 318 erreurs, identique à la base ; `nuxt typecheck` OK.
 - Niveau de preuve : **testé localement** (faux vCenter HTTPS). vCenter réel : non vérifié.
 
+### Correctif 0.21.2 : collecte vCenter réelle en échec sur l'appliance (2026-12-13)
+
+- Constat de Vincent : « Collecte échec » une seconde après `inventory.refresh_queued`, sans motif.
+- Cause : depuis 0.5.0, la fin d'une collecte réelle appelle `schedule.prune` (`DELETE FROM inventory_items`) ; le rôle `rackloom_worker` n'a pas DELETE sur cette table, la transaction (instantané compris) est annulée et le worker n'enregistrait que `InsufficientPrivilege`. Les tests tournent en propriétaire et ne le voyaient pas.
+- Correctif : migration `0056` (`GRANT DELETE ON inventory_items TO rackloom_worker` ; les instantanés restent sans DELETE). Toute erreur inattendue d'un job porte désormais un motif lisible et expurgé (`result.message`, affiché sur Administration › vCenter et dans `job.failed`).
+- Tests : `test_inventory_schedule.py` (collecte sous le vrai rôle `rackloom_worker`, motif affiché), `test_db_roles.py` (DELETE permis sur `inventory_items`, refusé sur `inventory_snapshots`).
+- Niveau de preuve : **testé localement** (faux vCenter HTTPS, rôle PostgreSQL réel du worker). vCenter réel : non vérifié.
+
 ## Prochain jalon
 
 0. bis. Connecteur Ipnoria : accepter ou amender l'ADR-0018 ; puis zone et alias dans une nouvelle version de template (résolveur), job worker avec règle d'admission, UI ; Ipnoria réel seulement après autorisation écrite et périmètre consigné.
