@@ -3191,7 +3191,9 @@ def handle_discovery_run(r: JobContext) -> None:
     transaction (invariant 15), puis relecture stricte de la sortie de chaque machine.
     """
     from .. import audit, discovery
+    from ..discovery import accounts as vault
     from ..discovery import parse as dparse
+    from ..discovery import scripts as dscripts
 
     payload = r.job["payload"] or {}
     mode = "test" if payload.get("mode") == "test" else "cycle"
@@ -3212,27 +3214,76 @@ def handle_discovery_run(r: JobContext) -> None:
         )
         targets = [{"id": str(t["id"]), "address": t["address"], "port": t["port"], "mode": "keyscan"} for t in keyscan]
         by_id = {str(t["id"]): t for t in [*keyscan, *discover]}
+        # ADR-0025 : chaque machine passe par son compte, sinon par le compte par défaut. Les secrets du coffre sont
+        # déchiffrés ici, remis au runner sur son entrée standard et ajoutés au masquage ; jamais dans job.json.
+        cache: dict[Any, Any] = {}
+        by_account: dict[str, dict[str, Any]] = {}
+        certified: list[dict[str, Any]] = []
+        vault_ready: list[tuple[dict[str, Any], dict[str, Any]]] = []
+        runner_accounts: dict[str, dict[str, Any]] = {}
+        account_secrets: dict[str, dict[str, str]] = {}
+        for t in discover:
+            acc = vault.effective(conn, t, cache)
+            if acc is None:
+                discovery.record_failure(conn, t, "no_account")
+                continue
+            aid = str(acc["id"])
+            by_account[str(t["id"])] = acc
+            if acc["auth"] == "certificate":
+                certified.append(t)
+                continue
+            if aid not in account_secrets:
+                try:
+                    account_secrets[aid] = vault.runner_secret(conn, acc)
+                except KeyError:
+                    account_secrets[aid] = {}
+            if not account_secrets[aid]:
+                discovery.record_failure(conn, t, "secret_missing")
+                continue
+            runner_accounts[aid] = {
+                "user": acc["username"],
+                "auth": acc["auth"],
+                "command": dscripts.remote_command(acc["elevation"]),
+                "sudo_password": acc["elevation"] == "sudo_password",
+            }
+            vault_ready.append((t, acc))
         issued: sshca.IssuedCredential | None = None
-        if discover:
+        if certified:
             try:
                 issued = sshca.issue_for_job(
                     conn,
                     job_id=r.job["id"],
                     identity=discovery.IDENTITY,
-                    host_names=[t["address"] for t in discover],
+                    host_names=[t["address"] for t in certified],
                     ttl_seconds=900,
                     purpose="discovery",
                 )
             except RuntimeError:
-                for t in discover:
+                for t in certified:
                     discovery.record_failure(conn, t, "ca_missing")
             if issued is not None:
                 targets += [
                     {"id": str(t["id"]), "address": t["address"], "port": t["port"], "mode": "discover"}
-                    for t in discover
+                    for t in certified
                 ]
-                r.redactor = type(r.redactor)([issued.private_key, issued.certificate, *r.redactor.known])
-                stdin = json.dumps(issued.runner_secret())
+        for t, acc in vault_ready:
+            targets.append(
+                {"id": str(t["id"]), "address": t["address"], "port": t["port"], "mode": "discover",
+                 "account": str(acc["id"])}
+            )
+        secret_in: dict[str, Any] = dict(issued.runner_secret()) if issued is not None else {}
+        if runner_accounts:
+            secret_in["accounts"] = {aid: account_secrets[aid] for aid in runner_accounts}
+        known = [v for sec in secret_in.get("accounts", {}).values() for v in sec.values()]
+        if issued is not None:
+            known += [issued.private_key, issued.certificate]
+        if known:
+            r.redactor = type(r.redactor)([*known, *r.redactor.known])
+        if secret_in:
+            stdin = json.dumps(secret_in)
+        account_secrets.clear()
+        known.clear()
+        discover = certified + [t for t, _ in vault_ready]
         work = r.workspace(run_id)
         (work / "discover").mkdir(exist_ok=True)
         (work / "discover" / "known_hosts").write_text(discovery.known_hosts(conn, discover))
@@ -3243,6 +3294,7 @@ def handle_discovery_run(r: JobContext) -> None:
                     "user": discovery.IDENTITY,
                     "proxy": r.settings.discovery_proxy,
                     "targets": targets,
+                    "accounts": runner_accounts,
                     "ssh_public_key": issued.public_key if issued is not None else None,
                     "timeout_seconds": 900,
                 }
@@ -3267,6 +3319,11 @@ def handle_discovery_run(r: JobContext) -> None:
             target = by_id[t["id"]]
             res = results.get(t["id"]) or {"code": "ssh_error"}
             code = str(res.get("code") or "ssh_error")
+            acc = by_account.get(t["id"])
+            via_vault = acc is not None and acc["auth"] != "certificate"
+            if via_vault and code in ("auth_refused", "sudo_refused"):
+                code = "vault_" + code
+            login = f"Connexion ({acc['name']}, {vault.AUTH_LABELS[acc['auth']].lower()})" if acc else "Connexion"
             if t["mode"] == "keyscan":
                 status = (
                     discovery.record_key(conn, target, res.get("key"))
@@ -3287,7 +3344,7 @@ def handle_discovery_run(r: JobContext) -> None:
                 counts["failed"] += 1
                 checks.append(
                     {
-                        "label": "Connexion par certificat",
+                        "label": login,
                         "ok": False,
                         "detail": discovery.FAILURES.get(code, discovery.FAILURES["ssh_error"])[1],
                     }
@@ -3307,7 +3364,12 @@ def handle_discovery_run(r: JobContext) -> None:
             dk, k8 = parsed["docker"], parsed["kubernetes"]
             checks += [
                 {"label": "Relais de sortie et clé d'hôte confirmée", "ok": True, "detail": None},
-                {"label": "Certificat accepté, script de lecture", "ok": True, "detail": parsed["hostname"]},
+                {
+                    "label": f"{login} acceptée, script de lecture" if via_vault
+                    else "Certificat accepté, script de lecture",
+                    "ok": True,
+                    "detail": parsed["hostname"],
+                },
                 {
                     "label": "Docker",
                     "ok": not dk.get("error"),
@@ -3345,8 +3407,11 @@ def handle_discovery_run(r: JobContext) -> None:
             summary=counts,
         )
         result: dict[str, Any] = {"message": message, "counts": counts, "write": False, "run_id": str(run_row)}
-        if mode == "test" and targets:
-            t0 = by_id[targets[0]["id"]]
+        if mode == "test" and by_id:
+            t0 = by_id[targets[0]["id"]] if targets else next(iter(by_id.values()))
+            if not targets:
+                fresh0 = discovery.get_target(conn, t0["id"])
+                checks.append({"label": "Compte de connexion", "ok": False, "detail": fresh0["status_detail"]})
             fresh = discovery.get_target(conn, t0["id"])
             result.update(
                 checks=checks,

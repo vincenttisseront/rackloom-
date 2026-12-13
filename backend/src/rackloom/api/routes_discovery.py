@@ -14,6 +14,7 @@ from fastapi import APIRouter, Body, Depends, Request
 from fastapi.responses import Response
 
 from .. import discovery, sshca
+from ..discovery import accounts as vault
 from ..discovery import scripts
 from ..errors import ApiError
 from ..identity import reauth
@@ -45,6 +46,9 @@ def create_ca(request: Request) -> dict[str, Any]:
         require_admin(u.p)
         reauth.require_fresh(u.p, action="créer l'autorité de découverte")
         sshca.ensure_discovery_ca(u.conn)
+        if vault.default_id(u.conn) is None:
+            vault.set_default(u.conn, u.p.user_id, vault.certificate_account(u.conn)["id"], u.request_id)
+        discovery.ensure_schedule(u.conn)
         return discovery.view(u.conn)
 
 
@@ -164,3 +168,87 @@ def test_target(request: Request, body: dict[str, Any] = Body(...)) -> dict[str,
         require_admin(u.p)
         discovery.request_run(u.conn, u.p.user_id, mode="test", target_id=tid, request_id=u.request_id)
         return discovery.view(u.conn)
+
+
+# ── Coffre des comptes de service SSH (ADR-0025) ────────────────────────────────────────────────────────────
+
+
+def _kick(u: Any) -> None:
+    """Dès qu'un compte sert, passage planifié et, s'il n'y en a pas en cours, une lecture tout de suite."""
+    discovery.ensure_schedule(u.conn)
+    if discovery.has_account(u.conn) and discovery.pending_job(u.conn) is None:
+        has_work = u.conn.execute("SELECT 1 FROM discovery_targets WHERE enabled LIMIT 1").fetchone() or (
+            discovery.settings(u.conn)["include_vcenter_linux"]
+            and u.conn.execute("SELECT 1 FROM connectors WHERE kind = 'vsphere' AND mode = 'real' LIMIT 1").fetchone()
+        )
+        if has_work:
+            discovery.request_run(u.conn, u.p.user_id, mode="cycle", request_id=u.request_id)
+
+
+@router.post("/admin/discovery/accounts")
+def create_account(request: Request, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    """Ajoute un compte du coffre. Le secret (mot de passe ou clé privée) est scellé et n'est plus jamais renvoyé."""
+    _only(body, {"name", "username", "auth", "elevation", "secret", "default"})
+    with unit_of_work(request, write=True) as u:
+        require_admin(u.p)
+        reauth.require_fresh(u.p, action="ajouter un compte de service SSH")
+        vault.create(u.conn, u.p.user_id, body, u.request_id)
+        body.clear()
+        _kick(u)
+        return discovery.view(u.conn)
+
+
+@router.patch("/admin/discovery/accounts/{account_id}")
+def patch_account(account_id: str, request: Request, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    _only(body, {"name", "username", "elevation"})
+    aid = _uuid(account_id, "/account_id")
+    with unit_of_work(request, write=True) as u:
+        require_admin(u.p)
+        reauth.require_fresh(u.p, action="modifier un compte de service SSH")
+        vault.update(u.conn, u.p.user_id, aid, body, u.request_id)
+        return discovery.view(u.conn)
+
+
+@router.delete("/admin/discovery/accounts/{account_id}")
+def delete_account(account_id: str, request: Request) -> dict[str, Any]:
+    aid = _uuid(account_id, "/account_id")
+    with unit_of_work(request, write=True) as u:
+        require_admin(u.p)
+        reauth.require_fresh(u.p, action="supprimer un compte de service SSH")
+        vault.delete(u.conn, u.p.user_id, aid, u.request_id)
+        discovery.ensure_schedule(u.conn)
+        return discovery.view(u.conn)
+
+
+@router.put("/admin/discovery/default-account")
+def put_default_account(request: Request, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    """Compte par défaut de toutes les machines ; dès qu'il sert, la découverte démarre seule."""
+    _only(body, {"account_id"})
+    raw = body.get("account_id")
+    aid = None if raw is None else _uuid(raw, "/account_id")
+    with unit_of_work(request, write=True) as u:
+        require_admin(u.p)
+        reauth.require_fresh(u.p, action="choisir le compte SSH par défaut")
+        vault.set_default(u.conn, u.p.user_id, aid, u.request_id)
+        _kick(u)
+        return discovery.view(u.conn)
+
+
+@router.post("/admin/discovery/targets/account")
+def assign_account(request: Request, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    """Affecte un compte à certaines machines (account_id null : elles reprennent le compte par défaut)."""
+    _only(body, {"target_ids", "account_id"})
+    ids = body.get("target_ids")
+    if not isinstance(ids, list) or not ids or len(ids) > discovery.MAX_TARGETS:
+        raise ApiError(422, "invalid_targets", "liste de machines attendue", field="/target_ids")
+    parsed = [_uuid(x, "/target_ids") for x in ids]
+    raw = body.get("account_id")
+    aid = None if raw is None else _uuid(raw, "/account_id")
+    with unit_of_work(request, write=True) as u:
+        require_admin(u.p)
+        reauth.require_fresh(u.p, action="affecter un compte SSH à des machines")
+        assigned = vault.assign(u.conn, u.p.user_id, parsed, aid, u.request_id)
+        _kick(u)
+        out = discovery.view(u.conn)
+        out["assigned"] = assigned
+        return out

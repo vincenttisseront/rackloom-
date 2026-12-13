@@ -107,6 +107,10 @@ def propose(
     if not isinstance(value, str) or not value or len(value) > 4096:
         raise ApiError(422, "invalid_secret", "valeur attendue", field="/value")
     row = _connector(conn, connector_id)
+    if row["kind"] == "ssh_account" and probe is None:
+        # ADR-0025 : la valeur d'un compte SSH est contrôlée (clé lisible, mot de passe sur une ligne) par l'écran
+        # Secrets ; ce chemin générique la scellerait sans contrôle.
+        raise ApiError(409, "use_secrets_screen", "renouvelez ce compte SSH depuis l'écran Secrets")
     refs = dict(row["secret_refs"] or {})
     old_ref = refs.get(name)
     if not old_ref:

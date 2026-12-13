@@ -89,6 +89,16 @@ MATRIX: dict[str, dict[str, dict[str, Any]]] = {
         "track": cap(None),
         "cancel": cap(None),
     },
+    # ADR-0025 : compte de service SSH du coffre de la découverte (mot de passe ou clé), sans endpoint propre.
+    "ssh_account": {
+        "configure": cap("real", "écran Découverte des conteneurs, coffre des comptes"),
+        "test_connection": cap("real", "« Tester la connexion » de l'écran Découverte, après la bascule"),
+        "inventory": cap(None),
+        "plan": cap(None),
+        "execute": cap(None, "aucune écriture sur les machines"),
+        "track": cap(None),
+        "cancel": cap(None),
+    },
     "reference": {
         "configure": cap("real"),
         "test_connection": cap("real", "endpoint approuvé local, aucun appel externe"),

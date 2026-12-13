@@ -34,7 +34,7 @@ _POD_JSONPATH = (
     '{.metadata.ownerReferences[0].kind}/{.metadata.ownerReferences[0].name}{"\\n"}{end}'
 )
 
-DISCOVER_SCRIPT = f"""#!/bin/sh
+_DISCOVER_TEMPLATE = f"""#!/bin/sh
 # Rackloom : découverte en lecture seule (version {SCRIPT_VERSION}). Posé par le script d'installation Rackloom.
 # Ne lit ni variables d'environnement, ni commandes, ni montages, ni journaux, ni secrets.
 set -u
@@ -63,8 +63,8 @@ if command -v docker >/dev/null 2>&1; then
 else
   printf '{{"t":"docker","absent":true}}\\n'
 fi
-KC={KUBECONFIG_PATH}
-if [ -r "$KC" ]; then
+{{KC_BLOCK}}
+if [ -n "$KC" ] && [ -r "$KC" ]; then
   K=""
   if command -v kubectl >/dev/null 2>&1; then K="kubectl"
   elif command -v k3s >/dev/null 2>&1; then K="k3s kubectl"; fi
@@ -84,6 +84,35 @@ else
 fi
 printf '{{"t":"end"}}\\n'
 """
+
+
+DISCOVER_SCRIPT = _DISCOVER_TEMPLATE.replace("{KC_BLOCK}", f"KC={KUBECONFIG_PATH}")
+
+# ADR-0025 : compte du coffre (mot de passe ou clé). Même lecture, envoyée par Rackloom à chaque connexion au lieu
+# d'être posée sur la machine. Kubernetes : le kubeconfig posé par le script d'installation s'il existe, sinon celui
+# que le compte (ou root, avec sudo) lit déjà ; seules des commandes get et list sont lancées.
+VAULT_KUBECONFIGS = (KUBECONFIG_PATH, "/etc/rancher/k3s/k3s.yaml", "$HOME/.kube/config", "/etc/kubernetes/admin.conf")
+VAULT_DISCOVER_SCRIPT = _DISCOVER_TEMPLATE.replace(
+    "{KC_BLOCK}",
+    'KC=""\nfor c in ' + " ".join(f'"{c}"' for c in VAULT_KUBECONFIGS) + '; do\n'
+    '  if [ -r "$c" ]; then KC="$c"; break; fi\ndone',
+).replace("Posé par le script d'installation Rackloom.", "Envoyé par Rackloom (compte du coffre).")
+
+
+def remote_command(elevation: str) -> str:
+    """Commande envoyée au compte du coffre : le script de lecture, encodé, lancé par sh (sudo si demandé).
+
+    Construite par Rackloom seul (alphabet base64 et options fixes) : aucune valeur saisie n'y entre.
+    """
+    import base64
+
+    payload = base64.b64encode(VAULT_DISCOVER_SCRIPT.encode()).decode()
+    inner = f'sh -c "$(printf %s {payload} | base64 -d)"'
+    if elevation == "sudo":
+        return f"sudo -n {inner}"
+    if elevation == "sudo_password":
+        return f"sudo -S -p '' {inner}"
+    return inner
 
 
 def setup_script(ca_public_key: str) -> str:
