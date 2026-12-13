@@ -169,7 +169,8 @@ def test_autorite_et_script_d_installation(api, conn, worker_env):
     assert r.status_code == 200 and r.headers["content-type"].startswith("text/x-shellscript")
     text = r.text
     assert view["ca"]["public_key"] in text and "PRIVATE KEY" not in text
-    for expected in ("DISCOVER=/usr/local/libexec/rackloom-discover", "ForceCommand sudo -n $DISCOVER", "AuthorizedKeysFile none",
+    for expected in ("DISCOVER=/usr/local/libexec/rackloom-discover", "ForceCommand sudo -n $DISCOVER",
+                     "AuthorizedKeysFile none",
                      "PermitTTY no", "AllowTcpForwarding no", 'restrict,command="sudo -n %s"',
                      'NOPASSWD: %s ""', "verbs: [\"get\", \"list\"]", "--remove", "visudo -cf", "sshd -t"):
         assert expected in text, expected
