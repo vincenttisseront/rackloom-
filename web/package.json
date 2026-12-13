@@ -12,6 +12,10 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@astryxdesign/cli": "^0.7.23",
+    "@astryxdesign/core": "^0.7.23",
+    "@astryxdesign/theme-neutral": "^0.7.23",
+    "@stylexjs/stylex": "^0.19.2",
     "nuxt": "4.7.0",
     "openapi-fetch": "0.17.0",
     "vue": "3.5.46",
