@@ -291,3 +291,14 @@ visuelle.
 | EV22 | Mises à jour de conteneurs automatiques (demande ouverte seule) ou manuelles | 4b | testé localement |
 | EV23 | Cohérence visuelle de tous les écrans (grand écran et téléphone) | 7 | testé localement (e2e `124-coherence-visuelle`, 54 écrans × 2 largeurs) |
 
+
+## Découverte des conteneurs et pods : DC01 à DC05 (ADR-0024)
+
+| Id | Fonction | État |
+|---|---|---|
+| DC01 | Compte `rackloom-discover` en lecture seule (certificat 15 min, commande forcée, sudo limité) et script d'installation | testé localement (sshd réel) |
+| DC02 | Clés d'hôte relevées, confirmées par un administrateur, clé changée bloquante | testé localement |
+| DC03 | Passage cyclique et test de connexion par le relais de sortie | testé localement ; parc réel non vérifié |
+| DC04 | Conteneurs Docker et pods Kubernetes découverts ; état des hôtes et des applications réel quand la lecture est fraîche | testé localement ; Kubernetes réel non vérifié |
+| DC05 | « Importer comme application » depuis un conteneur découvert | testé localement |
+| DC06 | À venir : IPv6, port SSH autre que 22 pour les machines du vCenter, rattachement automatique d'un conteneur à une application existante | non disponible |

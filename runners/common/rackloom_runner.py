@@ -19,7 +19,7 @@ import tempfile
 import time
 from pathlib import Path
 
-ACTIONS = {"tf_plan", "tf_apply", "tf_inspect", "ansible_play", "http_probe"}
+ACTIONS = {"tf_plan", "tf_apply", "tf_inspect", "ansible_play", "http_probe", "ssh_discover"}
 
 MAX_LOG_BYTES = 256 * 1024
 
@@ -346,7 +346,196 @@ def action_http_probe(job: dict, work: Path, out: Path, timeout: int, secret: di
     return 0 if all(r["ok"] for r in results) else 1
 
 
+# ── ADR-0024 : découverte SSH en lecture seule ─────────────────────────────────────────────────────────────
+
+DISCOVER_MAX_BYTES = 4 * 1024 * 1024
+_SSH_FAILURES = (
+    ("rackloom-proxy: 403", "proxy_refused"),
+    ("rackloom-proxy: 502", "unreachable"),
+    ("rackloom-proxy:", "unreachable"),
+    ("REMOTE HOST IDENTIFICATION HAS CHANGED", "host_key"),
+    ("Host key verification failed", "host_key"),
+    ("host key is known", "host_key"),
+    ("sudo:", "sudo_refused"),
+    ("Permission denied", "auth_refused"),
+    ("Connection timed out", "unreachable"),
+    ("Operation timed out", "unreachable"),
+    ("No route to host", "unreachable"),
+    ("Connection refused", "unreachable"),
+    ("Could not resolve", "unreachable"),
+    ("Name or service not known", "unreachable"),
+    ("Network is unreachable", "unreachable"),
+)
+
+
+def proxy_connect(proxy: str, host: str, port: str) -> int:
+    """ProxyCommand d'OpenSSH : tunnel `CONNECT hôte:port` par le relais de sortie, puis copie d'octets."""
+    import select
+    import socket
+
+    phost, _, pport = proxy.rpartition(":")
+    try:
+        sock = socket.create_connection((phost, int(pport)), timeout=15)
+        sock.sendall(f"CONNECT {host}:{int(port)} HTTP/1.1\r\nHost: {host}:{int(port)}\r\n\r\n".encode())
+        head = b""
+        while b"\r\n\r\n" not in head and len(head) < 8192:
+            chunk = sock.recv(1024)
+            if not chunk:
+                break
+            head += chunk
+    except OSError:
+        sys.stderr.write("rackloom-proxy: 502 relais injoignable\n")
+        return 1
+    status = head.split(b"\r\n", 1)[0].split(b" ")
+    code = status[1].decode("ascii", "replace") if len(status) > 1 else "000"
+    if code != "200":
+        sys.stderr.write(f"rackloom-proxy: {code} refusé par le relais\n")
+        return 1
+    rest = head.split(b"\r\n\r\n", 1)[1]
+    out = sys.stdout.buffer
+    if rest:
+        out.write(rest)
+        out.flush()
+    sock.settimeout(None)
+    stdin_fd = sys.stdin.fileno()
+    open_in = True
+    while True:
+        rlist = [sock] + ([stdin_fd] if open_in else [])
+        ready, _, _ = select.select(rlist, [], [], 300)
+        if not ready:
+            return 0
+        if sock in ready:
+            data = sock.recv(65536)
+            if not data:
+                return 0
+            out.write(data)
+            out.flush()
+        if open_in and stdin_fd in ready:
+            data = os.read(stdin_fd, 65536)
+            if not data:
+                open_in = False
+                try:
+                    sock.shutdown(socket.SHUT_WR)
+                except OSError:
+                    pass
+            else:
+                sock.sendall(data)
+
+
+def _classify(stderr: str, rc: int) -> str:
+    for needle, code in _SSH_FAILURES:
+        if needle in stderr:
+            return code
+    return "timeout" if rc == 124 else "ssh_error"
+
+
+def action_ssh_discover(job: dict, work: Path, out: Path, timeout: int, secret: dict) -> int:
+    """Relevé de clé (sans authentification) ou lecture par le compte de découverte, machine par machine.
+
+    Clé d'hôte toujours vérifiée contre l'ancre confirmée (StrictHostKeyChecking=yes) ; le relevé écrit la clé
+    présentée dans un fichier jetable sans jamais s'authentifier. Aucune commande n'est envoyée : la connexion
+    est forcée côté machine sur le script de lecture.
+    """
+    ssh_bin = os.environ.get("RACKLOOM_SSH_BIN") or "ssh"
+    home = work / "home"
+    home.mkdir(exist_ok=True)
+    base = work / "discover"
+    known = base / "known_hosts"
+    common = [
+        "-F", "/dev/null", "-T", "-n",
+        "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "ServerAliveInterval=15",
+        "-o", "GlobalKnownHostsFile=/dev/null", "-o", "HostKeyAlgorithms=ssh-ed25519", "-o", "HashKnownHosts=no",
+        "-o", "UpdateHostKeys=no", "-o", "ControlMaster=no", "-o", "ForwardAgent=no", "-o", "ClearAllForwardings=yes",
+        "-o", "LogLevel=ERROR",
+    ]
+    proxy = job.get("proxy")
+    if proxy:
+        common += ["-o", f"ProxyCommand={sys.executable} {Path(__file__).resolve()} proxy-connect {proxy} %h %p"]
+    agent_pid = None
+    env = {"PATH": os.environ.get("PATH", "/usr/local/bin:/usr/bin:/bin"), "HOME": str(home)}
+    discover_args: list[str] = []
+    if secret.get("ssh_private_key"):
+        agent_env, agent_pid, cert_path = _start_agent(secret["ssh_private_key"], secret.get("ssh_certificate"))
+        env.update(agent_env)
+        identity = home / "identity.pub"
+        identity.write_text(str(job.get("ssh_public_key") or "") + "\n", encoding="utf-8")
+        discover_args = ["-o", "IdentitiesOnly=yes", "-o", f"IdentityFile={identity}", "-o", "PubkeyAuthentication=yes",
+                         "-o", "PasswordAuthentication=no", "-o", "KbdInteractiveAuthentication=no",
+                         "-o", f"UserKnownHostsFile={known}", "-o", "StrictHostKeyChecking=yes"]
+        if isinstance(cert_path, Path) and cert_path.is_file():
+            discover_args += ["-o", f"CertificateFile={cert_path}"]
+    results = []
+    deadline = time.time() + timeout
+    try:
+        for i, t in enumerate(job.get("targets", [])):
+            remaining = int(deadline - time.time())
+            if remaining < 15:
+                results.append({"id": t["id"], "mode": t["mode"], "code": "timeout"})
+                continue
+            per = min(remaining, 120)
+            host = str(t["address"])
+            port = str(int(t.get("port", 22)))
+            dest = f"{job['user']}@{host}"
+            if t["mode"] == "keyscan":
+                scan = base / f"scan-{i}"
+                scan.write_text("", encoding="utf-8")
+                cmd = [ssh_bin, *common, "-p", port, "-o", f"UserKnownHostsFile={scan}",
+                       "-o", "StrictHostKeyChecking=accept-new", "-o", "PubkeyAuthentication=no",
+                       "-o", "PasswordAuthentication=no", "-o", "KbdInteractiveAuthentication=no",
+                       "-o", "GSSAPIAuthentication=no", "-o", "HostbasedAuthentication=no", "-o", "IdentityAgent=none",
+                       "-o", "IdentitiesOnly=yes", "-o", "IdentityFile=/dev/null", dest]
+                try:
+                    proc = subprocess.run(cmd, env=env, capture_output=True, timeout=per, check=False)
+                    stderr = proc.stderr.decode("utf-8", "replace")[-4000:]
+                    rc = proc.returncode
+                except subprocess.TimeoutExpired:
+                    stderr, rc = "", 124
+                key = None
+                for line in scan.read_text(encoding="utf-8").splitlines():
+                    parts = line.split()
+                    if len(parts) >= 3 and parts[1] == "ssh-ed25519":
+                        key = f"{parts[1]} {parts[2]}"
+                        break
+                if key:
+                    results.append({"id": t["id"], "mode": "keyscan", "code": "ok", "key": key})
+                else:
+                    code = _classify(stderr, rc)
+                    results.append({"id": t["id"], "mode": "keyscan",
+                                    "code": "no_key" if code in ("auth_refused", "ssh_error") else code})
+                continue
+            if not discover_args:
+                results.append({"id": t["id"], "mode": "discover", "code": "auth_refused"})
+                continue
+            out_name = f"t-{i}.out"
+            cmd = [ssh_bin, *common, *discover_args, "-p", port, dest]
+            try:
+                proc = subprocess.run(cmd, env=env, capture_output=True, timeout=per, check=False)
+                data, rc = proc.stdout[:DISCOVER_MAX_BYTES + 1], proc.returncode
+                stderr = proc.stderr.decode("utf-8", "replace")[-4000:]
+            except subprocess.TimeoutExpired:
+                data, rc, stderr = b"", 124, ""
+            if rc == 0 and data:
+                (out / out_name).write_bytes(data)
+                results.append({"id": t["id"], "mode": "discover", "code": "ok", "file": out_name, "bytes": len(data)})
+            else:
+                code = "sudo_refused" if rc != 0 and "sudo:" in stderr else _classify(stderr, rc)
+                results.append({"id": t["id"], "mode": "discover", "code": code})
+    finally:
+        if agent_pid:
+            try:
+                os.kill(agent_pid, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+    (out / "discover.json").write_text(json.dumps({"results": results}), encoding="utf-8")
+    failed = sum(1 for r in results if r["code"] != "ok")
+    _emit(out, "ssh_discover", "ok" if not failed else "error", targets=len(results), failed=failed)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
+    args = sys.argv[1:] if argv is None else argv
+    if len(args) == 4 and args[0] == "proxy-connect":
+        return proxy_connect(args[1], args[2], args[3])
     signal.signal(signal.SIGINT, _forward)
     signal.signal(signal.SIGTERM, _forward)
     work = _env_path("RACKLOOM_WORK")

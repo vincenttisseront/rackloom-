@@ -3106,26 +3106,37 @@ def handle_app_observe(r: JobContext) -> None:
         ).fetchone()
         if release is None or str(release["project_id"]) != str(r.job["project_id"]):
             raise Refused("livraison introuvable pour l'observation", "observe_target_missing")
-        observed = observe.simulate(conn, release)
+        # ADR-0024 : la dernière découverte SSH de la machine fait foi ; sans elle, lecture simulée (badge).
+        from .. import discovery
+
+        target = discovery.target_for_deployment(conn, release["host_deployment_id"])
+        if target is not None:
+            exp = observe.expected(conn, release)
+            observed = discovery.observed_container(conn, target, exp["container"], exp["hostname"])
+            simulated, source = False, "ssh-discovery"
+        else:
+            observed = observe.simulate(conn, release)
+            simulated, source = True, "simulated"
         row = observe.record(
-            conn, release=release, observed=observed, simulated=True, source="simulated", job_id=r.job["id"]
+            conn, release=release, observed=observed, simulated=simulated, source=source, job_id=r.job["id"]
         )
+        label = "(simulé)" if simulated else "(découverte SSH)"
         r.step(
             conn,
-            "Lecture de l'état des conteneurs (simulé)",
+            f"Lecture de l'état des conteneurs {label}",
             "succeeded",
-            simulated=True,
+            simulated=simulated,
             summary={"container": observed.get("container"), "state": observed.get("state")},
         )
         r.fenced(
             conn,
             "state = 'succeeded', finished_at = now(), result = %s",
-            (Jsonb({"simulated": True, "observation_id": str(row["id"]), "correction": False}),),
+            (Jsonb({"simulated": simulated, "observation_id": str(row["id"]), "correction": False}),),
         )
         r.event(
             conn,
             "app.observed",
-            {"message": "Observation des conteneurs (simulée) : état lu, aucune correction", "correction": False},
+            {"message": f"Observation des conteneurs {label} : état lu, aucune correction", "correction": False},
         )
 
 
@@ -3142,26 +3153,222 @@ def handle_infra_observe(r: JobContext) -> None:
         ).fetchone()
         if dep is None or str(dep["project_id"]) != str(r.job["project_id"]):
             raise Refused("hôte introuvable pour l'observation", "observe_target_missing")
-        observed = fleet.simulate_infra(conn, dep)
-        row = fleet.record_infra(conn, dep, observed, simulated=True, source="simulated", job_id=r.job["id"])
+        from .. import discovery
+
+        target = discovery.target_for_deployment(conn, dep["id"])
+        if target is not None:
+            observed = fleet.discovered_infra(conn, dep, target)
+            simulated, source = False, "ssh-discovery"
+        else:
+            observed = fleet.simulate_infra(conn, dep)
+            simulated, source = True, "simulated"
+        row = fleet.record_infra(conn, dep, observed, simulated=simulated, source=source, job_id=r.job["id"])
+        label = "(simulé)" if simulated else "(découverte SSH)"
         r.step(
             conn,
-            "Lecture des conteneurs d'infrastructure (simulé)",
+            f"Lecture des conteneurs d'infrastructure {label}",
             "succeeded",
-            simulated=True,
+            simulated=simulated,
             summary={"components": [c["slug"] for c in observed["components"]]},
         )
         r.fenced(
             conn,
             "state = 'succeeded', finished_at = now(), result = %s",
-            (Jsonb({"simulated": True, "observation_id": str(row["id"]), "correction": False}),),
+            (Jsonb({"simulated": simulated, "observation_id": str(row["id"]), "correction": False}),),
         )
         r.event(
             conn,
             "infra.observed",
-            {"message": "Observation des conteneurs d'infrastructure (simulée) : aucune correction",
+            {"message": f"Observation des conteneurs d'infrastructure {label} : aucune correction",
              "correction": False},
         )
+
+
+def handle_discovery_run(r: JobContext) -> None:
+    """ADR-0024 : relevé des clés d'hôte et lecture des conteneurs et pods par SSH, sans aucune écriture.
+
+    Transaction courte pour préparer (machines du vCenter, endpoints, certificat court), runner éphémère hors
+    transaction (invariant 15), puis relecture stricte de la sortie de chaque machine.
+    """
+    from .. import audit, discovery
+    from ..discovery import parse as dparse
+
+    payload = r.job["payload"] or {}
+    mode = "test" if payload.get("mode") == "test" else "cycle"
+    scheduled = bool(payload.get("scheduled"))
+    run_id = f"{r.job['id']}-a{r.job['attempts']}"
+    stdin: str | None = None
+    with r.tx() as conn:
+        ctx = _load(conn, r.job)
+        _admit(r, conn, ctx)
+        synced = discovery.sync_vcenter(conn) if mode == "cycle" else 0
+        discovery.approve_endpoints(conn)
+        keyscan, discover = discovery.plan(conn, payload.get("target_ids"))
+        r.step(
+            conn,
+            "Machines à lire",
+            "succeeded",
+            summary={"vcenter": synced, "keyscan": len(keyscan), "discover": len(discover)},
+        )
+        targets = [{"id": str(t["id"]), "address": t["address"], "port": t["port"], "mode": "keyscan"} for t in keyscan]
+        by_id = {str(t["id"]): t for t in [*keyscan, *discover]}
+        issued: sshca.IssuedCredential | None = None
+        if discover:
+            try:
+                issued = sshca.issue_for_job(
+                    conn,
+                    job_id=r.job["id"],
+                    identity=discovery.IDENTITY,
+                    host_names=[t["address"] for t in discover],
+                    ttl_seconds=900,
+                    purpose="discovery",
+                )
+            except RuntimeError:
+                for t in discover:
+                    discovery.record_failure(conn, t, "ca_missing")
+            if issued is not None:
+                targets += [
+                    {"id": str(t["id"]), "address": t["address"], "port": t["port"], "mode": "discover"}
+                    for t in discover
+                ]
+                r.redactor = type(r.redactor)([issued.private_key, issued.certificate, *r.redactor.known])
+                stdin = json.dumps(issued.runner_secret())
+        work = r.workspace(run_id)
+        (work / "discover").mkdir(exist_ok=True)
+        (work / "discover" / "known_hosts").write_text(discovery.known_hosts(conn, discover))
+        (work / "job.json").write_text(
+            json.dumps(
+                {
+                    "action": "ssh_discover",
+                    "user": discovery.IDENTITY,
+                    "proxy": r.settings.discovery_proxy,
+                    "targets": targets,
+                    "ssh_public_key": issued.public_key if issued is not None else None,
+                    "timeout_seconds": 900,
+                }
+            )
+        )
+    results: dict[str, Any] = {}
+    if targets:
+        spec: dict[str, Any] = {"run_id": run_id, "kind": "discover", "timeout_seconds": 900}
+        if stdin is not None:
+            spec["stdin_secret"] = stdin
+        r.run(spec)
+        results = {
+            x["id"]: x
+            for x in (read_json(work / "out" / "discover.json", {}) or {}).get("results", [])
+            if isinstance(x, dict) and isinstance(x.get("id"), str)
+        }
+    counts = {"targets": len(targets), "ok": 0, "failed": 0, "keys": 0}
+    checks: list[dict[str, Any]] = []
+    with r.tx() as conn:
+        run_row = discovery.record_run(conn, r.job, mode, scheduled, {}, {})
+        for t in targets:
+            target = by_id[t["id"]]
+            res = results.get(t["id"]) or {"code": "ssh_error"}
+            code = str(res.get("code") or "ssh_error")
+            if t["mode"] == "keyscan":
+                status = (
+                    discovery.record_key(conn, target, res.get("key"))
+                    if code == "ok"
+                    else discovery.record_failure(conn, target, code)
+                )
+                counts["keys" if status in ("key_to_confirm", "key_changed", "ready") else "failed"] += 1
+                checks.append(
+                    {
+                        "label": "Clé d'hôte relevée",
+                        "ok": status in ("key_to_confirm", "ready"),
+                        "detail": discovery.STATUS_LABELS[status],
+                    }
+                )
+                continue
+            if code != "ok":
+                status = discovery.record_failure(conn, target, code)
+                counts["failed"] += 1
+                checks.append(
+                    {
+                        "label": "Connexion par certificat",
+                        "ok": False,
+                        "detail": discovery.FAILURES.get(code, discovery.FAILURES["ssh_error"])[1],
+                    }
+                )
+                continue
+            out_file = work / "out" / str(res.get("file") or "")
+            try:
+                raw = out_file.read_bytes() if res.get("file") and out_file.is_file() else b""
+                parsed = dparse.parse(raw)
+            except dparse.ParseError as exc:
+                discovery.record_failure(conn, target, "ssh_error", exc.message)
+                counts["failed"] += 1
+                checks.append({"label": "Script de lecture", "ok": False, "detail": exc.message})
+                continue
+            discovery.record_result(conn, target, run_row, parsed)
+            counts["ok"] += 1
+            dk, k8 = parsed["docker"], parsed["kubernetes"]
+            checks += [
+                {"label": "Relais de sortie et clé d'hôte confirmée", "ok": True, "detail": None},
+                {"label": "Certificat accepté, script de lecture", "ok": True, "detail": parsed["hostname"]},
+                {
+                    "label": "Docker",
+                    "ok": not dk.get("error"),
+                    "detail": dk.get("error")
+                    or (
+                        f"{dk.get('containers', 0)} conteneur(s), {dk.get('running', 0)} en marche"
+                        if dk.get("present")
+                        else "absent"
+                    ),
+                },
+                {
+                    "label": "Kubernetes",
+                    "ok": not k8.get("error"),
+                    "detail": k8.get("error")
+                    or (
+                        f"{k8.get('pods', 0)} pod(s) dans {k8.get('namespaces', 0)} espace(s)"
+                        if k8.get("present")
+                        else "non configuré"
+                    ),
+                },
+            ]
+        conn.execute(
+            "UPDATE discovery_runs SET targets = %s, ok = %s, failed = %s, keys_seen = %s WHERE id = %s",
+            (counts["targets"], counts["ok"], counts["failed"], counts["keys"], run_row),
+        )
+        message = (
+            f"{counts['ok']} machine(s) lue(s), {counts['keys']} clé(s) relevée(s), {counts['failed']} en échec"
+            if targets
+            else "aucune machine à lire"
+        )
+        r.step(
+            conn,
+            "Lecture des conteneurs et des pods",
+            "succeeded" if not counts["failed"] else "failed",
+            summary=counts,
+        )
+        result: dict[str, Any] = {"message": message, "counts": counts, "write": False, "run_id": str(run_row)}
+        if mode == "test" and targets:
+            t0 = by_id[targets[0]["id"]]
+            fresh = discovery.get_target(conn, t0["id"])
+            result.update(
+                checks=checks,
+                target={
+                    "id": str(t0["id"]),
+                    "address": t0["address"],
+                    "status": fresh["status"],
+                    "status_label": discovery.STATUS_LABELS[fresh["status"]],
+                },
+            )
+        r.fenced(conn, "state = 'succeeded', finished_at = now(), result = %s", (Jsonb(result),))
+        r.event(conn, "discovery.finished", {"message": f"Découverte : {message}", "counts": counts})
+        audit.record(
+            conn,
+            actor_type="worker",
+            actor_id=r.worker_id,
+            action="discovery.run",
+            outcome="ok",
+            targets={"job_id": str(r.job["id"]), "mode": mode, "scheduled": scheduled, **counts},
+        )
+        discovery.ensure_schedule(conn)
+    r.cleanup(run_id)
 
 
 HANDLERS = {
@@ -3187,6 +3394,7 @@ HANDLERS = {
     "access_apply": handle_access_apply,
     "app_observe": handle_app_observe,
     "infra_observe": handle_infra_observe,
+    "discovery_run": handle_discovery_run,
 }
 
 

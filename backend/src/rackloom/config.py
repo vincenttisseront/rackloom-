@@ -78,6 +78,9 @@ class Settings(BaseSettings):
     ollama_timeout_seconds: float = 30.0
     # ADR-0013 : liste des endpoints approuvés lue par le relais de sortie. None = pas de relais.
     egress_allow_file: Path | None = None
+    # ADR-0024 : relais HTTP CONNECT par lequel le runner de découverte joint les machines en SSH
+    # (ex. egress:3128). None = connexion directe (développement natif et tests seulement).
+    discovery_proxy: str | None = Field(default=None, pattern=r"^[a-z0-9][a-z0-9.-]{0,62}:[0-9]{2,5}$")
 
     # Lot 4 : base HTTP interne vers l'IdP (ex. http://dex:5556) pour discovery/token/jwks
     # depuis l'API Compose ; l'issuer public reste celui vu par le navigateur et dans `iss`.
