@@ -249,13 +249,12 @@ async function runEval() {
     </header>
 
     <p v-if="error" class="banner bad" role="alert">{{ error }}</p>
-    <p
+    <WarnDetails
       v-if="ollama?.url?.startsWith('https://') && ollama?.verify_certificate === false"
-      class="banner warn" role="status" data-testid="ollama-tls-disabled"
+      summary="Vérification du certificat désactivée" data-testid="ollama-tls-disabled"
     >
-      <strong>Vérification du certificat désactivée.</strong> L’identité du serveur Ollama n’est pas garantie.
-      Importez son autorité puis réactivez la vérification.
-    </p>
+      <p>L’identité du serveur Ollama n’est pas garantie. Importez son autorité puis réactivez la vérification.</p>
+    </WarnDetails>
     <p v-if="notice" class="banner ok" role="status" data-testid="assistant-saved">{{ notice }}</p>
 
     <section class="card" aria-labelledby="ollama-titre" data-testid="ollama-admin">

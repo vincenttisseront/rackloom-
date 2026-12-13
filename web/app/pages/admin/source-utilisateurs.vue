@@ -195,11 +195,12 @@ function intervalLabel(m: number) {
 
     <p v-if="error" class="banner bad" role="alert" data-testid="source-error">{{ error }}</p>
     <p v-if="notice" class="banner ok" role="status" data-testid="source-notice">{{ notice }}</p>
-    <p v-if="unverified" class="banner warn" role="status" data-testid="annuaire-tls-disabled">
-      <strong>Vérification du certificat de l’annuaire désactivée.</strong> L’identité du serveur LDAPS n’est pas
-      garantie, et les mots de passe saisis à la connexion lui sont envoyés. Importez son autorité puis réactivez
-      la vérification.
-    </p>
+    <WarnDetails v-if="unverified" summary="Vérification du certificat de l’annuaire désactivée" data-testid="annuaire-tls-disabled">
+      <p>
+        L’identité du serveur LDAPS n’est pas garantie, et les mots de passe saisis à la connexion lui sont envoyés.
+        Importez son autorité puis réactivez la vérification.
+      </p>
+    </WarnDetails>
     <p v-if="view && ldapsActive" class="banner info" role="status" data-testid="source-login-ldap">
       Connexion : identifiant de l’annuaire (ou adresse e-mail) et mot de passe de l’annuaire, vérifié par
       l’annuaire lui-même<template v-if="view.sso.enabled">, ou bouton SSO</template>. Un compte local qui a la même

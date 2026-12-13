@@ -71,6 +71,8 @@ test('vCenter : configuration guidée, réauthentification, échec lisible de la
   await expectAccessible(page, 'vCenter, vérification désactivée')
   await page.goto('/')
   await expect(page.getByTestId('tls-unverified-warning')).toContainText('vCenter')
+  // Avertissement dépliable : le titre reste visible, le détail et ses liens se déplient.
+  await page.getByTestId('tls-unverified-warning').locator('summary').click()
   await page.getByTestId('tls-unverified-warning').getByRole('link', { name: 'vCenter' }).click()
   // Attendre le chargement de la configuration : sinon il remet l'interrupteur à « désactivé »
   // après le clic et l'enregistrement renvoie la vérification désactivée.

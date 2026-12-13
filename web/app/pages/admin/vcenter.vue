@@ -193,10 +193,9 @@ async function collect() {
 
     <p v-if="error" class="banner bad" role="alert" data-testid="vcenter-error">{{ error }}</p>
     <p v-if="notice" class="banner ok" role="status" data-testid="vcenter-notice">{{ notice }}</p>
-    <p v-if="unverified" class="banner warn" role="status" data-testid="vcenter-tls-disabled">
-      <strong>Vérification du certificat désactivée.</strong> L’identité du vCenter n’est pas garantie.
-      Importez son autorité (VMCA) puis réactivez la vérification.
-    </p>
+    <WarnDetails v-if="unverified" summary="Vérification du certificat désactivée" data-testid="vcenter-tls-disabled">
+      <p>L’identité du vCenter n’est pas garantie. Importez son autorité (VMCA) puis réactivez la vérification.</p>
+    </WarnDetails>
     <p v-if="view?.simulated_connectors.length" class="banner info" data-testid="vcenter-demo">
       Profil de démonstration : le connecteur fictif <code>{{ view.simulated_connectors.join(', ') }}</code>
       fournit aussi un inventaire simulé. Le vCenter configuré ici est réel.

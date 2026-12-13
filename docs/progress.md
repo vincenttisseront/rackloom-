@@ -691,6 +691,14 @@ Les décisions marquées « décidé » sont tranchées ; les autres restent ouv
 - Tests : `test_inventory_schedule.py` (collecte sous le vrai rôle `rackloom_worker`, motif affiché), `test_db_roles.py` (DELETE permis sur `inventory_items`, refusé sur `inventory_snapshots`).
 - Niveau de preuve : **testé localement** (faux vCenter HTTPS, rôle PostgreSQL réel du worker). vCenter réel : non vérifié.
 
+### 0.21.3 : avertissements dépliables, étape « utilisateurs » retirée quand l'annuaire ou le SSO a amené des comptes (2026-12-13)
+
+- Demande de Vincent : supprimer l'alerte utilisateurs quand LDAPS ou SSO est configuré et que des comptes sont synchronisés ; avertissements de vérification de certificat en simple warning dépliable.
+- Premiers pas (`SetupChecklist.vue`) : l'étape « Créer les utilisateurs et leurs rôles » disparaît quand la source est en place (annuaire synchronisé avec succès, ou SSO actif) et qu'au moins un autre compte vient de l'annuaire ou du SSO (`provisioned_by` `ldap`/`sso`).
+- Nouveau composant `WarnDetails.vue` (`<details class="banner warn">`) : titre toujours visible (l'avertissement permanent de l'ADR-0014 reste affiché), explication repliée. Utilisé sur l'accueil, vCenter, Assistant IA, Source des utilisateurs et dans `TlsVerifyToggle.vue`. Aucun changement serveur.
+- Commandes exécutées : `nuxt typecheck` OK, `nuxt generate` OK, captures avec API simulée (project-files `rackloom/warnings-depliables/`). e2e `999-vcenter-assistant` adapté (dépliage avant le lien).
+- Niveau de preuve : **testé localement** (interface seule, API simulée).
+
 ## Prochain jalon
 
 0. bis. Connecteur Ipnoria : accepter ou amender l'ADR-0018 ; puis zone et alias dans une nouvelle version de template (résolveur), job worker avec règle d'admission, UI ; Ipnoria réel seulement après autorisation écrite et périmètre consigné.
