@@ -41,18 +41,17 @@ async function submit() {
 </script>
 
 <template>
-  <div class="login">
-    <form class="card" aria-labelledby="bootstrap-title" @submit.prevent="submit">
-      <img src="/rackloom-logo-dark.svg" alt="Rackloom" width="203" height="48" class="login-logo">
+  <AuthShell>
+    <form aria-labelledby="bootstrap-title" @submit.prevent="submit">
       <h1 id="bootstrap-title">Premier administrateur</h1>
-      <p class="small muted">
+      <p class="auth-lead">
         Saisissez le jeton d'amorçage affiché sur la console de l'appliance à la fin du premier
         démarrage (usage unique, 30 minutes). Nouveau jeton : <code>sudo rackloom-token</code>.
       </p>
       <div v-if="error" class="banner bad" role="alert">{{ error }}</div>
       <div class="field">
         <label for="token">Jeton d'amorçage</label>
-        <input id="token" v-model="token" type="text" autocomplete="off" spellcheck="false" required />
+        <input id="token" v-model="token" type="text" class="mono" autocomplete="off" spellcheck="false" required />
       </div>
       <div class="field">
         <label for="email">Adresse e-mail</label>
@@ -64,16 +63,17 @@ async function submit() {
       </div>
       <div class="field">
         <label for="password">Mot de passe (12 caractères minimum)</label>
-        <input id="password" v-model="password" type="password" autocomplete="new-password" minlength="12" required />
+        <PasswordInput id="password" v-model="password" autocomplete="new-password" minlength="12" required />
       </div>
       <div class="field">
         <label for="confirm">Confirmation</label>
-        <input id="confirm" v-model="confirm" type="password" autocomplete="new-password" minlength="12" required />
+        <PasswordInput id="confirm" v-model="confirm" autocomplete="new-password" minlength="12" required />
+        <p v-if="confirm && password !== confirm" class="field-error" role="status">Les deux mots de passe diffèrent.</p>
       </div>
-      <button type="submit" class="primary" :disabled="busy" data-testid="bootstrap-submit">
-        Créer l'administrateur
+      <button type="submit" class="primary auth-submit" :disabled="busy" :aria-busy="busy" data-testid="bootstrap-submit">
+        {{ busy ? 'Création…' : "Créer l'administrateur" }}
       </button>
-      <p class="small"><NuxtLink to="/connexion">Retour à la connexion</NuxtLink></p>
+      <p class="auth-note small"><NuxtLink to="/connexion">Retour à la connexion</NuxtLink></p>
     </form>
-  </div>
+  </AuthShell>
 </template>
