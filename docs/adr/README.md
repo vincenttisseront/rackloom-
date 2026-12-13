@@ -28,3 +28,4 @@ Format : contexte, décision, conséquences, alternatives écartées, points à 
 | [0022](0022-deploiement-de-projets-assiste.md) | Déploiement de projets assisté : cadrage, conteneurs, exposition, identités | proposé |
 | [0023](0023-accompagnement-ia-et-evolutions.md) | Accompagnement IA de chaque étape, brouillons et validation en direct ; dix-neuf évolutions des assistants | proposé |
 | [0024](0024-decouverte-ssh-conteneurs.md) | Découverte SSH des conteneurs Docker et des pods Kubernetes (compte en lecture seule, certificats courts) | proposé |
+| [0025](0025-coffre-comptes-ssh-decouverte.md) | Coffre des comptes de service SSH de la découverte (mot de passe ou clé), compte par défaut et comptes par machine | proposé |
