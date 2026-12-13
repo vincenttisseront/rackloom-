@@ -68,21 +68,19 @@ function cancel() {
 <template>
   <dialog ref="dialog" aria-labelledby="step-up-title" data-testid="step-up-dialog" @cancel.prevent="cancel">
     <form @submit.prevent="confirm">
-      <h2 id="step-up-title">Confirmez votre identité</h2>
+      <div class="su-head">
+        <span class="su-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
+        </span>
+        <h2 id="step-up-title">Confirmez votre identité</h2>
+      </div>
       <p class="hint">
         Pour {{ pending?.action || 'cette action' }}, Rackloom demande votre mot de passe
         (preuve valable cinq minutes).
       </p>
       <div class="field">
         <label for="step-up-password">Mot de passe</label>
-        <input
-          id="step-up-password"
-          v-model="password"
-          type="password"
-          autocomplete="current-password"
-          required
-          data-testid="step-up-password"
-        >
+        <PasswordInput id="step-up-password" v-model="password" required data-testid="step-up-password" />
       </div>
       <p v-if="error" class="field-error" role="alert">{{ error }}</p>
       <div class="actions end">
@@ -98,5 +96,10 @@ function cancel() {
 
 <style scoped>
 .actions.end { justify-content: flex-end; }
-h2 { margin-top: 0; }
+h2 { margin: 0; }
+.su-head { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.6rem; }
+.su-icon {
+  display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px;
+  background: var(--primary-soft); color: var(--primary-text);
+}
 </style>
