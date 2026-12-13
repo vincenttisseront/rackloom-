@@ -1,0 +1,5 @@
+#!/bin/sh
+# Rackloom (ADR-0025) : SSH_ASKPASS du runner de découverte. Renvoie le mot de passe du compte du coffre,
+# déposé pour la durée du passage dans /run/secrets (tmpfs, 0600), jamais en argument ni en variable.
+[ -n "${RACKLOOM_ASKPASS_FILE:-}" ] && [ -r "$RACKLOOM_ASKPASS_FILE" ] || exit 1
+exec cat -- "$RACKLOOM_ASKPASS_FILE"

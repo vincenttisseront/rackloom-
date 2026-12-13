@@ -429,12 +429,97 @@ def _classify(stderr: str, rc: int) -> str:
     return "timeout" if rc == 124 else "ssh_error"
 
 
+def _drop_option(args: list[str], name: str) -> list[str]:
+    out: list[str] = []
+    skip = False
+    for i, a in enumerate(args):
+        if skip:
+            skip = False
+            continue
+        if a == "-o" and i + 1 < len(args) and args[i + 1].split("=", 1)[0] == name:
+            skip = True
+            continue
+        out.append(a)
+    return out
+
+
+class _VaultAccounts:
+    """Comptes du coffre (ADR-0025) : un agent par clé, un fichier de mot de passe par compte dans /run/secrets."""
+
+    def __init__(self, accounts: dict, secrets: dict) -> None:
+        self.accounts = accounts
+        self.secrets = secrets
+        self.agents: dict[str, tuple[dict[str, str], int]] = {}
+        self.dirs: list[Path] = []
+        self.pass_files: dict[str, Path] = {}
+
+    def _secret_dir(self) -> Path:
+        base = Path("/run/secrets")
+        parent = base if base.is_dir() and os.access(base, os.W_OK) else None
+        d = Path(tempfile.mkdtemp(prefix="rl-ssh-", dir=parent))
+        d.chmod(0o700)
+        self.dirs.append(d)
+        return d
+
+    def prepare(self, aid: str, known: Path, home: Path) -> tuple[list[str], dict[str, str], bytes | None, str, str] | None:
+        acc, sec = self.accounts.get(aid), self.secrets.get(aid) or {}
+        if not acc or not acc.get("command") or not acc.get("user"):
+            return None
+        strict = ["-o", f"UserKnownHostsFile={known}", "-o", "StrictHostKeyChecking=yes", "-o", "GSSAPIAuthentication=no",
+                  "-o", "HostbasedAuthentication=no"]
+        stdin_data = None
+        if acc.get("auth") == "password" and sec.get("password"):
+            path = self.pass_files.get(aid)
+            if path is None:
+                path = self._secret_dir() / "password"
+                fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+                with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                    fh.write(sec["password"])
+                self.pass_files[aid] = path
+            args = ["-o", "BatchMode=no", "-o", "PubkeyAuthentication=no", "-o", "PasswordAuthentication=yes",
+                    "-o", "KbdInteractiveAuthentication=yes",
+                    "-o", "PreferredAuthentications=keyboard-interactive,password",
+                    "-o", "NumberOfPasswordPrompts=1", "-o", "IdentityAgent=none", "-o", "IdentitiesOnly=yes", *strict]
+            env = {"SSH_ASKPASS": os.environ.get("RACKLOOM_ASKPASS_BIN") or "/opt/rackloom/rackloom-askpass",
+                   "SSH_ASKPASS_REQUIRE": "force", "DISPLAY": "rackloom:0", "RACKLOOM_ASKPASS_FILE": str(path)}
+            if acc.get("sudo_password"):
+                stdin_data = (sec["password"] + "\n").encode()
+        elif acc.get("auth") == "key" and sec.get("private_key"):
+            if aid not in self.agents:
+                agent_env, pid, _ = _start_agent(sec["private_key"])
+                self.agents[aid] = (agent_env, pid)
+            env = dict(self.agents[aid][0])
+            args = ["-o", "BatchMode=yes", "-o", "PubkeyAuthentication=yes", "-o", "PasswordAuthentication=no",
+                    "-o", "KbdInteractiveAuthentication=no", "-o", "PreferredAuthentications=publickey", *strict]
+        else:
+            return None
+        return args, env, stdin_data, str(acc["user"]), str(acc["command"])
+
+    def close(self) -> None:
+        for _env, pid in self.agents.values():
+            try:
+                os.kill(pid, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+        for path in self.pass_files.values():
+            try:
+                path.write_bytes(b"\0" * 64)
+            except OSError:
+                pass
+            path.unlink(missing_ok=True)
+        for d in self.dirs:
+            shutil.rmtree(d, ignore_errors=True)
+        self.secrets.clear()
+
+
 def action_ssh_discover(job: dict, work: Path, out: Path, timeout: int, secret: dict) -> int:
     """Relevé de clé (sans authentification) ou lecture par le compte de découverte, machine par machine.
 
     Clé d'hôte toujours vérifiée contre l'ancre confirmée (StrictHostKeyChecking=yes) ; le relevé écrit la clé
-    présentée dans un fichier jetable sans jamais s'authentifier. Aucune commande n'est envoyée : la connexion
-    est forcée côté machine sur le script de lecture.
+    présentée dans un fichier jetable sans jamais s'authentifier. Compte à certificat : aucune commande n'est
+    envoyée, la connexion est forcée côté machine sur le script de lecture. Compte du coffre (ADR-0025) : mot de
+    passe remis par SSH_ASKPASS depuis /run/secrets, ou clé chargée dans un agent éphémère ; la commande envoyée
+    est le script de lecture fourni par Rackloom.
     """
     ssh_bin = os.environ.get("RACKLOOM_SSH_BIN") or "ssh"
     home = work / "home"
@@ -464,6 +549,7 @@ def action_ssh_discover(job: dict, work: Path, out: Path, timeout: int, secret: 
                          "-o", f"UserKnownHostsFile={known}", "-o", "StrictHostKeyChecking=yes"]
         if isinstance(cert_path, Path) and cert_path.is_file():
             discover_args += ["-o", f"CertificateFile={cert_path}"]
+    vault = _VaultAccounts(job.get("accounts") or {}, secret.get("accounts") or {})
     results = []
     deadline = time.time() + timeout
     try:
@@ -503,13 +589,28 @@ def action_ssh_discover(job: dict, work: Path, out: Path, timeout: int, secret: 
                     results.append({"id": t["id"], "mode": "keyscan",
                                     "code": "no_key" if code in ("auth_refused", "ssh_error") else code})
                 continue
-            if not discover_args:
+            out_name = f"t-{i}.out"
+            run_env, stdin_data = env, None
+            if t.get("account"):
+                prepared = vault.prepare(str(t["account"]), known, home)
+                if prepared is None:
+                    results.append({"id": t["id"], "mode": "discover", "code": "auth_refused"})
+                    continue
+                acc_args, acc_env, stdin_data, user, command = prepared
+                run_env = {**env, **acc_env}
+                # OpenSSH garde la première valeur d'une option : BatchMode=yes de `common` couperait SSH_ASKPASS.
+                base_opts = _drop_option([a for a in common if a != "-n"], "BatchMode")
+                cmd = [ssh_bin, *base_opts, *acc_args, "-p", port, f"{user}@{host}", command]
+                if stdin_data is None:
+                    cmd.insert(1, "-n")
+            elif not discover_args:
                 results.append({"id": t["id"], "mode": "discover", "code": "auth_refused"})
                 continue
-            out_name = f"t-{i}.out"
-            cmd = [ssh_bin, *common, *discover_args, "-p", port, dest]
+            else:
+                cmd = [ssh_bin, *common, *discover_args, "-p", port, dest]
             try:
-                proc = subprocess.run(cmd, env=env, capture_output=True, timeout=per, check=False)
+                proc = subprocess.run(cmd, env=run_env, capture_output=True, timeout=per, check=False,
+                                      input=stdin_data)
                 data, rc = proc.stdout[:DISCOVER_MAX_BYTES + 1], proc.returncode
                 stderr = proc.stderr.decode("utf-8", "replace")[-4000:]
             except subprocess.TimeoutExpired:
@@ -521,6 +622,7 @@ def action_ssh_discover(job: dict, work: Path, out: Path, timeout: int, secret: 
                 code = "sudo_refused" if rc != 0 and "sudo:" in stderr else _classify(stderr, rc)
                 results.append({"id": t["id"], "mode": "discover", "code": code})
     finally:
+        vault.close()
         if agent_pid:
             try:
                 os.kill(agent_pid, signal.SIGTERM)

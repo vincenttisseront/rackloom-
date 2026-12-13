@@ -49,6 +49,7 @@ CONNECTOR_LABELS = {
     "channel_teams": "Microsoft Teams",
     "channel_slack": "Slack",
     "channel_email": "E-mail (SMTP)",
+    "ssh_account": "Compte SSH de découverte",
 }
 SECRET_LABELS = {
     "password": "Mot de passe",
@@ -56,12 +57,14 @@ SECRET_LABELS = {
     "webhook_url": "Adresse du webhook",
     "token": "Jeton",
     "api_token": "Jeton d'API",
+    "private_key": "Clé privée SSH",
 }
 VERIFY = {
     "directory": {"label": "Tester l'annuaire", "href": "/admin/source-utilisateurs"},
     "vsphere": {"label": "Tester vCenter", "href": "/admin/vcenter"},
     "rudder": {"label": "Tester le connecteur", "href": "/admin/connecteurs"},
     "ipnoria": {"label": "Tester le connecteur", "href": "/admin/connecteurs"},
+    "ssh_account": {"label": "Tester la connexion", "href": "/admin/decouverte"},
 }
 OTHERS = [
     {"title": "Secret du client SSO", "href": "/admin/sso",
@@ -189,7 +192,7 @@ def _require_platform_admin(principal: Principal) -> None:
 
 def _connector_rows(conn: Conn) -> list[dict[str, Any]]:
     return list(conn.execute(
-        "SELECT c.id, c.slug, c.kind, c.mode, c.secret_refs, n.id AS channel_id, n.title AS channel_title "
+        "SELECT c.id, c.slug, c.kind, c.mode, c.config, c.secret_refs, n.id AS channel_id, n.title AS channel_title "
         "FROM connectors c LEFT JOIN notification_channels n ON n.connector_id = c.id "
         "WHERE c.secret_refs <> '{}'::jsonb ORDER BY c.kind, c.slug"
     ).fetchall())
@@ -231,7 +234,7 @@ def platform_items(conn: Conn, now: datetime | None = None) -> list[dict[str, An
                 "connector_id": str(c["id"]),
                 "secret_name": name,
                 "domain": CONNECTOR_LABELS.get(kind, kind),
-                "title": c["channel_title"] or c["slug"],
+                "title": c["channel_title"] or (c["config"] or {}).get("account_name") or c["slug"],
                 "secret_label": SECRET_LABELS.get(name, name),
                 "simulated": c["mode"] == "simulated",
                 "state": state(versions.sealed_at(conn, ref), max_age, now),
@@ -278,6 +281,13 @@ def propose(conn: Conn, principal: Principal, body: Any, request_id: str | None 
     value = body.get("value")
     if not isinstance(value, str) or not value or len(value) > 4096:
         raise _bad("/value", "valeur attendue (4096 caractères au plus)", "invalid_secret")
+    if connector["kind"] == "ssh_account":
+        from ..discovery import accounts as ssh_accounts
+
+        value, ssh_probe = ssh_accounts.rotation_probe(conn, dict(connector), str(body.get("secret_name") or ""),
+                                                       value)
+        return f43.propose(conn, principal, cid, secret_name=str(body.get("secret_name") or ""), value=value,
+                           probe=ssh_probe, request_id=request_id)
     probe = _probe(conn, dict(connector), value)
     if probe is not None and str(connector["kind"]).startswith("channel_") and connector["kind"] != "channel_email":
         value = value.strip()
@@ -300,6 +310,10 @@ def cutover(conn: Conn, principal: Principal, rotation_id: UUID, request_id: str
     if row["status"] == "proposed":
         f43.validate(conn, principal, rotation_id, request_id=request_id)
     out = f43.cutover(conn, principal, rotation_id, request_id=request_id)
+    if row["kind"] == "ssh_account":
+        from ..discovery import accounts as ssh_accounts
+
+        ssh_accounts.apply_public_key(conn, row["cid"], row.get("test_result") or {}, revert=False)
     host = (row.get("test_result") or {}).get("host")
     if host and row["kind"] in ("channel_teams", "channel_slack"):
         set_destination(conn, row["cid"], str(host), 443)
@@ -310,6 +324,10 @@ def revert(conn: Conn, principal: Principal, rotation_id: UUID, request_id: str 
     _require_platform_admin(principal)
     row = _rotation(conn, rotation_id)
     out = f43.revert(conn, principal, rotation_id, request_id=request_id)
+    if row["kind"] == "ssh_account":
+        from ..discovery import accounts as ssh_accounts
+
+        ssh_accounts.apply_public_key(conn, row["cid"], row.get("test_result") or {}, revert=True)
     previous = (row.get("test_result") or {}).get("previous_host")
     if previous and row["kind"] in ("channel_teams", "channel_slack"):
         set_destination(conn, row["cid"], str(previous), 443)

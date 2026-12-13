@@ -514,7 +514,9 @@ def list_connectors(request: Request) -> list[dict[str, Any]]:
     with unit_of_work(request) as u:
         if not (u.p.is_platform_admin or u.p.bindings):
             raise forbidden("rôle requis")
-        return [_connector_view(r) for r in u.conn.execute("SELECT * FROM connectors ORDER BY slug").fetchall()]
+        return [_connector_view(r) for r in u.conn.execute(
+            # ADR-0025 : les comptes SSH du coffre se gèrent dans l'écran Découverte, pas ici.
+            "SELECT * FROM connectors WHERE kind <> 'ssh_account' ORDER BY slug").fetchall()]
 
 
 def _may_configure_connector(principal: Principal) -> None:

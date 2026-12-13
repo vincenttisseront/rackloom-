@@ -2,7 +2,9 @@
 // Administration › Découverte des conteneurs (ADR-0024). Rackloom se connecte en SSH, en lecture seule, aux
 // machines Linux pour lister les conteneurs Docker et les pods Kubernetes. Le compte posé sur chaque machine
 // n'a ni mot de passe ni clé fixe : il n'accepte qu'un certificat de 15 minutes signé par Rackloom, et sa
-// connexion est forcée sur un script de lecture. Toute écriture ici demande une réauthentification.
+// connexion est forcée sur un script de lecture. ADR-0025 : le coffre ajoute des comptes existants des machines,
+// avec mot de passe ou clé privée, scellés à la saisie et jamais réaffichés ; un compte par défaut sert à toutes les
+// machines et un autre compte peut être affecté à certaines. Toute écriture ici demande une réauthentification.
 import { StepUpCancelled } from '~/composables/useStepUp'
 
 interface Check { label: string; ok: boolean; detail: string | null }
@@ -18,6 +20,13 @@ interface Target {
   docker: { present: boolean; version?: string | null; containers?: number; running?: number; error?: string } | null
   kubernetes: { present: boolean; version?: string | null; pods?: number; running?: number; namespaces?: number; error?: string } | null
   last_run_at: string | null; last_ok_at: string | null; projects: { slug: string; name: string }[]
+  account_id: string | null; account_name: string | null
+}
+interface Account {
+  id: string; name: string; username: string; auth: 'certificate' | 'password' | 'key'; auth_label: string
+  elevation: 'none' | 'sudo' | 'sudo_password'; elevation_label: string | null; public_key: string | null
+  public_fingerprint: string | null; is_default: boolean; targets: number; usable: boolean
+  secret_sealed_at: string | null
 }
 interface Workload {
   id: string; runtime: 'docker' | 'kubernetes'; namespace: string | null; name: string; image: string | null
@@ -27,6 +36,11 @@ interface Workload {
 }
 interface View {
   account: string
+  accounts: Account[]
+  default_account_id: string | null
+  has_account: boolean
+  auth_labels: Record<string, string>
+  elevation_labels: Record<string, string>
   ca: { public_key: string; fingerprint: string } | null
   settings: { interval_minutes: number; include_vcenter_linux: boolean; choices: number[] }
   relay: boolean
@@ -47,6 +61,10 @@ const error = ref<string | null>(null)
 const notice = ref<string | null>(null)
 const busy = ref(false)
 const form = reactive({ address: '', name: '' })
+const accountForm = reactive({ name: '', username: '', auth: 'password' as 'password' | 'key', elevation: 'sudo', secret: '', isDefault: false })
+const showSecret = ref(false)
+const picked = ref<string[]>([])
+const bulkAccount = ref('')
 const fieldErrors = reactive<Record<string, string>>({})
 const selected = ref<string[]>([])
 const testTarget = ref('')
@@ -82,8 +100,11 @@ const toConfirm = computed(() => enabledTargets.value.filter((t) => t.seen_finge
 const testable = computed(() => enabledTargets.value.filter((t) => t.confirmed_fingerprint))
 const working = computed(() => Boolean(view.value?.running && ACTIVE.includes(view.value.running.state)))
 const testing = computed(() => Boolean(view.value?.last_test && ACTIVE.includes(view.value.last_test.state)))
+const vaultAccounts = computed(() => (view.value?.accounts || []).filter((a) => a.auth !== 'certificate'))
+const certificate = computed(() => (view.value?.accounts || []).find((a) => a.auth === 'certificate') || null)
+const defaultAccount = computed(() => (view.value?.accounts || []).find((a) => a.is_default) || null)
 const steps = computed(() => [
-  { label: 'Autorité et script', done: Boolean(view.value?.ca) },
+  { label: 'Compte par défaut', done: Boolean(view.value?.has_account) },
   { label: 'Machines', done: enabledTargets.value.length > 0 },
   { label: 'Clés d’hôte confirmées', done: testable.value.length > 0 && toConfirm.value.length === 0 },
   { label: 'Connexion testée', done: view.value?.last_test?.target?.status === 'ok' },
@@ -95,6 +116,7 @@ function fill(v: View) {
   view.value = v
   interval.value = v.settings.interval_minutes
   selected.value = selected.value.filter((id) => v.targets.some((t) => t.id === id && t.seen_fingerprint))
+  picked.value = picked.value.filter((id) => v.targets.some((t) => t.id === id))
   if (!testTarget.value || !v.targets.some((t) => t.id === testTarget.value)) {
     testTarget.value = v.targets.find((t) => t.enabled && t.confirmed_fingerprint)?.id || ''
   }
@@ -169,6 +191,58 @@ async function addTarget() {
     'Machine ajoutée. Sa clé d’hôte sera relevée au prochain passage, ou tout de suite avec « Découvrir maintenant ».')
   if (v) { form.address = ''; form.name = '' }
 }
+
+async function addAccount() {
+  const body: Record<string, unknown> = {
+    name: accountForm.name.trim(), username: accountForm.username.trim(), auth: accountForm.auth,
+    elevation: accountForm.elevation, secret: accountForm.secret, default: accountForm.isDefault,
+  }
+  const v = await act('ajouter un compte de service SSH', () => api.post('/admin/discovery/accounts', body),
+    'Compte enregistré. Son secret est scellé : il ne sera plus jamais affiché.')
+  body.secret = ''
+  if (v) {
+    Object.assign(accountForm, { name: '', username: '', auth: 'password', elevation: 'sudo', secret: '', isDefault: false })
+    showSecret.value = false
+  } else {
+    accountForm.secret = ''
+  }
+}
+
+const makeDefault = (a: Account) => act('choisir le compte SSH par défaut',
+  () => api.put('/admin/discovery/default-account', { account_id: a.id }),
+  `« ${a.name} » est le compte par défaut. La découverte des machines démarre.`)
+const setElevation = (a: Account, elevation: string) => act('modifier un compte de service SSH',
+  () => api.patch(`/admin/discovery/accounts/${a.id}`, { elevation }), 'Élévation enregistrée.')
+const removeAccount = (a: Account) => act('supprimer un compte de service SSH',
+  () => api.del(`/admin/discovery/accounts/${a.id}`), `Compte « ${a.name} » supprimé et son secret effacé.`)
+
+function assign(ids: string[], accountId: string) {
+  return act('affecter un compte SSH à des machines',
+    () => api.post('/admin/discovery/targets/account', { target_ids: ids, account_id: accountId || null }),
+    accountId ? `${ids.length} machine(s) passent par ce compte.` : `${ids.length} machine(s) reprennent le compte par défaut.`)
+}
+
+async function assignPicked() {
+  const v = await assign(picked.value, bulkAccount.value)
+  if (v) picked.value = []
+}
+
+async function copyKey(a: Account) {
+  if (!a.public_key) return
+  try {
+    await navigator.clipboard.writeText(a.public_key)
+    notice.value = `Clé publique de « ${a.name} » copiée.`
+  } catch {
+    error.value = 'Copie impossible : sélectionnez la clé à la main.'
+  }
+}
+
+const elevationChoices = computed(() => accountForm.auth === 'password'
+  ? ['sudo_password', 'sudo', 'none'] : ['sudo', 'none'])
+watch(() => accountForm.auth, (auth) => {
+  accountForm.secret = ''
+  if (auth === 'key' && accountForm.elevation === 'sudo_password') accountForm.elevation = 'sudo'
+})
 
 const toggle = (t: Target) => act(t.enabled ? 'désactiver une machine' : 'réactiver une machine',
   () => api.patch(`/admin/discovery/targets/${t.id}`, { enabled: !t.enabled }))
@@ -255,17 +329,119 @@ function runtimeSummary(t: Target) {
     </ol>
 
     <section class="card" aria-labelledby="compte">
-      <h2 id="compte">1. Compte de service sur les machines</h2>
+      <h2 id="compte">1. Comptes de connexion</h2>
       <p>
-        Chaque machine reçoit un compte <code>{{ view?.account || 'rackloom-discover' }}</code> :
+        Rackloom se connecte à chaque machine avec son compte, sinon avec le <strong>compte par défaut</strong>.
+        Dès qu’un compte par défaut est prêt, les VM Linux du vCenter sont découvertes seules.
       </p>
-      <ul class="facts">
-        <li>sans mot de passe et sans clé enregistrée : il n’accepte qu’un certificat de 15 minutes signé par Rackloom pour cette machine ;</li>
-        <li>sa connexion lance toujours le même script de lecture, sans terminal ni redirection de ports ;</li>
-        <li>il lit Docker par une règle sudo limitée à ce script, jamais par le groupe <code>docker</code> ;</li>
-        <li>il lit Kubernetes avec un compte de service limité à <em>get</em> et <em>list</em> ;</li>
-        <li>le script ne renvoie que des noms, images, états, ports et redémarrages : jamais de variables, de journaux ni de secrets.</li>
-      </ul>
+      <p v-if="view && !view.has_account" class="banner warn" data-testid="discovery-no-account">
+        Aucun compte par défaut : ajoutez un compte du coffre ci-dessous, ou choisissez les certificats Rackloom.
+      </p>
+
+      <div v-if="view" class="table-scroll">
+        <table class="data" data-testid="discovery-accounts">
+          <thead>
+            <tr><th scope="col">Compte</th><th scope="col">Connexion</th><th scope="col">Lecture de Docker</th><th scope="col">Machines</th><th scope="col"><span class="sr-only">Actions</span></th></tr>
+          </thead>
+          <tbody>
+            <tr v-for="a in view.accounts" :key="a.id" :data-testid="`discovery-account-${a.auth === 'certificate' ? 'certificat' : a.name}`">
+              <td>
+                <strong>{{ a.name }}</strong>
+                <span v-if="a.is_default" class="badge ok">par défaut</span>
+                <div class="muted small"><code>{{ a.username }}</code></div>
+              </td>
+              <td class="small">
+                {{ a.auth_label }}
+                <div v-if="a.auth !== 'certificate'" class="muted">
+                  secret scellé<template v-if="a.secret_sealed_at"> le {{ dateTime(a.secret_sealed_at) }}</template>, jamais réaffiché
+                </div>
+                <div v-else-if="!view.ca" class="muted">autorité de découverte à créer</div>
+                <details v-if="a.public_key" class="pubkey">
+                  <summary>Clé publique à poser</summary>
+                  <code class="fp">{{ a.public_fingerprint }}</code>
+                  <code class="key">{{ a.public_key }}</code>
+                  <button type="button" class="link-like" @click="copyKey(a)">Copier la clé publique</button>
+                </details>
+              </td>
+              <td class="small">
+                <template v-if="a.auth === 'certificate'">script posé, sudo limité à la lecture</template>
+                <select
+                  v-else :value="a.elevation" :disabled="busy" :aria-label="`Lecture de Docker pour ${a.name}`"
+                  @change="setElevation(a, ($event.target as HTMLSelectElement).value)"
+                >
+                  <option v-for="e in (a.auth === 'password' ? ['sudo_password', 'sudo', 'none'] : ['sudo', 'none'])" :key="e" :value="e">{{ view.elevation_labels[e] }}</option>
+                </select>
+              </td>
+              <td class="small num">{{ a.is_default ? 'toutes les autres' : a.targets }}</td>
+              <td class="row-actions">
+                <button v-if="!a.is_default" type="button" class="link-like" :disabled="busy" :data-testid="`discovery-default-${a.name}`" @click="makeDefault(a)">Par défaut</button>
+                <NuxtLink v-if="a.auth !== 'certificate'" to="/admin/secrets" class="link-like">Renouveler</NuxtLink>
+                <button v-if="a.auth !== 'certificate' && !a.is_default" type="button" class="link-like danger" :disabled="busy" :data-testid="`discovery-account-remove-${a.name}`" @click="removeAccount(a)">Supprimer</button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Ajouter un compte au coffre</h3>
+      <p class="muted small">
+        Un compte qui existe déjà sur les machines (Active Directory, compte local d’exploitation…). Le secret est
+        scellé dès l’envoi : ni l’écran, ni les journaux, ni l’assistant ne le voient. Rackloom n’envoie à la machine
+        que son script de lecture ; rien n’est modifié.
+      </p>
+      <form class="account-form" novalidate autocomplete="off" data-testid="discovery-account-form" @submit.prevent="addAccount">
+        <div class="field">
+          <label for="a-name">Nom du compte</label>
+          <input id="a-name" v-model="accountForm.name" type="text" autocomplete="off" placeholder="Exploitation Linux" data-testid="account-name" :aria-invalid="Boolean(fieldErrors.name)" aria-describedby="a-name-err">
+          <p v-if="fieldErrors.name" id="a-name-err" class="field-error">{{ fieldErrors.name }}</p>
+        </div>
+        <div class="field">
+          <label for="a-user">Identifiant sur les machines</label>
+          <input id="a-user" v-model="accountForm.username" type="text" autocomplete="off" spellcheck="false" placeholder="svc-rackloom" data-testid="account-username" :aria-invalid="Boolean(fieldErrors.username)" aria-describedby="a-user-err">
+          <p v-if="fieldErrors.username" id="a-user-err" class="field-error">{{ fieldErrors.username }}</p>
+        </div>
+        <fieldset class="field auth-choice">
+          <legend>Authentification</legend>
+          <label><input v-model="accountForm.auth" type="radio" value="password" data-testid="account-auth-password"> Mot de passe</label>
+          <label><input v-model="accountForm.auth" type="radio" value="key" data-testid="account-auth-key"> Clé privée</label>
+        </fieldset>
+        <div class="field secret-field">
+          <label for="a-secret">{{ accountForm.auth === 'password' ? 'Mot de passe' : 'Clé privée (OpenSSH ou PEM, sans phrase de passe)' }}</label>
+          <div v-if="accountForm.auth === 'password'" class="secret-line">
+            <input
+              id="a-secret" v-model="accountForm.secret" :type="showSecret ? 'text' : 'password'" autocomplete="new-password"
+              spellcheck="false" data-testid="account-secret" :aria-invalid="Boolean(fieldErrors.secret)" aria-describedby="a-secret-err"
+            >
+            <button type="button" class="link-like" :aria-pressed="showSecret" @click="showSecret = !showSecret">{{ showSecret ? 'Masquer' : 'Afficher' }}</button>
+          </div>
+          <textarea
+            v-else id="a-secret" v-model="accountForm.secret" rows="5" autocomplete="off" spellcheck="false" class="mono"
+            placeholder="-----BEGIN OPENSSH PRIVATE KEY-----" data-testid="account-secret" :aria-invalid="Boolean(fieldErrors.secret)" aria-describedby="a-secret-err"
+          />
+          <p v-if="fieldErrors.secret" id="a-secret-err" class="field-error">{{ fieldErrors.secret }}</p>
+        </div>
+        <div class="field">
+          <label for="a-elev">Lecture de Docker</label>
+          <select id="a-elev" v-model="accountForm.elevation" data-testid="account-elevation" :aria-invalid="Boolean(fieldErrors.elevation)" aria-describedby="a-elev-hint a-elev-err">
+            <option v-for="e in elevationChoices" :key="e" :value="e">{{ view?.elevation_labels[e] || e }}</option>
+          </select>
+          <p id="a-elev-hint" class="hint">Docker exige root : sudo lance le seul script de lecture de Rackloom.</p>
+          <p v-if="fieldErrors.elevation" id="a-elev-err" class="field-error">{{ fieldErrors.elevation }}</p>
+        </div>
+        <div class="field toggle-line">
+          <label><input v-model="accountForm.isDefault" type="checkbox" data-testid="account-default"> Compte par défaut de toutes les machines</label>
+        </div>
+        <div class="actions">
+          <button type="submit" class="primary" :disabled="busy || !accountForm.name.trim() || !accountForm.username.trim() || !accountForm.secret" data-testid="account-submit">Enregistrer dans le coffre</button>
+        </div>
+      </form>
+
+      <h3>Certificats Rackloom (aucun secret sur les machines)</h3>
+      <p class="muted small">
+        Alternative sans mot de passe ni clé fixe : un compte <code>{{ certificate?.username || view?.account || 'rackloom-discover' }}</code>
+        posé par un script, qui n’accepte qu’un certificat de 15 minutes signé par Rackloom pour cette machine et ne
+        lance que le script de lecture. Choisissez-le « Par défaut » ou pour certaines machines.
+      </p>
       <template v-if="!view?.ca">
         <p class="muted">Commencez par créer l’autorité qui signera les certificats. Sa clé privée reste scellée dans l’appliance.</p>
         <div class="actions">
@@ -327,13 +503,24 @@ function runtimeSummary(t: Target) {
       </form>
 
       <p v-if="view && !view.targets.length" class="muted" data-testid="discovery-empty">Aucune machine pour l’instant.</p>
+      <div v-if="picked.length" class="bulk" data-testid="discovery-bulk">
+        <span>{{ picked.length }} machine(s) sélectionnée(s)</span>
+        <label for="d-bulk" class="sr-only">Compte à affecter</label>
+        <select id="d-bulk" v-model="bulkAccount" data-testid="discovery-bulk-account">
+          <option value="">Compte par défaut</option>
+          <option v-for="a in view?.accounts || []" :key="a.id" :value="a.id">{{ a.name }}</option>
+        </select>
+        <button type="button" :disabled="busy" data-testid="discovery-bulk-assign" @click="assignPicked">Affecter ce compte</button>
+        <button type="button" class="link-like" @click="picked = []">Annuler</button>
+      </div>
       <div v-else-if="view" class="table-scroll">
         <table class="data" data-testid="discovery-targets">
           <thead>
-            <tr><th scope="col">Machine</th><th scope="col">État</th><th scope="col">Ce qui tourne</th><th scope="col">Dernière lecture</th><th scope="col"><span class="sr-only">Actions</span></th></tr>
+            <tr><th scope="col"><span class="sr-only">Sélection</span></th><th scope="col">Machine</th><th scope="col">État</th><th scope="col">Compte</th><th scope="col">Ce qui tourne</th><th scope="col">Dernière lecture</th><th scope="col"><span class="sr-only">Actions</span></th></tr>
           </thead>
           <tbody>
             <tr v-for="t in view.targets" :key="t.id" :class="{ off: !t.enabled }" :data-testid="`discovery-target-${t.address}`">
+              <td><input v-model="picked" type="checkbox" :value="t.id" :aria-label="`Sélectionner ${t.name}`"></td>
               <td>
                 <strong>{{ t.name }}</strong>
                 <div class="muted small">{{ t.address }}<template v-if="t.port !== 22">:{{ t.port }}</template> · {{ t.source === 'vcenter' ? 'vCenter' : 'ajoutée à la main' }}</div>
@@ -344,6 +531,16 @@ function runtimeSummary(t: Target) {
               <td>
                 <span class="badge" :class="t.enabled ? t.status_tone : 'neutral'">{{ t.enabled ? t.status_label : 'Désactivée' }}</span>
                 <div v-if="t.status_detail && t.enabled" class="muted small detail">{{ t.status_detail }}</div>
+              </td>
+              <td class="small">
+                <select
+                  :value="t.account_id || ''" :disabled="busy" :aria-label="`Compte de connexion de ${t.name}`"
+                  :data-testid="`discovery-target-account-${t.address}`"
+                  @change="assign([t.id], ($event.target as HTMLSelectElement).value)"
+                >
+                  <option value="">Par défaut{{ defaultAccount ? ` (${defaultAccount.name})` : ' : aucun' }}</option>
+                  <option v-for="a in view.accounts" :key="a.id" :value="a.id">{{ a.name }}</option>
+                </select>
               </td>
               <td class="small">{{ runtimeSummary(t) }}</td>
               <td class="small">{{ t.last_ok_at ? dateTime(t.last_ok_at) : '—' }}</td>
@@ -423,12 +620,13 @@ function runtimeSummary(t: Target) {
       <h2 id="frequence">5. Découverte automatique</h2>
       <div class="field schedule">
         <label for="d-interval">Fréquence</label>
-        <select id="d-interval" v-model.number="interval" :disabled="busy || !view?.ca" data-testid="discovery-interval" @change="saveSettings({ interval_minutes: interval })">
+        <select id="d-interval" v-model.number="interval" :disabled="busy || !view?.has_account" data-testid="discovery-interval" @change="saveSettings({ interval_minutes: interval })">
           <option v-for="m in view?.settings.choices || []" :key="m" :value="m">{{ intervalLabel(m) }}</option>
         </select>
         <p class="hint" data-testid="discovery-next">
           <template v-if="view?.next_run_at">Prochain passage : {{ dateTime(view.next_run_at) }}.</template>
           <template v-else-if="!view?.settings.interval_minutes">Uniquement quand vous cliquez sur « Découvrir maintenant ».</template>
+          <template v-else-if="!view?.has_account">Planifiée dès qu’un compte par défaut est prêt.</template>
           <template v-else>Planifiée dès qu’une machine est dans la liste.</template>
         </p>
       </div>
@@ -449,11 +647,11 @@ function runtimeSummary(t: Target) {
         <div v-if="view.totals.kubernetes"><dt>Pods Kubernetes</dt><dd>{{ view.totals.kubernetes.running }}/{{ view.totals.kubernetes.total }}</dd></div>
       </dl>
       <div class="actions">
-        <button type="button" class="primary" :disabled="busy || working || !view?.ca || !enabledTargets.length" data-testid="discovery-run" @click="runNow">
+        <button type="button" class="primary" :disabled="busy || working || !view?.has_account || !enabledTargets.length" data-testid="discovery-run" @click="runNow">
           {{ working ? 'Découverte en cours…' : 'Découvrir maintenant' }}
         </button>
       </div>
-      <p class="hint">Niveau de preuve : testé localement contre un serveur SSH réel ; non vérifié sur votre parc.</p>
+      <p class="hint">Niveau de preuve : testé localement contre un serveur SSH réel (certificat, mot de passe, clé, sudo) ; non vérifié sur votre parc.</p>
     </section>
 
     <section v-if="detail" class="card" aria-labelledby="detail-titre" data-testid="discovery-workloads">
@@ -526,6 +724,19 @@ function runtimeSummary(t: Target) {
 .link-like:disabled { color: var(--muted); cursor: default; }
 .link-like.danger { color: var(--bad); }
 .toggle-line label { display: flex; align-items: center; gap: 0.5rem; font-weight: 500; }
+.card h3 { font-size: 0.8rem; margin: 1.2rem 0 0.3rem; }
+.account-form { display: grid; grid-template-columns: repeat(2, minmax(12rem, 1fr)); gap: 0 1rem; align-items: start; margin-top: 0.6rem; }
+.account-form .secret-field, .account-form .actions, .account-form .toggle-line { grid-column: 1 / -1; }
+.account-form textarea { width: 100%; font-family: var(--font-mono); font-size: 0.64rem; }
+.secret-line { display: flex; gap: 0.6rem; align-items: center; }
+.secret-line input { flex: 1; }
+.auth-choice { border: 0; padding: 0; margin: 0 0 0.8rem; display: flex; gap: 1rem; flex-wrap: wrap; }
+.auth-choice legend { font-weight: 500; margin-bottom: 0.3rem; }
+.auth-choice label { display: flex; gap: 0.35rem; align-items: center; }
+@media (max-width: 720px) { .account-form { grid-template-columns: 1fr; } }
+.pubkey { margin-top: 0.3rem; display: grid; gap: 0.25rem; }
+.pubkey code.key { display: block; font-family: var(--font-mono); font-size: 0.58rem; overflow-wrap: anywhere; max-width: 26rem; }
+.bulk { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; margin: 0.6rem 0; font-size: 0.72rem; }
 .add-form { display: grid; grid-template-columns: minmax(12rem, 1fr) minmax(10rem, 1fr) auto; gap: 0 1rem; align-items: start; margin-top: 0.8rem; }
 .add-form .actions { margin-top: 1.35rem; }
 @media (max-width: 720px) { .add-form { grid-template-columns: 1fr; } .add-form .actions { margin-top: 0; } }

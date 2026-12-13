@@ -50,6 +50,8 @@ STATUS_LABELS = {
     "ready": "Prête : première lecture au prochain passage",
     "ok": "Lue",
     "not_installed": "Compte de découverte absent ou certificat refusé",
+    "auth_failed": "Identifiants refusés par la machine",
+    "no_account": "Aucun compte de connexion : choisissez un compte par défaut",
     "unreachable": "Injoignable",
     "refused": "Refusée par le relais de sortie",
     "error": "Erreur de lecture",
@@ -61,6 +63,8 @@ STATUS_TONES = {
     "ready": "info",
     "ok": "ok",
     "not_installed": "warn",
+    "auth_failed": "bad",
+    "no_account": "warn",
     "unreachable": "bad",
     "refused": "bad",
     "error": "bad",
@@ -75,6 +79,10 @@ FAILURES = {
     "ssh_error": ("error", "connexion SSH en échec"),
     "no_key": ("unreachable", "aucune clé d'hôte ed25519 présentée"),
     "ca_missing": ("error", "CA de découverte absente : ouvrez l'écran Découverte"),
+    "no_account": ("no_account", "aucun compte par défaut ni compte affecté à cette machine"),
+    "vault_auth_refused": ("auth_failed", "identifiant, mot de passe ou clé refusé par la machine"),
+    "vault_sudo_refused": ("auth_failed", "connexion acceptée mais sudo refusé pour ce compte : ajustez l'élévation"),
+    "secret_missing": ("error", "secret du compte absent ou retiré : renouvelez-le dans l'écran Secrets"),
 }
 _HOST = re.compile(r"^(?=.{1,253}$)[A-Za-z0-9](?:[A-Za-z0-9-]{0,62})(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,62}))*$")
 
@@ -89,7 +97,8 @@ def _iso(value: Any) -> str | None:
 def settings(conn: Conn) -> dict[str, Any]:
     row = conn.execute("SELECT * FROM discovery_settings WHERE id = 1").fetchone()
     if row is None:
-        return {"interval_minutes": DEFAULT_MINUTES, "include_vcenter_linux": True, "updated_at": None}
+        return {"interval_minutes": DEFAULT_MINUTES, "include_vcenter_linux": True, "default_account_id": None,
+                "updated_at": None}
     return dict(row)
 
 
@@ -389,6 +398,13 @@ def request_run(
     elif pending_job(conn) is not None:
         raise ApiError(409, "already_running", "une découverte est déjà en cours")
     sshca.ensure_discovery_ca(conn)
+    from . import accounts
+
+    if accounts.default_id(conn) is None and not conn.execute(
+        "SELECT 1 FROM discovery_accounts WHERE auth <> 'certificate' LIMIT 1"
+    ).fetchone():
+        # Seul compte possible : le certificat de l'ADR-0024 (comportement de la 0.22).
+        accounts.set_default(conn, actor, accounts.certificate_account(conn)["id"], request_id)
     job = queue.enqueue(
         conn, kind="discovery_run", payload=payload, idempotency_key=f"discovery_run:{mode}:{uuid7()}", max_attempts=1
     )
@@ -420,8 +436,7 @@ def ensure_schedule(conn: Conn) -> dict[str, Any] | None:
         and conn.execute("SELECT 1 FROM connectors WHERE kind = 'vsphere' AND mode = 'real' LIMIT 1").fetchone()
         is not None
     )
-    ca = sshca.discovery_ca(conn)
-    if not minutes or ca is None or not (has_targets or wants_vcenter):
+    if not minutes or not has_account(conn) or not (has_targets or wants_vcenter):
         conn.execute(
             "UPDATE jobs SET state = 'cancelled', finished_at = now(), updated_at = now() WHERE kind = 'discovery_run' "
             "AND state = 'queued' AND payload->>'scheduled' = 'true'"
@@ -454,6 +469,21 @@ def ensure_schedule(conn: Conn) -> dict[str, Any] | None:
         run_after=at,
         max_attempts=1,
     )
+
+
+def has_account(conn: Conn) -> bool:
+    """Un compte utilisable par défaut, ou affecté à une machine active : sans lui, aucun passage planifié."""
+    from . import accounts
+
+    cache: dict[Any, Any] = {}
+    if accounts.usable(conn, accounts.effective(conn, {}, cache)):
+        return True
+    for r in conn.execute(
+        "SELECT DISTINCT account_id FROM discovery_targets WHERE enabled AND account_id IS NOT NULL"
+    ).fetchall():
+        if accounts.usable(conn, accounts.effective(conn, {"account_id": r["account_id"]}, cache)):
+            return True
+    return False
 
 
 def plan(conn: Conn, target_ids: list[str] | None) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
@@ -667,8 +697,15 @@ def _projects_by_address(conn: Conn, addresses: list[str]) -> dict[str, list[dic
     return out
 
 
-def target_view(conn: Conn, t: dict[str, Any], projects: list[dict[str, str]] | None = None) -> dict[str, Any]:
+def target_view(
+    conn: Conn,
+    t: dict[str, Any],
+    projects: list[dict[str, str]] | None = None,
+    names: dict[Any, str] | None = None,
+) -> dict[str, Any]:
     anchor = _anchor(conn, t["address"])
+    if names is None:
+        names = {r["id"]: r["name"] for r in conn.execute("SELECT id, name FROM discovery_accounts").fetchall()}
     return {
         "id": str(t["id"]),
         "address": t["address"],
@@ -690,6 +727,8 @@ def target_view(conn: Conn, t: dict[str, Any], projects: list[dict[str, str]] | 
         "last_run_at": _iso(t["last_run_at"]),
         "last_ok_at": _iso(t["last_ok_at"]),
         "projects": projects or [],
+        "account_id": str(t["account_id"]) if t.get("account_id") else None,
+        "account_name": names.get(t.get("account_id")) if t.get("account_id") else None,
     }
 
 
@@ -714,7 +753,10 @@ def job_view(job: dict[str, Any] | None) -> dict[str, Any] | None:
 
 def view(conn: Conn) -> dict[str, Any]:
     from ..config import get_settings
+    from . import accounts as vault
 
+    account_list = vault.view(conn)
+    names = {UUID(a["id"]): a["name"] for a in account_list}
     cfg = settings(conn)
     ca = sshca.discovery_ca(conn)
     targets = conn.execute("SELECT * FROM discovery_targets ORDER BY enabled DESC, name, address").fetchall()
@@ -738,6 +780,11 @@ def view(conn: Conn) -> dict[str, Any]:
     vcenter = conn.execute("SELECT 1 FROM connectors WHERE kind = 'vsphere' AND mode = 'real' LIMIT 1").fetchone()
     return {
         "account": IDENTITY,
+        "accounts": account_list,
+        "default_account_id": str(cfg["default_account_id"]) if cfg.get("default_account_id") else None,
+        "has_account": has_account(conn),
+        "auth_labels": vault.AUTH_LABELS,
+        "elevation_labels": vault.ELEVATION_LABELS,
         "ca": {"public_key": ca["public_key"], "fingerprint": ca["fingerprint"]} if ca else None,
         "settings": {
             "interval_minutes": cfg["interval_minutes"],
@@ -746,7 +793,7 @@ def view(conn: Conn) -> dict[str, Any]:
         },
         "relay": bool(get_settings().discovery_proxy),
         "vcenter_configured": vcenter is not None,
-        "targets": [target_view(conn, t, projects.get(t["address"])) for t in targets],
+        "targets": [target_view(conn, t, projects.get(t["address"]), names) for t in targets],
         "counts": counts,
         "totals": {r["runtime"]: {"total": r["n"], "running": r["running"]} for r in totals},
         "running": job_view(pending_job(conn)),

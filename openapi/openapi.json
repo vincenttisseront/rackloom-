@@ -2253,6 +2253,150 @@
         ]
       }
     },
+    "/api/v1/admin/discovery/accounts": {
+      "post": {
+        "description": "Ajoute un compte du coffre. Le secret (mot de passe ou clé privée) est scellé et n'est plus jamais renvoyé.",
+        "operationId": "create_account_api_v1_admin_discovery_accounts_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Create Account Api V1 Admin Discovery Accounts Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Account",
+        "tags": [
+          "administration"
+        ]
+      }
+    },
+    "/api/v1/admin/discovery/accounts/{account_id}": {
+      "delete": {
+        "operationId": "delete_account_api_v1_admin_discovery_accounts__account_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Delete Account Api V1 Admin Discovery Accounts  Account Id  Delete",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Account",
+        "tags": [
+          "administration"
+        ]
+      },
+      "patch": {
+        "operationId": "patch_account_api_v1_admin_discovery_accounts__account_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "title": "Account Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Patch Account Api V1 Admin Discovery Accounts  Account Id  Patch",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Patch Account",
+        "tags": [
+          "administration"
+        ]
+      }
+    },
     "/api/v1/admin/discovery/ca": {
       "post": {
         "description": "Crée l'autorité de découverte (une fois). Sa clé privée reste scellée ; seule la clé publique est montrée.",
@@ -2272,6 +2416,52 @@
           }
         },
         "summary": "Create Ca",
+        "tags": [
+          "administration"
+        ]
+      }
+    },
+    "/api/v1/admin/discovery/default-account": {
+      "put": {
+        "description": "Compte par défaut de toutes les machines ; dès qu'il sert, la découverte démarre seule.",
+        "operationId": "put_default_account_api_v1_admin_discovery_default_account_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Put Default Account Api V1 Admin Discovery Default Account Put",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Default Account",
         "tags": [
           "administration"
         ]
@@ -2452,6 +2642,52 @@
           }
         },
         "summary": "Add Target",
+        "tags": [
+          "administration"
+        ]
+      }
+    },
+    "/api/v1/admin/discovery/targets/account": {
+      "post": {
+        "description": "Affecte un compte à certaines machines (account_id null : elles reprennent le compte par défaut).",
+        "operationId": "assign_account_api_v1_admin_discovery_targets_account_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Assign Account Api V1 Admin Discovery Targets Account Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Assign Account",
         "tags": [
           "administration"
         ]
