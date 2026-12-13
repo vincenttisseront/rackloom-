@@ -5,6 +5,9 @@ Niveau de preuve : testé localement contre le faux vCenter HTTPS (127.0.0.1). A
 
 from __future__ import annotations
 
+import os
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import timedelta
 from pathlib import Path
 from uuid import UUID
@@ -159,3 +162,67 @@ def test_anciens_instantanes_purges_sauf_les_derniers(api, conn, demo, tmp_path:
 def test_sans_vcenter_rien_n_est_planifie(conn, demo):
     assert schedule.ensure(conn) is None
     assert _planned(conn) == []
+
+
+@contextmanager
+def _as_worker_role(db_url: str) -> Iterator[None]:
+    """Le worker de l'appliance se connecte en `rackloom_worker` : rejouer la collecte avec ses droits réels
+    (l'API et le worker de test partagent le même pool, d'où la bascule autour du seul worker)."""
+    from rackloom import db as dbmod
+    from rackloom.config import get_settings
+
+    base, name = db_url.rsplit("/", 1)
+    scheme, rest = base.split("://", 1)
+    rest = rest.split("@", 1)[-1]
+    previous = os.environ["RACKLOOM_DATABASE_URL"]
+    os.environ["RACKLOOM_DATABASE_URL"] = f"{scheme}://rackloom_worker@{rest}/{name}"
+    get_settings.cache_clear()
+    dbmod.close_pool()
+    try:
+        yield
+    finally:
+        os.environ["RACKLOOM_DATABASE_URL"] = previous
+        get_settings.cache_clear()
+        dbmod.close_pool()
+
+
+def test_collecte_reelle_aboutit_sous_le_role_du_worker(api, conn, demo, db_url, tmp_path: Path, worker):
+    """Régression 0.5.0 → 0.21.1 : la purge `schedule.prune` exigeait DELETE sur inventory_items, refusé au rôle
+    du worker ; toute collecte réelle échouait une seconde après sa mise en file, sans motif affiché."""
+    admin = api("admin")
+    with vcenter_https_server(tmp_path) as srv:
+        _configure(admin, srv)
+        ids = []
+        for _ in range(schedule.KEEP_SNAPSHOTS + 1):
+            job = admin.post(f"{API}/admin/vcenter/collect").json()["collection"]
+            with _as_worker_role(db_url):
+                assert worker.drain(kinds=["inventory_refresh"]) == ["inventory_refresh"]
+            ids.append(UUID(job["id"]))
+    conn.commit()
+    for job_id in ids:
+        done = conn.execute("SELECT state, result FROM jobs WHERE id = %s", (job_id,)).fetchone()
+        assert done["state"] == "succeeded", done["result"]
+    kept = conn.execute(
+        "SELECT count(DISTINCT i.snapshot_id) AS n FROM inventory_items i JOIN connectors c ON c.id = i.connector_id "
+        "WHERE c.kind = 'vsphere' AND c.mode <> 'simulated'"
+    ).fetchone()["n"]
+    assert kept == schedule.KEEP_SNAPSHOTS
+
+
+def test_echec_inattendu_affiche_son_motif(api, conn, demo, tmp_path: Path, worker, monkeypatch):
+    """Une erreur hors des codes vCenter (ici un droit SQL manquant) porte un motif lisible sur l'écran."""
+    import psycopg
+
+    def refuse(*_a, **_k):
+        raise psycopg.errors.InsufficientPrivilege("permission denied for table inventory_items")
+
+    admin = api("admin")
+    with vcenter_https_server(tmp_path) as srv:
+        _configure(admin, srv)
+        monkeypatch.setattr(schedule, "prune", refuse)
+        admin.post(f"{API}/admin/vcenter/collect")
+        assert worker.drain(kinds=["inventory_refresh"]) == ["inventory_refresh"]
+    view = admin.get(f"{API}/admin/vcenter").json()["collection"]
+    assert view["state"] == "failed" and view["code"] == "InsufficientPrivilege"
+    assert "droit manquant pour le rôle PostgreSQL du worker" in view["message"]
+    assert "inventory_items" in view["message"]

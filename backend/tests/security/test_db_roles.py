@@ -95,6 +95,8 @@ ALLOWED = {
     ],
     "rackloom_worker": [
         "SELECT version_num FROM alembic_version",
+        # ADR-0019 : purge des éléments des anciens instantanés en fin de collecte (`schedule.prune`).
+        "DELETE FROM inventory_items WHERE false",
         "SELECT ciphertext FROM secrets",
         "SELECT id, user_id, revoked_at FROM sessions",
         "SELECT count(*) FROM audit_log",
@@ -196,6 +198,8 @@ DENIED = {
         "SELECT * FROM idempotency_keys",
         "UPDATE audit_log SET action = action",
         "DELETE FROM audit_log",
+        # Les lignes d'instantané (provenance) restent : seule la purge des éléments est permise.
+        "DELETE FROM inventory_snapshots",
         "UPDATE alembic_version SET version_num = version_num",
         # Le worker lit le gel (R080) et le calendrier (R090) sans pouvoir les modifier.
         "INSERT INTO environment_freezes (id) VALUES (gen_random_uuid())",

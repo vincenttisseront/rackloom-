@@ -10,6 +10,8 @@ import time
 from datetime import timedelta
 from typing import Any
 
+import psycopg
+
 from .. import connectors, events
 from ..changes.transitions import transition
 from ..config import Settings, get_settings
@@ -21,6 +23,19 @@ from .launcher_client import Launcher, from_settings
 
 log = logging.getLogger("rackloom.worker")
 SECRETS_SWEEP_SECONDS = 3600.0
+
+
+def failure_message(exc: Exception, redactor: Any) -> str:
+    """Motif lisible d'une erreur inattendue du worker, affiché sur le job (aucun secret : texte expurgé)."""
+    detail = redactor.text(str(exc).strip().splitlines()[0] if str(exc).strip() else "")[:300]
+    if isinstance(exc, psycopg.errors.InsufficientPrivilege):
+        head = ("droit manquant pour le rôle PostgreSQL du worker : appliquez les migrations "
+                "(`rackloom migrate`) puis relancez")
+    elif isinstance(exc, psycopg.Error):
+        head = f"erreur de base de données ({type(exc).__name__})"
+    else:
+        head = f"erreur interne du worker ({type(exc).__name__})"
+    return f"{head} : {detail}" if detail else head
 
 
 class Worker:
@@ -80,13 +95,14 @@ class Worker:
                     ctx.fenced(conn, "state = 'uncertain'")
                     self._mark_uncertain(conn, job, "erreur du worker après envoi")
                     return
+                message = failure_message(exc, ctx.redactor)
                 ctx.fenced(conn, "state = 'failed', finished_at = now(), result = %s",
-                           (Jsonb({"error": type(exc).__name__}),))
+                           (Jsonb({"error": type(exc).__name__, "message": message, "write": False}),))
                 if job["stack_id"]:
                     conn.execute("UPDATE stacks SET lock_job_id = NULL WHERE id = %s AND lock_job_id = %s",
                                  (job["stack_id"], job["id"]))
                 ctx.event(conn, "job.failed", {"kind": job["kind"], "error": type(exc).__name__,
-                                               "message": str(exc)[:300]}, severity="error")
+                                               "message": message}, severity="error")
                 self._fail_change(conn, job, f"job {job['kind']} en échec ({type(exc).__name__})")
         except queue.LeaseLost:
             pass
