@@ -21,14 +21,19 @@ const pendingOff = computed(() => !model.value && props.saved !== false)
     <p :id="`${id}-tls-hint`" class="hint">
       Chaîne de confiance, validité et nom d’hôte. Recommandé : laissez actif et importez l’autorité ci-dessous.
     </p>
-    <p v-if="!model" class="banner warn" role="alert" :data-testid="`${id}-tls-warning`">
-      <strong>Vérification désactivée{{ pendingOff ? ' à l’enregistrement' : '' }}.</strong>
-      La liaison reste chiffrée, mais Rackloom ne contrôle plus l’identité {{ server }} :
-      un équipement placé sur le chemin réseau pourrait se faire passer pour lui et intercepter
-      les échanges{{ id === 'vcenter' ? ', dont le compte et le mot de passe du vCenter' : id === 'annuaire' ? ', dont le mot de passe du compte de service de l’annuaire' : '' }}.
-      Réservez ce réglage à un certificat auto-signé en attendant d’importer son autorité.
-      Le choix est tracé dans l’audit et signalé sur l’accueil.
-    </p>
+    <WarnDetails
+      v-if="!model"
+      :summary="`Vérification désactivée${pendingOff ? ' à l’enregistrement' : ''}`"
+      :data-testid="`${id}-tls-warning`"
+    >
+      <p>
+        La liaison reste chiffrée, mais Rackloom ne contrôle plus l’identité {{ server }} :
+        un équipement placé sur le chemin réseau pourrait se faire passer pour lui et intercepter
+        les échanges{{ id === 'vcenter' ? ', dont le compte et le mot de passe du vCenter' : id === 'annuaire' ? ', dont le mot de passe du compte de service de l’annuaire' : '' }}.
+        Réservez ce réglage à un certificat auto-signé en attendant d’importer son autorité.
+        Le choix est tracé dans l’audit et signalé sur l’accueil.
+      </p>
+    </WarnDetails>
   </div>
 </template>
 
@@ -50,6 +55,6 @@ const pendingOff = computed(() => !model.value && props.saved !== false)
 .switch:not(:checked) { border-color: var(--warn-line); background: var(--warn-soft); }
 .switch:not(:checked)::after { background: var(--warn); }
 .switch:focus-visible { outline: 2px solid var(--primary-hover); outline-offset: 2px; }
-.banner { margin: 0.5rem 0 0; }
+.warn-details { margin: 0.5rem 0 0; }
 @media (prefers-reduced-motion: reduce) { .switch, .switch::after { transition: none; } }
 </style>

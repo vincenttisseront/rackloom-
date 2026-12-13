@@ -84,13 +84,19 @@ onMounted(async () => {
       </div>
     </div>
     <div v-if="error" class="banner bad" role="alert">{{ error }}</div>
-    <div v-if="unverifiedTls.length" class="banner warn" role="status" data-testid="tls-unverified-warning">
-      <strong>Vérification du certificat désactivée</strong> pour
-      <template v-for="(t, i) in unverifiedTls" :key="t.to">
-        <NuxtLink :to="t.to">{{ t.label }}</NuxtLink>{{ i < unverifiedTls.length - 1 ? ' et ' : '' }}
-      </template>.
-      L’identité de ces serveurs n’est pas garantie : importez leur autorité et réactivez la vérification.
-    </div>
+    <WarnDetails
+      v-if="unverifiedTls.length"
+      :summary="`Vérification du certificat désactivée : ${unverifiedTls.map(t => t.label).join(', ')}`"
+      data-testid="tls-unverified-warning"
+    >
+      <p>
+        L’identité de ces serveurs n’est pas garantie : importez leur autorité et réactivez la vérification
+        depuis
+        <template v-for="(t, i) in unverifiedTls" :key="t.to">
+          <NuxtLink :to="t.to">{{ t.label }}</NuxtLink>{{ i < unverifiedTls.length - 1 ? ', ' : '' }}
+        </template>.
+      </p>
+    </WarnDetails>
 
     <SetupChecklist v-if="isAdmin" compact />
 

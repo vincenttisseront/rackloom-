@@ -77,7 +77,13 @@ const steps = computed<Step[]>(() => {
   })
   const others = (users.value || []).filter(u => u.id !== session.value?.user.id)
   const withRole = others.filter(u => (u.roles || []).length)
-  list.push({
+  const ident = s.identity || null
+  const ldaps = ident?.ldaps || {}
+  const ldapsSynced = ident?.source === 'ldaps' && ldaps.last_sync_state === 'succeeded'
+  const ssoAuto = ident?.source !== 'ldaps' && Boolean(ident?.sso_enabled)
+  // Comptes déjà amenés par l'annuaire ou le SSO : l'étape « créer les comptes » n'a plus d'objet.
+  const importedUsers = others.some(u => u.provisioned_by === 'ldap' || u.provisioned_by === 'sso')
+  if (!((ldapsSynced || ssoAuto) && importedUsers)) list.push({
     id: 'utilisateurs',
     title: 'Créer les utilisateurs et leurs rôles',
     detail: users.value === null
@@ -89,10 +95,6 @@ const steps = computed<Step[]>(() => {
     action: withRole.length ? 'Gérer' : 'Ajouter un utilisateur',
     state: withRole.length ? 'done' : 'todo',
   })
-  const ident = s.identity || null
-  const ldaps = ident?.ldaps || {}
-  const ldapsSynced = ident?.source === 'ldaps' && ldaps.last_sync_state === 'succeeded'
-  const ssoAuto = ident?.source !== 'ldaps' && Boolean(ident?.sso_enabled)
   list.push({
     id: 'source',
     title: 'Importer les utilisateurs (SSO ou annuaire)',
