@@ -60,6 +60,7 @@ class DockerBackend:
         self.networks = {
             "none": "none",
             "rn-lab": os.environ.get("RACKLOOM_NETWORK_RN_LAB", "rackloom_rn-lab"),
+            "rn-egress": os.environ.get("RACKLOOM_NETWORK_RN_EGRESS", "rackloom_rn-egress"),
         }
         self._image_ids: dict[str, str] = {}
 
@@ -245,7 +246,7 @@ class ProcessBackend:
         env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "RACKLOOM_TIMEOUT": str(_timeout(spec))}
         for mount in profile.mounts:
             env[f"RACKLOOM_{mount.upper()}"] = str(dirs[mount])
-        for key in ("TF_CLI_CONFIG_FILE", "TF_PLUGIN_CACHE_DIR"):
+        for key in ("TF_CLI_CONFIG_FILE", "TF_PLUGIN_CACHE_DIR", "RACKLOOM_SSH_BIN"):
             if os.environ.get(f"RACKLOOM_PROCESS_{key}"):
                 env[key] = os.environ[f"RACKLOOM_PROCESS_{key}"]
         if spec.stdin_secret is not None:

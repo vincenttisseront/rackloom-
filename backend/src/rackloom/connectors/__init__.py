@@ -80,6 +80,15 @@ MATRIX: dict[str, dict[str, dict[str, Any]]] = {
         "cancel": cap(None),
     },
     # F30 : adaptateur de référence (contrat SDK, sans fournisseur externe).
+    "discovery": {
+        "configure": cap("real", "écran Découverte des conteneurs"),
+        "test_connection": cap("real", "connexion SSH par certificat court, script de lecture seule"),
+        "inventory": cap("real", "conteneurs Docker et pods Kubernetes, lecture seule ; non vérifié sur un parc réel"),
+        "plan": cap(None),
+        "execute": cap(None, "aucune écriture sur les machines"),
+        "track": cap(None),
+        "cancel": cap(None),
+    },
     "reference": {
         "configure": cap("real"),
         "test_connection": cap("real", "endpoint approuvé local, aucun appel externe"),

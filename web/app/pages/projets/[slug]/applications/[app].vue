@@ -130,6 +130,7 @@ function applyPrefill() {
   if (!v || !canEdit.value) return
   if (isNew.value && v.slug && !newSlug.value) newSlug.value = v.slug
   if (v.title && !form.title) form.title = v.title
+  if (v.image && !form.image) form.image = v.image
   if (v.exposure) form.exposure = v.exposure
   if (v.container_port) form.container_port = v.container_port
   if (v.health_path) form.health_path = v.health_path
@@ -401,7 +402,7 @@ const stateTone: Record<string, string> = { planned: 'info', approved: 'info', d
     <div v-if="notice" class="banner ok" role="status" data-testid="app-notice">{{ notice }}</div>
     <div v-if="prefillFrom" class="banner info" role="status" data-testid="prefill-banner">
       Préremplie depuis « {{ prefillFrom }} » : complétez le nom, l’image et les valeurs des variables,
-      puis comparez avec l’instantané avant de publier.<template v-if="!/assemblage|parcours|modèle/.test(prefillFrom)"> Aucune valeur du dépôt n’a été reprise.</template>
+      puis comparez avec l’instantané avant de publier.<template v-if="!/assemblage|parcours|modèle|découverte/.test(prefillFrom)"> Aucune valeur du dépôt n’a été reprise.</template>
     </div>
     <DraftBanner :draft="draft" :steps="steps" />
 

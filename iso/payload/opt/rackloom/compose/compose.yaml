@@ -163,6 +163,9 @@ services:
       RACKLOOM_DATABASE_PASSWORD_FILE: /run/secrets/pg_worker
       RACKLOOM_LAUNCHER_MODE: socket
       RACKLOOM_LAUNCHER_SOCKET: /run/rackloom/launcher.sock
+      # ADR-0024 : le worker inscrit les machines de découverte au relais ; le runner les joint par lui.
+      RACKLOOM_EGRESS_ALLOW_FILE: /var/lib/rackloom/egress/allow.json
+      RACKLOOM_DISCOVERY_PROXY: egress:3128
       RACKLOOM_WORKER_SLOTS: ${RACKLOOM_WORKER_SLOTS:-2}
     secrets: [pg_worker]
     volumes:
@@ -170,6 +173,7 @@ services:
       - artifacts:/var/lib/rackloom/artifacts
       - workspaces:/var/lib/rackloom/workspaces
       - launcher-sock:/run/rackloom
+      - egress-allow:/var/lib/rackloom/egress
     depends_on:
       postgres: {condition: service_healthy}
       launcher: {condition: service_started}
@@ -180,7 +184,8 @@ services:
     <<: *hardened
     image: rackloom/backend:${RACKLOOM_IMAGE_TAG:?}
     command: ["python", "-m", "rackloom.egress"]
-    networks: [core, egress]
+    # rn-egress : runners de découverte SSH (ADR-0024), qui ne joignent que ce relais.
+    networks: [core, egress, rn-egress]
     environment:
       RACKLOOM_EGRESS_ALLOW_FILE: /var/lib/rackloom/egress/allow.json
     volumes:
@@ -197,6 +202,7 @@ services:
       RACKLOOM_RUNNER_IMAGE_ANSIBLE: rackloom/runner-ansible:${RACKLOOM_IMAGE_TAG:?}
       RACKLOOM_VOLUME_WORKSPACES: rackloom_workspaces
       RACKLOOM_VOLUME_TFSTATE: rackloom_tfstate
+      RACKLOOM_NETWORK_RN_EGRESS: rackloom_rn-egress
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - launcher-sock:/run/rackloom
@@ -212,6 +218,8 @@ networks:
   core: {<<: *isolated, name: rackloom_core}
   # Sortie routée (NAT) : seul le relais egress y est attaché.
   egress: {name: rackloom_egress}
+  # ADR-0024 : runners de découverte SSH ; seul le relais y est joignable.
+  rn-egress: {<<: *isolated, name: rackloom_rn-egress}
 
 volumes:
   pgdata: {name: rackloom_pgdata}

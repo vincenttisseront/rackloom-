@@ -27,7 +27,11 @@ CA_SECRET_REF = "secret://lab/ssh-ca/signing"  # noqa: S105
 CA_SETTING_KEY = "lab_ssh_ca_public_key"
 DEFAULT_TTL_SECONDS = 1200
 MAX_TTL_SECONDS = 3600
-ALLOWED_IDENTITIES = frozenset({"rackloom-collect", "rackloom-config"})
+ALLOWED_IDENTITIES = frozenset({"rackloom-collect", "rackloom-config", "rackloom-discover"})
+# ADR-0024 : CA dédiée à la découverte des conteneurs par SSH, distincte de la CA de labo.
+DISCOVERY_CA_SLUG = "discovery-user-ca"
+DISCOVERY_CA_SECRET_REF = "secret://discovery/ssh-ca/signing"  # noqa: S105
+DISCOVERY_IDENTITY = "rackloom-discover"
 
 
 class CertRejected(Exception):
@@ -77,12 +81,12 @@ def _fingerprint_openssh(public_key_line: str) -> str:
     return "SHA256:" + base64.b64encode(digest).decode().rstrip("=")
 
 
-def _load_ca_private(conn: Conn) -> tuple[dict[str, Any], Ed25519PrivateKey]:
+def _load_ca_private(conn: Conn, purpose: str = "lab") -> tuple[dict[str, Any], Ed25519PrivateKey]:
     row = conn.execute(
-        "SELECT * FROM ssh_cas WHERE purpose = 'lab' AND active = true ORDER BY created_at DESC LIMIT 1"
+        "SELECT * FROM ssh_cas WHERE purpose = %s AND active = true ORDER BY created_at DESC LIMIT 1", (purpose,)
     ).fetchone()
     if row is None:
-        raise RuntimeError("CA SSH de labo absente (lab keys)")
+        raise RuntimeError("CA SSH de labo absente (lab keys)" if purpose == "lab" else "CA SSH de découverte absente")
     pem = secrets.reveal(conn, row["secret_ref"])
     key = serialization.load_ssh_private_key(pem, password=None)
     if not isinstance(key, Ed25519PrivateKey):
@@ -175,6 +179,7 @@ def issue_for_job(
     key_id: str | None = None,
     valid_after: datetime | None = None,
     valid_before: datetime | None = None,
+    purpose: str = "lab",
 ) -> IssuedCredential:
     """Émet un certificat utilisateur lié au job ; la CA ne quitte pas le worker."""
     if identity not in ALLOWED_IDENTITIES:
@@ -184,7 +189,9 @@ def issue_for_job(
     if ttl_seconds < 60 or ttl_seconds > MAX_TTL_SECONDS:
         raise ValueError("durée de certificat hors bornes")
 
-    ca_row, ca_key = _load_ca_private(conn)
+    if (purpose == "discovery") != (identity == DISCOVERY_IDENTITY):
+        raise ValueError("identité et CA SSH incompatibles")
+    ca_row, ca_key = _load_ca_private(conn, purpose)
     user_key = Ed25519PrivateKey.generate()
     now = clock.now()
     after = valid_after if valid_after is not None else now - timedelta(seconds=60)
@@ -203,7 +210,7 @@ def issue_for_job(
     serial = int(serial_row["serial"])
     kid = key_id or (f"job:{job_id}" if job_id else f"manual:{uuid7()}")
 
-    cert = (
+    builder = (
         ssh.SSHCertificateBuilder()
         .public_key(user_key.public_key())
         .serial(serial)
@@ -212,10 +219,11 @@ def issue_for_job(
         .valid_principals([p.encode() for p in principals])
         .valid_after(int(after.timestamp()))
         .valid_before(int(before.timestamp()))
-        .add_extension(b"permit-pty", b"")
-        .add_extension(b"permit-user-rc", b"")
-        .sign(ca_key)
     )
+    if purpose != "discovery":
+        # Découverte : ni terminal, ni fichier rc, ni redirection (aucune extension accordée).
+        builder = builder.add_extension(b"permit-pty", b"").add_extension(b"permit-user-rc", b"")
+    cert = builder.sign(ca_key)
     private = user_key.private_bytes(
         serialization.Encoding.PEM,
         serialization.PrivateFormat.OpenSSH,
@@ -331,3 +339,42 @@ def active_lab_ca_public(conn: Conn) -> str:
     if row is None:
         raise RuntimeError("CA SSH de labo absente")
     return row["public_key"]
+
+
+def ensure_discovery_ca(conn: Conn) -> dict[str, str]:
+    """ADR-0024 : CA de la découverte, créée une fois ; seule sa clé publique est montrée et posée sur les hôtes."""
+    existing = conn.execute(
+        "SELECT * FROM ssh_cas WHERE purpose = 'discovery' AND active = true ORDER BY created_at DESC LIMIT 1"
+    ).fetchone()
+    if existing is not None:
+        return {"public_key": existing["public_key"], "fingerprint": existing["fingerprint"]}
+    key = Ed25519PrivateKey.generate()
+    private = key.private_bytes(
+        serialization.Encoding.PEM, serialization.PrivateFormat.OpenSSH, serialization.NoEncryption()
+    )
+    public = (
+        key.public_key().public_bytes(serialization.Encoding.OpenSSH, serialization.PublicFormat.OpenSSH).decode()
+        + " rackloom-discovery-ca"
+    )
+    fingerprint = _fingerprint_openssh(public)
+    secrets.put(conn, DISCOVERY_CA_SECRET_REF, private)
+    conn.execute(
+        "INSERT INTO ssh_cas (id, slug, public_key, fingerprint, purpose, secret_ref, active) "
+        "VALUES (%s, %s, %s, %s, 'discovery', %s, true)",
+        (uuid7(), DISCOVERY_CA_SLUG, public, fingerprint, DISCOVERY_CA_SECRET_REF),
+    )
+    audit.record(
+        conn,
+        actor_type="system",
+        actor_id="discovery",
+        action="discovery.ssh_ca.create",
+        outcome="ok",
+        targets={"fingerprint": fingerprint, "slug": DISCOVERY_CA_SLUG},
+    )
+    return {"public_key": public, "fingerprint": fingerprint}
+
+
+def discovery_ca(conn: Conn) -> dict[str, Any] | None:
+    return conn.execute(
+        "SELECT public_key, fingerprint, created_at FROM ssh_cas WHERE purpose = 'discovery' AND active = true LIMIT 1"
+    ).fetchone()

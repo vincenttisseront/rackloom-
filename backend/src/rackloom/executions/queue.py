@@ -39,6 +39,7 @@ JOB_CLASS = {
     "access_apply": "write",
     "app_observe": "read",
     "infra_observe": "read",
+    "discovery_run": "read",
 }
 
 JOB_LABELS = {
@@ -65,6 +66,7 @@ JOB_LABELS = {
     "access_apply": "Pose des accès Linux (simulée)",
     "app_observe": "Observation des conteneurs (lecture seule)",
     "infra_observe": "Observation des conteneurs d'infrastructure (lecture seule)",
+    "discovery_run": "Découverte des conteneurs et des pods par SSH (lecture seule)",
 }
 
 

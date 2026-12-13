@@ -122,6 +122,42 @@ def simulate_infra(conn: Conn, dep: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def discovered_infra(conn: Conn, dep: dict[str, Any], target: dict[str, Any]) -> dict[str, Any]:
+    """ADR-0024 : lecture réelle par la dernière découverte SSH de la machine (moteur Docker, conteneur Traefik)."""
+    from .. import discovery
+
+    docker = target["docker"] or {}
+    components = []
+    for c in expected_infra(conn, dep):
+        if c["kind"] == "service":
+            state = "running" if docker.get("present") and not docker.get("error") else "exited"
+            components.append(
+                {
+                    "slug": c["slug"],
+                    "state": state,
+                    "image": c["image"],
+                    "restarts": 0,
+                    "version": docker.get("version"),
+                }
+            )
+            continue
+        w = discovery.container(conn, target, INFRA.get(c["slug"], {}).get("unit"))
+        components.append(
+            {
+                "slug": c["slug"],
+                "state": w["state"] if w else "absent",
+                "image": (w["image_digest"] or w["image"]) if w else None,
+                "restarts": w["restarts"] if w else None,
+            }
+        )
+    return {
+        "template_version_id": str(dep["template_version_id"]),
+        "components": components,
+        "machine": target["address"],
+        "observed_at": discovery._iso(target["last_ok_at"]),
+    }
+
+
 def record_infra(conn: Conn, dep: dict[str, Any], observed: dict[str, Any], *, simulated: bool, source: str,
                  job_id: UUID | None = None) -> dict[str, Any]:
     row = conn.execute(

@@ -310,6 +310,35 @@ def _gb(value: Any) -> int | None:
     return int(value) // (1024**3) if isinstance(value, int) else None
 
 
+def _guest_identity(session: _Session, vm_id: str) -> dict[str, Any]:
+    """ADR-0024 : famille, système, nom et IPv4 de l'invité lus par les VMware Tools ; vide si indisponible."""
+    if not vm_id or "/" in vm_id or "?" in vm_id:
+        return {}
+    try:
+        data = session.call("GET", f"/api/vcenter/vm/{vm_id}/guest/identity")
+    except VsphereError as exc:
+        if exc.code == "unauthorized":
+            raise
+        return {}  # VMware Tools absents ou droit manquant : la VM reste sans adresse lue
+    if not isinstance(data, dict):
+        return {}
+    out: dict[str, Any] = {}
+    family = _text(data.get("family"), 32)
+    if family:
+        out["guest_family"] = family
+    name = data.get("full_name")
+    full = name.get("default_message") if isinstance(name, dict) else None
+    if isinstance(full, str) and full:
+        out["guest_os"] = _text(full, 200)
+    host = _text(data.get("host_name"), 120)
+    if host:
+        out["guest_hostname"] = host
+    ip = _text(data.get("ip_address"), 45)
+    if ip and ip.count(".") == 3 and all(p.isdigit() and int(p) < 256 for p in ip.split(".")):
+        out["guest_ip"] = ip
+    return out
+
+
 def collect_inventory(base_url: str, username: str, password: str, ca_pem: str | None,
                       timeout: float = 30.0, *, verify: bool = True) -> list[dict[str, Any]]:
     """Lecture seule. Renvoie des éléments au format des instantanés (`inventory.record_snapshot`)."""
@@ -342,13 +371,16 @@ def collect_inventory(base_url: str, username: str, password: str, ca_pem: str |
                               "parent": dc_id})
             for v in session.list("/api/vcenter/vm", scope):
                 power = {"POWERED_ON": "poweredOn", "POWERED_OFF": "poweredOff", "SUSPENDED": "suspended"}
+                attrs = {
+                    "power": power.get(str(v.get("power_state")), _text(v.get("power_state"), 32)),
+                    "vcpu": v.get("cpu_count") if isinstance(v.get("cpu_count"), int) else None,
+                    "memory_mb": v.get("memory_size_MiB") if isinstance(v.get("memory_size_MiB"), int) else None,
+                    "observation": "vcenter",
+                }
+                if attrs["power"] == "poweredOn":
+                    attrs.update(_guest_identity(session, _text(v.get("vm"))))
                 items.append({"kind": "vm", "stable_id": _text(v.get("vm")), "name": _text(v.get("name")),
-                              "parent": dc_id, "attributes": {
-                                  "power": power.get(str(v.get("power_state")), _text(v.get("power_state"), 32)),
-                                  "vcpu": v.get("cpu_count") if isinstance(v.get("cpu_count"), int) else None,
-                                  "memory_mb": v.get("memory_size_MiB")
-                                  if isinstance(v.get("memory_size_MiB"), int) else None,
-                                  "observation": "vcenter"}})
+                              "parent": dc_id, "attributes": attrs})
             if len(items) > MAX_ITEMS:
                 raise VsphereError("too_many_items")
     finally:

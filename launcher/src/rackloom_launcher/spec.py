@@ -5,7 +5,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-RunnerKind = Literal["terraform", "ansible", "probe"]
+RunnerKind = Literal["terraform", "ansible", "probe", "discover"]
 
 SLUG = r"^[a-z0-9][a-z0-9-]{0,62}$"
 RUN_ID = r"^[a-z0-9-]{8,64}$"
@@ -79,6 +79,17 @@ PROFILES: dict[str, KindProfile] = {
         memory_mb=768,
         cpus=1.0,
         pids=256,
+        mounts=("work",),
+        max_timeout=1800,
+    ),
+    # ADR-0024 : découverte SSH en lecture seule. Réseau `rn-egress` : seul le relais y est joignable,
+    # et il n'ouvre que les endpoints `ssh` approuvés (machines retenues par l'administrateur).
+    "discover": KindProfile(
+        image_env="RACKLOOM_RUNNER_IMAGE_ANSIBLE",
+        network="rn-egress",
+        memory_mb=256,
+        cpus=0.5,
+        pids=128,
         mounts=("work",),
         max_timeout=1800,
     ),

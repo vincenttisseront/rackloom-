@@ -233,6 +233,14 @@ class Worker:
                     from ..inventory import schedule
 
                     schedule.ensure(conn)
+                    # ADR-0024 : découverte des conteneurs et des pods par SSH, cyclique.
+                    from .. import discovery
+
+                    try:
+                        with conn.transaction():
+                            discovery.ensure_schedule(conn)
+                    except Exception:  # noqa: BLE001
+                        log.exception("découverte : planification en erreur")
                     # ADR-0023 (évolution 10) : rappels d'exécution et récurrences échues.
                     from .. import scheduling
 
