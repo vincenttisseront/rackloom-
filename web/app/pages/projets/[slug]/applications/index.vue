@@ -46,41 +46,22 @@ onMounted(async () => {
 
     <div v-if="error" class="banner bad" role="alert">{{ error }}</div>
 
-    <section class="card" aria-labelledby="hosts-title" data-testid="app-hosts">
-      <h2 id="hosts-title">Hôtes d’applications par environnement</h2>
-      <div v-if="data" class="table-scroll">
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">Environnement</th>
-              <th scope="col">Hôtes d’applications</th>
-              <th scope="col">Que faire</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="e in data.environments" :key="e.slug" :data-testid="`app-hosts-${e.slug}`">
-              <th scope="row">{{ e.name }} <span class="small muted">({{ e.kind }})</span></th>
-              <td>
-                <span class="badge" :class="e.hosts ? 'ok' : 'neutral'">{{ e.hosts }}</span>
-              </td>
-              <td class="small">
-                <template v-if="e.hosts">Les livraisons de cet environnement visent cet hôte.</template>
-                <template v-else-if="data.host_template">
-                  Demandez d’abord un service
-                  <NuxtLink :to="`/projets/${slug}/nouvelle?template=docker-host`">« Hôte d’applications conteneurisées »</NuxtLink>.
-                </template>
-                <template v-else>
-                  Non disponible : le template « Hôte d’applications conteneurisées » n’est pas encore publié.
-                </template>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-
     <section class="card" aria-labelledby="apps-title" data-testid="apps-table">
       <h2 id="apps-title">Applications</h2>
+      <ul v-if="data" class="env-hosts" aria-label="Hôtes d’applications par environnement" data-testid="app-hosts">
+        <li v-for="e in data.environments" :key="e.slug" :class="e.hosts ? 'ok' : 'warn'" :data-testid="`app-hosts-${e.slug}`">
+          <span class="env-name">{{ e.name }}</span>
+          <span v-if="e.kind === 'prod'" class="badge warn prod-badge">Production</span>
+          <span class="badge" :class="e.hosts ? 'ok' : 'neutral'">{{ e.hosts }} hôte{{ e.hosts > 1 ? 's' : '' }}</span>
+          <span v-if="!e.hosts" class="small muted">
+            <template v-if="data.host_template">
+              demandez d’abord un service
+              <NuxtLink :to="`/projets/${slug}/nouvelle?template=docker-host`">« Hôte d’applications conteneurisées »</NuxtLink>
+            </template>
+            <template v-else>non disponible : le template « Hôte d’applications conteneurisées » n’est pas encore publié</template>
+          </span>
+        </li>
+      </ul>
       <p v-if="data && !data.apps.length" class="empty">
         Aucune application déclarée.
         <template v-if="data.can_edit">L’assistant « Nouvelle application » vous guide étape par étape.</template>
@@ -127,4 +108,8 @@ onMounted(async () => {
 
 <style scoped>
 td { overflow-wrap: anywhere; }
+.env-hosts { list-style: none; padding: 0; margin: 0 0 1rem; display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.env-hosts li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); padding: 0.4rem 0.7rem; font-size: 0.72rem; min-width: 0; }
+.env-hosts li.warn { border-color: var(--warn-line); }
+.env-name { font-weight: 500; }
 </style>
