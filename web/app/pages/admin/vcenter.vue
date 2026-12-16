@@ -304,6 +304,7 @@ async function collect() {
         <p data-testid="vcenter-observed">
           Dernière collecte le {{ dateTime(view.inventory.observed_at) }} : {{ view.inventory.item_count }} éléments.
         </p>
+        <p><NuxtLink to="/admin/inventaire" data-testid="vcenter-open-inventory">Parcourir l’inventaire</NuxtLink> : capacité des clusters, stockage, réseaux et machines.</p>
         <dl class="counts" data-testid="vcenter-counts">
           <div v-for="[kind, label] in KINDS" :key="kind">
             <dt>{{ label }}</dt>

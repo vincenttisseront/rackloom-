@@ -33,7 +33,7 @@ from ..errors import ApiError
 from ..identity import reauth
 from ..identity.authz import require_admin
 from ..ids import uuid7
-from ..inventory import schedule
+from ..inventory import browse, schedule
 from .deps import csrf_guard, unit_of_work
 from .views import iso
 
@@ -242,6 +242,14 @@ def get_vcenter(request: Request) -> dict[str, Any]:
     with unit_of_work(request) as u:
         require_admin(u.p)
         return _vcenter_view(u.conn)
+
+
+@router.get("/admin/inventory")
+def get_inventory(request: Request) -> dict[str, Any]:
+    """Dernière collecte réussie, en lecture seule : clusters, hôtes, stockage, réseaux, machines."""
+    with unit_of_work(request) as u:
+        require_admin(u.p)
+        return browse.view(u.conn, get_settings().inventory_max_age_hours)
 
 
 @router.put("/admin/vcenter")
