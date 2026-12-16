@@ -3886,6 +3886,30 @@
         ]
       }
     },
+    "/api/v1/admin/inventory": {
+      "get": {
+        "description": "Dernière collecte réussie, en lecture seule : clusters, hôtes, stockage, réseaux, machines.",
+        "operationId": "get_inventory_api_v1_admin_inventory_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Inventory Api V1 Admin Inventory Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Inventory",
+        "tags": [
+          "administration"
+        ]
+      }
+    },
     "/api/v1/admin/itsm/adapters": {
       "get": {
         "operationId": "list_adapters_api_v1_admin_itsm_adapters_get",

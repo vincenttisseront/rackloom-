@@ -11,8 +11,10 @@ from typing import Any
 
 from .. import apps, clock, fleet, inbox, projects, scheduling
 from ..apps import releases
+from ..config import get_settings
 from ..db import Conn
 from ..identity.authz import Principal
+from ..inventory import browse
 from . import capacity, leadtime
 
 GROUPS = {
@@ -24,6 +26,7 @@ GROUPS = {
     "attention": ("À examiner", ("blocked", "uncertain", "partially_succeeded")),
 }
 LEASE_DAYS = 14
+ACTIVITY_DAYS = 14
 
 
 def _updates(conn: Conn, project: dict[str, Any], deps: list[dict[str, Any]]) -> int:
@@ -124,6 +127,30 @@ def _project_card(conn: Conn, principal: Principal, p: dict[str, Any]) -> dict[s
     }
 
 
+def _activity(conn: Conn, project_ids: list[Any]) -> list[dict[str, Any]]:
+    """Demandes terminées par jour (réussies, en échec) sur les 14 derniers jours, jours vides compris."""
+    today = clock.now().date()
+    start = today - timedelta(days=ACTIVITY_DAYS - 1)
+    days = {start + timedelta(days=i): {"succeeded": 0, "failed": 0} for i in range(ACTIVITY_DAYS)}
+    if project_ids:
+        rows = conn.execute(
+            "SELECT (t.at AT TIME ZONE 'UTC')::date AS day, t.to_state, count(DISTINCT t.change_id) AS n "
+            "FROM state_transitions t JOIN changes c ON c.id = t.change_id WHERE c.project_id = ANY(%s) "
+            "AND t.to_state IN ('succeeded', 'failed') AND t.at >= %s GROUP BY 1, 2",
+            (project_ids, clock.now() - timedelta(days=ACTIVITY_DAYS)),
+        ).fetchall()
+        for r in rows:
+            if r["day"] in days:
+                days[r["day"]][r["to_state"]] = int(r["n"])
+    return [{"day": d.isoformat(), **v} for d, v in sorted(days.items())]
+
+
+def _platform(conn: Conn) -> dict[str, Any]:
+    inv = browse.summary(conn, get_settings().inventory_max_age_hours)
+    cap = capacity.platform(conn)
+    return {"inventory": inv, "capacity": cap.get("totals", []) if cap.get("available") else []}
+
+
 def dashboard(conn: Conn, principal: Principal) -> dict[str, Any]:
     visible = capacity.visible_projects(conn, principal)
     cards = [_project_card(conn, principal, p) for p in visible]
@@ -135,7 +162,20 @@ def dashboard(conn: Conn, principal: Principal) -> dict[str, Any]:
     totals["to_approve"] = sum(g["count"] for c in cards for g in c["groups"] if g["key"] == "to_approve")
     totals["week_succeeded"] = sum(c["week"]["succeeded"] for c in cards)
     totals["week_failed"] = sum(c["week"]["failed"] for c in cards)
+    pipeline = [
+        {"key": k, "label": label, "count": sum(g["count"] for c in cards for g in c["groups"] if g["key"] == k)}
+        for k, (label, _) in GROUPS.items()
+    ]
+    services: dict[str, int] = {}
+    for c in cards:
+        for s, n in c["service"].items():
+            services[s] = services.get(s, 0) + n
     return {
+        "pipeline": pipeline,
+        "services": services,
+        "activity": _activity(conn, capacity.project_ids(visible)),
+        # Vue plateforme (inventaire et capacité, sans donnée projet) : administrateur seulement.
+        "platform": _platform(conn) if principal.is_platform_admin else None,
         "projects": cards,
         "totals": totals,
         "mine": {"actions": len(box["mine"]), "waiting": len(box["waiting"])},

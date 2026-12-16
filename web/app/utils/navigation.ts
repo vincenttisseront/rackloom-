@@ -73,6 +73,7 @@ export function navGroups(c: Capabilities): NavGroup[] {
   const config: NavItem[] = []
   if (c.admin) config.push({ to: '/admin/premiers-pas', label: 'Premiers pas', icon: 'flag', blurb: 'Les étapes pour rendre l’appliance utilisable, dans l’ordre.' })
   if (c.connectors) config.push({ to: '/admin/vcenter', label: 'vCenter', icon: 'server', blurb: 'Adresse, compte de service, autorité de certification, test et collecte d’inventaire.' })
+  if (c.admin) config.push({ to: '/admin/inventaire', label: 'Inventaire', icon: 'grid', blurb: 'Ce que le vCenter contient : capacité des clusters, stockage, réseaux et machines, avec recherche et filtres.' })
   if (c.admin) config.push({ to: '/admin/decouverte', label: 'Découverte des conteneurs', icon: 'radar', blurb: 'Compte SSH en lecture seule sur les Linux, clés d’hôte, test de connexion : conteneurs Docker et pods Kubernetes lus automatiquement.' })
   if (c.admin) config.push({ to: '/admin/assistant', label: 'Assistant IA', icon: 'spark', blurb: 'Serveur Ollama (local ou externe), modèle, test et activation.' })
   if (c.admin) config.push({ to: '/admin/environnements', label: 'Environnements', icon: 'stack', blurb: 'Politiques et gel d’urgence par environnement.' })
