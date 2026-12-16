@@ -380,3 +380,34 @@ a.sum-item:hover { border-color: var(--border-strong); }
 .meter span { display: block; height: 100%; background: var(--ok); }
 .meter.warn span { background: var(--warn); }
 .meter.bad span { background: var(--bad); }
+
+/* Onglets d'une page objet (PageTabs) : une page = un sujet à la fois, au lieu d'empiler cartes et listes. */
+.tabs { display: flex; gap: 0.15rem; border-bottom: 1px solid var(--border); margin: 0 0 1.1rem; overflow-x: auto; scrollbar-width: thin; }
+.tabs [role='tab'] {
+  background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: 0; color: var(--muted);
+  padding: 0.55rem 0.8rem; min-height: 38px; white-space: nowrap; font-weight: 500; margin-bottom: -1px;
+  display: inline-flex; align-items: center; gap: 0.4rem;
+}
+.tabs [role='tab']:hover { background: transparent; color: var(--text); border-color: transparent; border-bottom-color: var(--border-strong); }
+.tabs [role='tab'][aria-selected='true'] { color: var(--text); border-bottom-color: var(--primary-hover); }
+.tabs [role='tab']:focus-visible { outline: 2px solid var(--primary-hover); outline-offset: -2px; }
+.tab-count { font-size: 0.6rem; font-variant-numeric: tabular-nums; padding: 0 0.4rem; border-radius: 999px; background: var(--surface-3); color: var(--muted); line-height: 1.5; }
+.tab-count.bad { background: var(--bad-soft); color: var(--bad); }
+.tab-count.warn { background: var(--warn-soft); color: var(--warn); }
+
+/* Tuiles d'environnement : ce qui tourne où, d'un coup d'œil (applications conteneurisées). */
+.env-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: 0.75rem; }
+.env-tile { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); padding: 0.8rem 0.9rem; display: flex; flex-direction: column; gap: 0.55rem; min-width: 0; }
+.env-tile.bad { border-color: var(--bad-line); }
+.env-tile.warn { border-color: var(--warn-line); }
+.env-tile.ok { border-color: var(--ok-line); }
+.env-tile.selected { box-shadow: 0 0 0 1px var(--primary-hover); }
+.env-tile header { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
+.env-tile h3 { margin: 0; font-size: 0.8rem; margin-right: auto; }
+.env-tile .tile-kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.25rem 0.8rem; margin: 0; font-size: 0.7rem; }
+.env-tile .tile-kv dt { color: var(--muted); }
+.env-tile .tile-kv dd { margin: 0; overflow-wrap: anywhere; }
+.env-tile .tile-note { margin: 0; font-size: 0.68rem; }
+.env-tile .tile-note.bad { color: var(--bad); }
+.env-tile footer { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: auto; padding-top: 0.2rem; }
+.env-tile footer button, .env-tile footer .button { min-height: 30px; padding: 0.25rem 0.65rem; font-size: 0.68rem; }

@@ -61,6 +61,7 @@ test('applications : assistant guidé, instantané, livraison bloquée sans hôt
   await expect(page.getByTestId('secret-DB_PASSWORD')).toContainText('Manquant')
 
   // Livraison : rendu calculé par le serveur, blocage lisible sans hôte d'applications.
+  await press(page.getByTestId('tab-livrer'))
   await press(page.getByTestId('release-preview'))
   await expect(page.getByTestId('blocked-host_missing')).toBeVisible()
   await expect(page.getByTestId('blocked-secret_missing')).toBeVisible()
