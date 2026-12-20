@@ -11,6 +11,7 @@ from datetime import datetime
 from statistics import median
 from typing import Any
 
+from .. import outcome
 from ..db import Conn
 from ..identity.authz import Principal
 from ..projects import calendars
@@ -102,8 +103,9 @@ def _schedule_block(conn: Conn, change: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _execution_samples(conn: Conn, change: dict[str, Any]) -> list[float]:
-    """Durées totales (secondes) de pipelines comparables réussis (même template + env)."""
+def _execution_samples(conn: Conn, change: dict[str, Any]) -> tuple[list[float], int]:
+    """Durées totales (secondes) de pipelines comparables terminés (même template + env) et, parmi eux,
+    nombre de demandes terminées en simulation."""
     tpl = None
     version = conn.execute(
         "SELECT need FROM request_versions WHERE change_id = %s ORDER BY version_no DESC LIMIT 1",
@@ -113,13 +115,22 @@ def _execution_samples(conn: Conn, change: dict[str, Any]) -> list[float]:
         tpl = (version["need"].get("service") or {}).get("template")
     env_id = change.get("environment_id")
     if not tpl or env_id is None:
-        return []
-    return samples_for(conn, change["project_id"], env_id, tpl, exclude=change["id"])
+        return [], 0
+    return samples_mix(conn, change["project_id"], env_id, tpl, exclude=change["id"])
 
 
 def samples_for(conn: Conn, project_id: Any, env_id: Any, tpl: str, *, exclude: Any = None) -> list[float]:
-    """Durées de pipelines réussis du même projet, environnement et template (hors `exclude`)."""
-    # Changements réussis du même projet/template/environnement.
+    """Durées de pipelines terminés du même projet, environnement et template (hors `exclude`)."""
+    return samples_mix(conn, project_id, env_id, tpl, exclude=exclude)[0]
+
+
+def samples_mix(
+    conn: Conn, project_id: Any, env_id: Any, tpl: str, *, exclude: Any = None
+) -> tuple[list[float], int]:
+    """Durées retenues et nombre d'entre elles issues de demandes terminées en simulation.
+
+    La fourchette garde sa définition (durées mesurées des jobs terminés) ; T03 exige seulement que la part
+    simulée de l'historique soit dite, pour ne pas la présenter comme des réussites réelles."""
     peers = conn.execute(
         """
         SELECT c.id FROM changes c
@@ -133,8 +144,10 @@ def samples_for(conn: Conn, project_id: Any, env_id: Any, tpl: str, *, exclude: 
         """,
         (project_id, env_id, tpl, exclude),
     ).fetchall()
+    with_simulated_step = outcome.simulated_ids(conn, [p["id"] for p in peers])
 
     durations: list[float] = []
+    simulated = 0
     for peer in peers:
         jobs = conn.execute(
             "SELECT kind, created_at, finished_at FROM jobs "
@@ -149,7 +162,8 @@ def samples_for(conn: Conn, project_id: Any, env_id: Any, tpl: str, *, exclude: 
         seconds = (end - start).total_seconds()
         if seconds > 0:
             durations.append(seconds)
-    return durations
+            simulated += 1 if peer["id"] in with_simulated_step else 0
+    return durations, simulated
 
 
 def _percentile(sorted_vals: list[float], p: float) -> float:
@@ -166,10 +180,21 @@ def _percentile(sorted_vals: list[float], p: float) -> float:
 
 
 def _execution_block(conn: Conn, change: dict[str, Any]) -> dict[str, Any]:
-    return execution_range(_execution_samples(conn, change))
+    samples, simulated = _execution_samples(conn, change)
+    return execution_range(samples, simulated=simulated)
 
 
-def execution_range(samples: list[float]) -> dict[str, Any]:
+def _mix_note(n: int, simulated: int) -> str:
+    if not simulated:
+        return "Fondée sur des exécutions comparables réellement réussies ; ce n'est pas une garantie."
+    if simulated == n:
+        return ("Fondée sur des exécutions comparables toutes terminées en simulation : la durée d'une exécution "
+                "réelle peut différer ; ce n'est pas une garantie.")
+    return (f"Fondée sur {n} exécutions comparables, dont {simulated} terminée(s) en simulation ; "
+            "ce n'est pas une garantie.")
+
+
+def execution_range(samples: list[float], *, simulated: int = 0) -> dict[str, Any]:
     """Fourchette p50/p90 à partir d'exécutions comparables, ou « non estimable »."""
     n = len(samples)
     if n < MIN_SAMPLES:
@@ -177,6 +202,7 @@ def execution_range(samples: list[float]) -> dict[str, Any]:
             "status": "insufficient_history",
             "label": "délai non estimable",
             "sample_size": n,
+            "simulated_samples": simulated,
             "minimum_required": MIN_SAMPLES,
             "range": None,
             "note": "Historique insuffisant d'exécutions comparables.",
@@ -186,13 +212,14 @@ def execution_range(samples: list[float]) -> dict[str, Any]:
         "status": "estimated",
         "label": "fourchette d'exécution",
         "sample_size": n,
+        "simulated_samples": simulated,
         "minimum_required": MIN_SAMPLES,
         "range": {
             "p50_seconds": int(round(median(ordered))),
             "p90_seconds": int(round(_percentile(ordered, 0.9))),
             "based_on_job_kinds": list(PIPELINE_KINDS),
         },
-        "note": "Fondée sur des exécutions réussies comparables ; ce n'est pas une garantie.",
+        "note": _mix_note(n, simulated),
     }
 
 
