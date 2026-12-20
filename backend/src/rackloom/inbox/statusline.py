@@ -191,5 +191,7 @@ def build(conn: Conn, principal: Principal, change: dict[str, Any], *, label: st
         out.update(who="Personne : l'étape est automatique", next="Aucune action : Rackloom poursuit le traitement")
     else:
         out.update(who="Un opérateur du projet",
-                   next="Consulter la cause, puis ouvrir une nouvelle demande si le besoin demeure")
+                   next="Consulter la cause, puis préparer une nouvelle livraison depuis la page de l'application"
+                   if change["kind"] == "app_deploy"
+                   else "Consulter la cause, puis ouvrir une nouvelle demande si le besoin demeure")
     return out

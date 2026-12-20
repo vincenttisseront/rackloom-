@@ -323,7 +323,8 @@ def create(
     }
     if current_tier:
         inputs["size_tier"] = current_tier
-    # Le besoin ne sert qu'au circuit plan / approbation ; le rendu figé est dans la livraison.
+    # Valeurs de portage (T09) : elles ne servent qu'au circuit plan / approbation, ne sont saisies par
+    # personne et ne sont jamais présentées comme un besoin ; le rendu figé est dans la livraison.
     need = {
         "schema": "rackloom.need/v1",
         "service": {"template": dep["template_slug"]},
@@ -332,7 +333,8 @@ def create(
         "confirm_production": bool(env.get("is_production")),
     }
     service.add_version(
-        conn, principal, change["id"], {"need": need, "base_version_no": 0, "source": "api"}, request_id
+        conn, principal, change["id"], {"need": need, "base_version_no": 0, "source": "api"}, request_id,
+        carrier=True,
     )
     release = conn.execute(
         "INSERT INTO app_releases (id, app_id, app_version, project_id, environment_id, host_deployment_id, "

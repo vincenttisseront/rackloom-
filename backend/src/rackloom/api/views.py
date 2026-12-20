@@ -476,7 +476,10 @@ def change_view(conn: Conn, principal: Principal, change: dict[str, Any]) -> dic
     last = _last_transition(conn, change["id"])
     summary = change_summary(conn, change)
     from ..approvals import decisions as approval_decisions
+    from ..apps import delivery_request
     from ..inbox import statusline
+
+    is_delivery = change["kind"] == "app_deploy" and delivery is not None
 
     return {
         **summary,
@@ -492,8 +495,14 @@ def change_view(conn: Conn, principal: Principal, change: dict[str, Any]) -> dic
         "result": _change_result(change, deployment, delivery, summary["simulated"]),
         "project": {"id": str(project["id"]), "slug": project["slug"], "name": project["name"]},
         "created_by": creator["display_name"] if creator else None,
-        "need": version["need"] if version else None,
-        "need_provenance": version["provenance"] if version else None,
+        # T09 : une livraison n'a pas de besoin saisi ; ses informations sont rangées par origine réelle.
+        "need": version["need"] if version and not is_delivery else None,
+        "need_provenance": version["provenance"] if version and not is_delivery else None,
+        "delivery_request": delivery_request.sections(
+            conn, change, delivery, version,
+            {"label": SERVICE_STATUS.get(deployment["service_status"], "À vérifier"),
+             "checked_at": deployment["service_checked_at"]} if deployment else None,
+        ) if is_delivery else None,
         "revision": revision_view(conn, revision, project) if revision else None,
         "plan": plan_view(conn, plan, conn.execute(
             "SELECT * FROM request_revisions WHERE change_id = %s AND revision_no = %s",

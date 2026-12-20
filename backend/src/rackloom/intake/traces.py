@@ -88,7 +88,10 @@ def for_change(conn: Conn, change: dict[str, Any], version: dict[str, Any] | Non
             if value is None:
                 continue
             offers = proposed.get(pointer, [])
-            if value in offers:
+            if change["kind"] == "app_deploy":
+                # T09 : valeurs de portage d'une livraison, produites par Rackloom ; personne ne les a saisies.
+                origin = "Calculé par Rackloom pour le plan et l'approbation (saisi par personne)"
+            elif value in offers:
                 origin = "Proposé par l'assistant, confirmé par l'humain"
             elif offers:
                 origin = "Proposition de l'assistant écartée, valeur saisie par l'humain"

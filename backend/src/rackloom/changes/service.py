@@ -132,8 +132,11 @@ def create_upgrade_change(conn: Conn, principal: Principal, deployment_id: UUID,
 
 
 def add_version(conn: Conn, principal: Principal, change_id: UUID, body: dict[str, Any],
-                request_id: str | None = None) -> dict[str, Any]:
-    """Enregistre une version du besoin et sa révision. Révoque toute approbation non consommée."""
+                request_id: str | None = None, *, carrier: bool = False) -> dict[str, Any]:
+    """Enregistre une version du besoin et sa révision. Révoque toute approbation non consommée.
+
+    `carrier` : valeurs de portage produites par Rackloom à l'ouverture d'une livraison (T09), jamais par
+    une route appelée par une personne."""
     if not isinstance(body, dict):
         raise ApiError(422, "field_not_allowed", "objet attendu", field="/")
     for key in body:
@@ -148,6 +151,10 @@ def add_version(conn: Conn, principal: Principal, change_id: UUID, body: dict[st
     require_role(principal, "operator", change["project_id"])
     if change["state"] not in EDITABLE:
         raise ApiError(409, "not_editable", f"demande non modifiable dans l'état « {_state_text(conn, change)} »")
+    if change["kind"] == "app_deploy" and not carrier:
+        # T09 : masquer le bouton n'est pas un contrôle ; une livraison n'a pas de besoin à modifier.
+        raise ApiError(409, "not_editable", "une livraison n'a pas de besoin modifiable : préparez une nouvelle "
+                                            "livraison depuis la page de l'application")
     base = body.get("base_version_no")
     if not isinstance(base, int) or isinstance(base, bool) or base != change["current_version_no"]:
         raise ApiError(409, "stale_version", "une version plus récente existe : rechargez la demande",

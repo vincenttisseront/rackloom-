@@ -53,6 +53,9 @@ ROLES = {
 }
 
 
+NO_HUMAN_NEED = ("une livraison n'a pas de besoin modifiable : préparez une nouvelle livraison depuis la page "
+                 "de l'application")
+
 RUNNING_JOB_STATES = ("queued", "leased", "running")
 
 
@@ -96,6 +99,9 @@ def _change_actions(conn: Conn, principal: Principal, change: dict[str, Any], no
 
     state_text = outcome.change_label(conn, change, STATES[state])
     out["edit"] = None if state in EDITABLE else f"demande non modifiable dans l'état « {state_text} »"
+    if change["kind"] == "app_deploy":
+        # T09 : une livraison n'a pas de besoin saisi par une personne ; il n'y a donc rien à modifier.
+        out["edit"] = NO_HUMAN_NEED
 
     if state not in ("draft", "plan_expired"):
         out["submit"] = f"soumission impossible dans l'état « {state_text} »"
