@@ -8,6 +8,7 @@ from typing import Any
 
 from .. import hosts as hosts_mod
 from .. import outcome, registry, resolver, wording, workflow
+from ..audit import journal as audit_journal
 from ..changes import presentation
 from ..changes.service import change_ref
 from ..changes.transitions import STATES
@@ -514,6 +515,8 @@ def change_view(conn: Conn, principal: Principal, change: dict[str, Any]) -> dic
             "simulated": True,
         },
         "allowed_actions": workflow.available_actions(conn, principal, "change", change),
+        # Lien de lecture (pas une action) : offert seulement à qui peut lire le journal de ce projet.
+        "audit_readable": audit_journal.can_read(principal, change["project_id"]),
     }
 
 

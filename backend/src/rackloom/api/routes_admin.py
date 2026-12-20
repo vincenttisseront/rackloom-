@@ -29,6 +29,7 @@ from .. import (
     secrets,
     studio,
 )
+from ..audit import journal
 from ..config import get_settings
 from ..connectors import MATRIX, circuit, ipnoria, rudder, vsphere
 from ..connectors import packages as adapter_packages
@@ -38,7 +39,7 @@ from ..errors import ApiError, forbidden, not_found
 from ..events import emit
 from ..identity import reauth
 from ..identity import service as identity
-from ..identity.authz import ROLES, Principal, require_admin, require_auditor
+from ..identity.authz import ROLES, Principal, require_admin
 from ..ids import uuid7
 from .deps import csrf_guard, unit_of_work
 from .views import iso
@@ -526,9 +527,13 @@ def list_connectors(request: Request) -> list[dict[str, Any]]:
     with unit_of_work(request) as u:
         if not (u.p.is_platform_admin or u.p.bindings):
             raise forbidden("rôle requis")
-        return [_connector_view(r) for r in u.conn.execute(
-            # ADR-0025 : les comptes SSH du coffre se gèrent dans l'écran Découverte, pas ici.
-            "SELECT * FROM connectors WHERE kind <> 'ssh_account' ORDER BY slug").fetchall()]
+        return [
+            _connector_view(r)
+            for r in u.conn.execute(
+                # ADR-0025 : les comptes SSH du coffre se gèrent dans l'écran Découverte, pas ici.
+                "SELECT * FROM connectors WHERE kind <> 'ssh_account' ORDER BY slug"
+            ).fetchall()
+        ]
 
 
 def _may_configure_connector(principal: Principal) -> None:
@@ -893,27 +898,34 @@ def revoke_role(binding_id: UUID, request: Request) -> dict[str, Any]:
 
 @router.get("/audit")
 def list_audit(
-    request: Request, project_id: UUID | None = None, correlation_id: UUID | None = None, limit: int = 200
+    request: Request,
+    project: str | None = None,
+    change: str | None = None,
+    actor: str | None = None,
+    action: str | None = None,
+    family: str | None = None,
+    since: str | None = None,
+    until: str | None = None,
+    before: int | None = None,
+    project_id: UUID | None = None,
+    correlation_id: UUID | None = None,
+    limit: int = 100,
 ) -> dict[str, Any]:
+    """Journal d'audit lisible : périmètre explicite, filtres, noms et libellés en clair (T14)."""
     with unit_of_work(request) as u:
-        require_auditor(u.p, project_id)
-        clauses, params = [], []
-        if project_id is not None:
-            clauses.append("project_id = %s")
-            params.append(project_id)
-        elif not u.p.is_global_auditor:
-            clauses.append("project_id IS NULL")
-        if correlation_id is not None:
-            clauses.append("correlation_id = %s")
-            params.append(correlation_id)
-        where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
-        rows = u.conn.execute(
-            f"SELECT id, at, actor_type, actor_id, action, project_id, correlation_id, targets, "
-            f"versions, policy_decision, outcome, request_id, hash FROM audit_log {where} "
-            f"ORDER BY id DESC LIMIT %s",
-            (*params, max(1, min(limit, 1000))),
-        ).fetchall()
-        return {"entries": [{**r, "at": iso(r["at"])} for r in rows], "chain": audit.verify(u.conn)}
+        return journal.read(
+            u.conn,
+            u.p,
+            project=project or (str(project_id) if project_id else None),
+            change=change or (str(correlation_id) if correlation_id else None),
+            actor=actor,
+            action=action,
+            family=family,
+            since=since,
+            until=until,
+            before=before,
+            limit=limit,
+        )
 
 
 def _bundle_view(view: dict[str, Any]) -> dict[str, Any]:
@@ -1095,9 +1107,7 @@ def approve_adapter(package_id: UUID, request: Request, body: dict[str, Any] | N
     payload = body or {}
     _only(payload, {"reason"})
     with unit_of_work(request, write=True) as u:
-        return _adapter_view(
-            adapter_packages.approve(u.conn, u.p, package_id, reason=str(payload.get("reason") or ""))
-        )
+        return _adapter_view(adapter_packages.approve(u.conn, u.p, package_id, reason=str(payload.get("reason") or "")))
 
 
 @router.post("/admin/adapters/{package_id}/reject")
