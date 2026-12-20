@@ -302,3 +302,19 @@ visuelle.
 | DC04 | Conteneurs Docker et pods Kubernetes découverts ; état des hôtes et des applications réel quand la lecture est fraîche | testé localement ; Kubernetes réel non vérifié |
 | DC05 | « Importer comme application » depuis un conteneur découvert | testé localement |
 | DC06 | À venir : IPv6, port SSH autre que 22 pour les machines du vCenter, rattachement automatique d'un conteneur à une application existante | non disponible |
+
+## Tranches de l'audit fonctionnel v0.24.0 : T01 à T25
+
+Audit fonctionnel du 2026-12-20 (aucun changement de modèle : les concepts existants sont conservés). Chaque
+tranche touche un seul domaine fonctionnel et se livre seule. Seules les tranches commencées figurent ici.
+
+| Id | Fonction | État |
+|---|---|---|
+| T01 | Page d'une demande : nature, projet, environnement, objet réellement concerné, état, étape atteinte ; fiche du service seulement comme résultat d'une demande qui la concerne et dont l'exécution est terminée ; hôte en contexte | testé localement (0.24.1) |
+| T02 | État final « Terminé (simulé) » pour toute demande dont une étape est simulée | à faire |
+| T03 | Pilotage : réussites réelles, terminées en simulation et échecs comptés séparément | à faire |
+| T06 | Libellés fonctionnels des huit natures de demande partout | à faire (page de détail faite en T01) |
+| T07 | Ligne « où en est la demande, qui doit agir, action suivante » | à faire |
+| T08 | Décision d'approbation visible en permanence sur la demande | à faire |
+| T09 | Livraison d'application sans besoin fabriqué par le système | à faire |
+| T10 | Simulation à blanc propre à la livraison, ou bouton retiré avec la limitation expliquée | à faire |

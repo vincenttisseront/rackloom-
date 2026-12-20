@@ -16,7 +16,19 @@ from uuid import UUID
 from fastapi import APIRouter, Body, Depends, Request
 from pydantic import ValidationError
 
-from .. import audit, egress, factory, inventory, offline_bundles, projects, recovery, registry, secrets, studio
+from .. import (
+    audit,
+    egress,
+    factory,
+    inventory,
+    offline_bundles,
+    projects,
+    readiness,
+    recovery,
+    registry,
+    secrets,
+    studio,
+)
 from ..audit import journal
 from ..config import get_settings
 from ..connectors import MATRIX, circuit, ipnoria, rudder, vsphere
@@ -515,9 +527,13 @@ def list_connectors(request: Request) -> list[dict[str, Any]]:
     with unit_of_work(request) as u:
         if not (u.p.is_platform_admin or u.p.bindings):
             raise forbidden("rôle requis")
-        return [_connector_view(r) for r in u.conn.execute(
-            # ADR-0025 : les comptes SSH du coffre se gèrent dans l'écran Découverte, pas ici.
-            "SELECT * FROM connectors WHERE kind <> 'ssh_account' ORDER BY slug").fetchall()]
+        return [
+            _connector_view(r)
+            for r in u.conn.execute(
+                # ADR-0025 : les comptes SSH du coffre se gèrent dans l'écran Découverte, pas ici.
+                "SELECT * FROM connectors WHERE kind <> 'ssh_account' ORDER BY slug"
+            ).fetchall()
+        ]
 
 
 def _may_configure_connector(principal: Principal) -> None:
@@ -1091,9 +1107,7 @@ def approve_adapter(package_id: UUID, request: Request, body: dict[str, Any] | N
     payload = body or {}
     _only(payload, {"reason"})
     with unit_of_work(request, write=True) as u:
-        return _adapter_view(
-            adapter_packages.approve(u.conn, u.p, package_id, reason=str(payload.get("reason") or ""))
-        )
+        return _adapter_view(adapter_packages.approve(u.conn, u.p, package_id, reason=str(payload.get("reason") or "")))
 
 
 @router.post("/admin/adapters/{package_id}/reject")
@@ -1218,7 +1232,7 @@ def platform_status(request: Request) -> dict[str, Any]:
         latest_exercise = u.conn.execute(
             "SELECT id, status, duration_ms, finished_at FROM restore_exercises ORDER BY started_at DESC LIMIT 1"
         ).fetchone()
-        return {
+        out: dict[str, Any] = {
             "profile": settings.profile,
             "version": os.environ.get("RACKLOOM_VERSION", "dev"),
             "workers": [{**w, "heartbeat_at": iso(w["heartbeat_at"])} for w in workers],
@@ -1254,6 +1268,15 @@ def platform_status(request: Request) -> dict[str, Any]:
                 else None
             ),
         }
+        out["readiness"] = readiness.assess(readiness.gather(u.conn, status=out))
+        return out
+
+
+@router.get("/platform/readiness")
+def platform_readiness(request: Request) -> dict[str, Any]:
+    """T05 : un projet existe-t-il, et qui peut en créer un. Sans nom ni contenu de projet."""
+    with unit_of_work(request) as u:
+        return readiness.public_view({"projects": readiness.projects_count(u.conn)})
 
 
 @router.get("/admin/probe-segments")

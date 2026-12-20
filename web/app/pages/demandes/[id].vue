@@ -232,6 +232,24 @@ async function downloadDiagnosticPack(packId: string) {
 }
 
 const serviceCard = computed(() => deployment.value?.service_card || service.value?.service_card || null)
+// Le serveur dit si le service rattaché est le résultat de la demande (exécution terminée, service objet de
+// la demande) ou un simple contexte : l'écran ne le déduit pas.
+const result = computed(() => change.value?.result || null)
+const serviceIsResult = computed(() => result.value?.object === 'service')
+const hostContext = computed(() => (service.value?.role === 'host' ? service.value : null))
+const subjectContext = computed(() => (service.value && service.value.role !== 'host' && !serviceIsResult.value ? service.value : null))
+// Même règle que StatePill : « Succès » seulement si le service résultat est vérifié prêt.
+const stateText = computed(() => (
+  change.value?.state === 'succeeded' && serviceIsResult.value && service.value?.service_status && service.value.service_status !== 'ready'
+    ? 'Terminé, service non prêt'
+    : change.value?.state_label
+))
+const STEP_LABELS = ['Décrire le besoin', 'Vérifier et soumettre', 'Suivre le résultat']
+const stageStep = computed<1 | 2 | 3>(() => (change.value?.stage?.step || 3) as 1 | 2 | 3)
+const hostsTitle = computed(() => {
+  if (serviceIsResult.value) return 'Résultat par machine'
+  return hostContext.value ? "Machines de l'hôte (état actuel)" : 'Machines du service (état actuel)'
+})
 const itsmTickets = computed(() => change.value?.itsm?.tickets || [])
 
 async function syncItsm() {
@@ -257,9 +275,9 @@ async function syncItsm() {
     <div class="page-head">
       <div>
         <div class="crumbs"><NuxtLink to="/">Accueil</NuxtLink> › <NuxtLink :to="`/projets/${change.project.slug}`">{{ change.project.name }}</NuxtLink> › {{ change.ref }}</div>
-        <h1>{{ change.title }} <StatePill :state="change.state" :label="change.state_label" :service-status="service?.service_status" /></h1>
+        <h1>{{ change.title }} <StatePill :state="change.state" :label="change.state_label" :service-status="serviceIsResult ? service?.service_status : null" /></h1>
         <p class="small muted">
-          {{ change.kind === 'modify' ? 'Modification de déploiement' : change.kind === 'app_deploy' ? 'Livraison d’application' : change.kind === 'access_apply' ? 'Accès Linux' : 'Création' }} ·
+          {{ change.kind_label }} ·
           {{ change.environment ? `${change.project.name} / ${change.environment.name}` : '' }}
           <span v-if="change.environment?.is_production" class="badge warn prod-badge">Production</span>
           · demandé par {{ change.created_by }} le {{ dateTime(change.created_at) }}
@@ -291,7 +309,7 @@ async function syncItsm() {
 
     <DryRunReport v-if="dryRun" :result="dryRun" :project="change.project.slug" />
 
-    <StepIndicator :current="3" />
+    <StepIndicator :current="stageStep" />
     <div v-if="error" class="banner bad" role="alert" data-testid="error">{{ error }}</div>
     <div v-if="notice" class="banner info" role="status">{{ notice }}</div>
     <div v-if="stream.ended.value" class="banner warn" role="status">Session terminée : le suivi en direct est interrompu. Reconnectez-vous.</div>
@@ -302,27 +320,86 @@ async function syncItsm() {
       La lecture et le diagnostic restent disponibles.
     </div>
 
-    <!-- F57 : fiche service — état observé + contrôles de santé, jamais le seul succès d'un job. -->
-    <div v-if="serviceCard" data-testid="service-result">
-      <ServiceCard :card="serviceCard" />
-      <p v-if="change.state === 'succeeded' && serviceCard.status === 'ready'" class="small muted" style="margin-top: 0.35rem" data-testid="change-success-note">
-        Succès — service prêt
-      </p>
-      <p v-else-if="change.state === 'partially_succeeded'" class="small muted" style="margin-top: 0.35rem">
-        Demande en succès partiel : le service n'est pas prêt.
-      </p>
-    </div>
-    <div v-else-if="service" class="result" :class="SERVICE_TONE[service.service_status] || 'neutral'" data-testid="service-result">
-      <div class="big">Service : {{ service.service_status_label }}</div>
-      <div class="small">{{ service.service_reason || 'Pas encore vérifié.' }}</div>
-    </div>
     <div
-      v-if="change.reason && !service"
+      v-if="change.reason && (change.reason_tone !== 'info' || !service)"
       class="banner"
-      :class="change.state === 'plan_failed' ? 'bad' : 'info'"
-      role="status"
+      :class="change.reason_tone"
+      :role="change.reason_tone === 'bad' ? 'alert' : 'status'"
       data-testid="change-reason"
     >{{ change.reason }}</div>
+
+    <section class="card" aria-labelledby="summary-title" data-testid="change-summary">
+      <h2 id="summary-title">Cette demande</h2>
+      <dl class="kv">
+        <dt>Nature</dt>
+        <dd data-testid="change-kind">{{ change.kind_label }}</dd>
+        <dt>Projet</dt>
+        <dd data-testid="change-project">{{ change.project.name }}</dd>
+        <dt>Environnement</dt>
+        <dd data-testid="change-environment">
+          {{ change.environment?.name || 'Pas encore déterminé' }}
+          <span v-if="change.environment?.is_production" class="badge warn prod-badge">Production</span>
+        </dd>
+        <dt>Objet concerné</dt>
+        <dd data-testid="change-subject">
+          <template v-if="change.subject">
+            {{ change.subject.type_label }} :
+            <NuxtLink v-if="change.subject.app" :to="`/projets/${change.project.slug}/applications/${change.subject.app}`">{{ change.subject.label }}</NuxtLink>
+            <NuxtLink v-else-if="change.subject.deployment_id" :to="`/deployments/${change.subject.deployment_id}`">{{ change.subject.label }}</NuxtLink>
+            <template v-else>{{ change.subject.label }}</template>
+          </template>
+          <template v-else>Pas encore précisé</template>
+        </dd>
+        <template v-if="hostContext">
+          <dt>Hôte</dt>
+          <dd data-testid="change-host-context">
+            <NuxtLink :to="`/deployments/${hostContext.id}`">{{ change.subject?.host_label || hostContext.template.title }}</NuxtLink>
+            · état actuel de l'hôte : {{ hostContext.service_status_label }}
+            <span v-if="hostContext.service_checked_at" class="muted">(vérifié le {{ dateTime(hostContext.service_checked_at) }})</span>
+            <div class="small muted">Contexte : l'état de l'hôte n'est pas le résultat de cette demande.</div>
+          </dd>
+        </template>
+        <template v-else-if="subjectContext">
+          <dt>État actuel du service</dt>
+          <dd data-testid="change-service-context">
+            {{ subjectContext.service_status_label }}
+            <span v-if="subjectContext.service_checked_at" class="muted">(vérifié le {{ dateTime(subjectContext.service_checked_at) }})</span>
+            <div class="small muted">Contexte : le résultat de cette demande s'affichera une fois l'exécution terminée.</div>
+          </dd>
+        </template>
+        <dt>État</dt>
+        <dd>{{ stateText }}</dd>
+        <dt>Étape atteinte</dt>
+        <dd data-testid="change-stage">
+          {{ stageStep }}. {{ STEP_LABELS[stageStep - 1] }}<template v-if="change.stage && change.stage.label !== STEP_LABELS[stageStep - 1]"> · {{ change.stage.label }}</template>
+          <span v-if="change.stage?.stopped" class="muted"> (demande annulée à cette étape)</span>
+        </dd>
+      </dl>
+    </section>
+
+    <!-- F57 : fiche service — état observé + contrôles de santé, jamais le seul succès d'un job. Affichée
+         seulement comme résultat : exécution terminée et service objet de la demande. -->
+    <template v-if="serviceIsResult">
+      <div v-if="serviceCard" data-testid="service-result">
+        <ServiceCard :card="serviceCard" />
+        <p v-if="change.state === 'succeeded' && serviceCard.status === 'ready'" class="small muted" style="margin-top: 0.35rem" data-testid="change-success-note">
+          Succès — service prêt
+        </p>
+        <p v-else-if="change.state === 'partially_succeeded'" class="small muted" style="margin-top: 0.35rem">
+          Demande en succès partiel : le service n'est pas prêt.
+        </p>
+      </div>
+      <div v-else-if="service" class="result" :class="SERVICE_TONE[service.service_status] || 'neutral'" data-testid="service-result">
+        <div class="big">Service : {{ service.service_status_label }}</div>
+        <div class="small">{{ service.service_reason || 'Pas encore vérifié.' }}</div>
+      </div>
+    </template>
+    <div v-else-if="result" class="result" :class="result.tone" data-testid="change-outcome">
+      <div>
+        <div class="big">{{ result.title }} : {{ result.label }}</div>
+        <div v-if="result.simulated" class="small">Étapes simulées : rien n'a été modifié sur l'infrastructure.</div>
+      </div>
+    </div>
 
     <section class="card" aria-labelledby="itsm-title" data-testid="itsm-panel">
       <div class="field-head">
@@ -399,7 +476,7 @@ async function syncItsm() {
 
         <section v-if="deployment" class="card" aria-labelledby="hosts-title" data-testid="hosts">
           <div class="field-head">
-            <h2 id="hosts-title">Résultat par machine</h2>
+            <h2 id="hosts-title">{{ hostsTitle }}</h2>
             <button v-if="deployment.allowed_actions?.some((a: any) => a.action === 'modify')" type="button" :disabled="busy" data-testid="modify" @click="modify">Modifier ce déploiement</button>
           </div>
           <p v-if="!deployment.hosts.length" class="empty">Aucune machine enrôlée pour l'instant.</p>
