@@ -192,7 +192,7 @@ function projectName(slug: string | null) {
             <select v-model="grantForm.project_id" required data-testid="grant-project">
               <option v-for="p in projects" :key="p.id" :value="p.id">{{ p.name }}</option>
             </select>
-            <span v-if="!projects.length" class="small muted">Aucun projet n’existe encore sur l’appliance.</span>
+            <span v-if="!projects.length" class="small muted">Aucun projet n’existe encore sur l’appliance. <NuxtLink to="/admin/projets">Créer un projet</NuxtLink></span>
           </label>
           <div><button type="submit" class="primary" :disabled="busy || !grantForm.user_id" data-testid="grant-submit">Attribuer le rôle</button></div>
         </form>

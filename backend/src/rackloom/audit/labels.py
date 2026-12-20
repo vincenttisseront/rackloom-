@@ -114,6 +114,8 @@ ACTIONS: dict[str, str] = {
     "rollback.prepare": "Retour arrière préparé",
     "restore.exercise": "Exercice de restauration",
     # Projets, environnements, politiques
+    "project.create": "Projet créé",
+    "project.update": "Déclaration du projet modifiée",
     "project.context.publish": "Fiche du projet publiée",
     "project.context.restore": "Fiche du projet rétablie depuis une version",
     "project.preference.publish": "Préférences du projet publiées",

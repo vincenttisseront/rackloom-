@@ -279,6 +279,15 @@ WIZARDS: dict[str, dict[str, Any]] = {
             "action": {"title": "Mise à jour ou remise en conformité", "fields": {"reason": "text500"}},
         },
     },
+    "projet": {
+        "label": "Nouveau projet",
+        "scope": "admin",
+        "steps": {
+            "identite": {"title": "Le projet", "fields": {}},
+            "environnements": {"title": "Environnements", "fields": {}},
+            "verifier": {"title": "Vérifier et publier", "fields": {"reason": "text500"}},
+        },
+    },
     "ci_issuer": {
         "label": "Émetteur OIDC de CI",
         "scope": "admin",

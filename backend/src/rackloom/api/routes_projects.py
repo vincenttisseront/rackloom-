@@ -10,8 +10,9 @@ from .. import hosts as hosts_mod
 from .. import projects, registry
 from ..changes import service
 from ..errors import ApiError
-from ..identity.authz import Principal
-from ..projects import freezes
+from ..identity import reauth
+from ..identity.authz import Principal, require_admin
+from ..projects import declaration, freezes
 from .deps import csrf_guard, idempotent, unit_of_work
 from .views import change_summary, change_view, deployment_summary, environment_view, freeze_view
 
@@ -42,6 +43,67 @@ def list_projects(request: Request) -> list[dict[str, Any]]:
             }
             for p in projects.list_projects(u.conn, u.p)
         ]
+
+
+# --- T11 : déclaration des projets par l'administrateur de plateforme ------------------------------
+
+
+def _only(body: dict[str, Any], allowed: set[str]) -> None:
+    extra = set(body) - allowed
+    if extra:
+        key = sorted(extra)[0]
+        raise ApiError(422, "unknown_field", f"champ « {key} » refusé", field=f"/{key}")
+
+
+@router.get("/admin/projects")
+def admin_projects(request: Request) -> dict[str, Any]:
+    """Registre des projets : déclaration seulement ; le contenu d'un projet exige un rôle dessus."""
+    with unit_of_work(request) as u:
+        return {"projects": declaration.list_registry(u.conn, u.p), "kinds": declaration.KINDS}
+
+
+@router.post("/admin/projects/preview")
+def preview_project(request: Request, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    _only(body, {"declaration", "project"})
+    with unit_of_work(request) as u:
+        project = body.get("project")
+        return declaration.preview(u.conn, u.p, body.get("declaration"), str(project) if project else None)
+
+
+@router.post("/admin/projects")
+def create_project(request: Request, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    """Crée un projet et ses environnements : administrateur réauthentifié, motif, audit."""
+    _only(body, {"declaration", "reason", "expected_version"})
+    with unit_of_work(request, write=True) as u:
+        require_admin(u.p)  # 403 avant toute preuve demandée
+        reauth.require_fresh(u.p, action="créer un projet")
+
+        def act() -> dict[str, Any]:
+            return declaration.create(u.conn, u.p, body.get("declaration"), reason=body.get("reason"),
+                                      expected_version=body.get("expected_version"), request_id=u.request_id)
+
+        return idempotent(u, request, body, act)
+
+
+@router.get("/admin/projects/{project}/versions")
+def project_versions(project: str, request: Request) -> dict[str, Any]:
+    with unit_of_work(request) as u:
+        return declaration.history(u.conn, u.p, project)
+
+
+@router.post("/admin/projects/{project}/versions")
+def update_project(project: str, request: Request, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    """Modifie la déclaration (nom, référent, environnements ajoutés) : nouvelle version, instantané montré."""
+    _only(body, {"declaration", "reason", "expected_version"})
+    with unit_of_work(request, write=True) as u:
+        require_admin(u.p)
+        reauth.require_fresh(u.p, action="modifier un projet")
+
+        def act() -> dict[str, Any]:
+            return declaration.update(u.conn, u.p, project, body.get("declaration"), reason=body.get("reason"),
+                                      expected_version=body.get("expected_version"), request_id=u.request_id)
+
+        return idempotent(u, request, body, act)
 
 
 @router.get("/projects/{project}/environments")
