@@ -14,7 +14,7 @@ import psycopg
 
 from ..canonical import canonical_json, sha256_hex
 from ..db import Conn, Jsonb
-from ..redact import redact
+from ..redact import REDACTED, redact
 
 GENESIS = "0" * 64
 AUDIT_LOCK = 4242002
@@ -36,14 +36,60 @@ def _payload(row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+# Clés dont la valeur ne doit jamais entrer au journal, quel que soit son format (T14) ; « secret » désigne
+# le nom d'un secret, jamais sa valeur, et reste lisible.
+SECRET_KEYS = frozenset(
+    {
+        "password",
+        "passwd",
+        "passphrase",
+        "private_key",
+        "api_key",
+        "apikey",
+        "client_secret",
+        "token",
+        "access_token",
+        "refresh_token",
+        "bearer",
+        "secret_value",
+        "credential",
+    }
+)
+
+
+def _mask(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {
+            k: (
+                REDACTED
+                if str(k).lower() in SECRET_KEYS and v not in (None, "") and not isinstance(v, bool)
+                else _mask(v)
+            )
+            for k, v in value.items()
+        }
+    if isinstance(value, list):
+        return [_mask(v) for v in value]
+    return value
+
+
 def _normalize(value: Any) -> Any:
     return json.loads(json.dumps(value, default=str))
 
 
-def record(conn: Conn, *, actor_type: str, actor_id: str | None, action: str,
-           outcome: str, project_id=None, correlation_id=None, targets: dict | None = None,
-           versions: dict | None = None, policy_decision: dict | None = None,
-           request_id: str | None = None) -> int:
+def record(
+    conn: Conn,
+    *,
+    actor_type: str,
+    actor_id: str | None,
+    action: str,
+    outcome: str,
+    project_id=None,
+    correlation_id=None,
+    targets: dict | None = None,
+    versions: dict | None = None,
+    policy_decision: dict | None = None,
+    request_id: str | None = None,
+) -> int:
     """À appeler dans la transaction qui porte l'action auditée."""
     conn.execute("SELECT pg_advisory_xact_lock(%s)", (AUDIT_LOCK,))
     last = conn.execute("SELECT hash FROM audit_log ORDER BY id DESC LIMIT 1").fetchone()
@@ -55,7 +101,7 @@ def record(conn: Conn, *, actor_type: str, actor_id: str | None, action: str,
         "action": action,
         "project_id": project_id,
         "correlation_id": correlation_id,
-        "targets": _normalize(redact(targets or {})),
+        "targets": _normalize(_mask(redact(targets or {}))),
         "versions": _normalize(versions or {}),
         "policy_decision": _normalize(policy_decision) if policy_decision is not None else None,
         "outcome": outcome,
@@ -68,9 +114,21 @@ def record(conn: Conn, *, actor_type: str, actor_id: str | None, action: str,
                                versions, policy_decision, outcome, request_id, prev_hash, hash)
         VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id
         """,
-        (row["at"], actor_type, actor_id, action, project_id, correlation_id, Jsonb(row["targets"]),
-         Jsonb(row["versions"]), Jsonb(row["policy_decision"]) if policy_decision is not None else None,
-         outcome, request_id, prev_hash, digest),
+        (
+            row["at"],
+            actor_type,
+            actor_id,
+            action,
+            project_id,
+            correlation_id,
+            Jsonb(row["targets"]),
+            Jsonb(row["versions"]),
+            Jsonb(row["policy_decision"]) if policy_decision is not None else None,
+            outcome,
+            request_id,
+            prev_hash,
+            digest,
+        ),
     )
     result = cur.fetchone()
     return result["id"] if isinstance(result, dict) else result[0]
