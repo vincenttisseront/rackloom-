@@ -5,6 +5,17 @@ export function dateTime(value?: string | null): string {
   return new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeStyle: 'medium', timeZone: TZ }).format(new Date(value))
 }
 
+// T08 : date complète (jour, mois, année) et heure, pour une décision ou un événement.
+export function dateTimeLong(value?: string | null): string {
+  if (!value) return '—'
+  return new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeStyle: 'medium', timeZone: TZ }).format(new Date(value))
+}
+
+export function dateShort(value?: string | null): string {
+  if (!value) return '—'
+  return new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeZone: TZ }).format(new Date(value))
+}
+
 export function time(value?: string | null): string {
   if (!value) return '—'
   return new Intl.DateTimeFormat('fr-FR', { timeStyle: 'medium', timeZone: TZ }).format(new Date(value))

@@ -276,9 +276,9 @@ details.panel[open] > summary { border-bottom: 1px solid var(--border); }
 details.panel .panel-body { padding: 0.75rem 1rem 1rem; }
 
 .timeline { list-style: none; margin: 0; padding: 0; }
-.timeline li { display: grid; grid-template-columns: 5.5rem 1fr; gap: 0.75rem; padding: 0.5rem 0; border-bottom: 1px solid var(--border); }
+.timeline li { display: grid; grid-template-columns: 6rem 1fr; gap: 0.75rem; padding: 0.5rem 0; border-bottom: 1px solid var(--border); }
 .timeline li:last-child { border-bottom: none; }
-.timeline time { color: var(--muted); font-size: 0.68rem; font-variant-numeric: tabular-nums; font-family: var(--font-mono); }
+.timeline time { display: grid; align-content: start; color: var(--muted); font-size: 0.68rem; font-variant-numeric: tabular-nums; font-family: var(--font-mono); }
 
 .chat { display: flex; flex-direction: column; gap: 0.6rem; max-height: 26rem; overflow-y: auto; padding: 0.25rem; }
 .bubble { padding: 0.6rem 0.85rem; border-radius: 12px; max-width: 92%; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -423,3 +423,19 @@ a.sum-item:hover { border-color: var(--border-strong); }
 .status-line dt { font-size: 0.66rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
 .status-line dd { margin: 0.1rem 0 0; font-size: 0.78rem; }
 .status-line .badge { margin-left: 0.35rem; }
+
+/* T08 : décision d'approbation visible en permanence sur la page d'une demande. */
+.decisions { border: 1px solid var(--border); border-radius: var(--radius); padding: 0.6rem 0.9rem; margin-bottom: 1rem; background: var(--surface); }
+.decisions h2 { font-size: 0.78rem; margin: 0 0 0.4rem; }
+.decisions p { margin: 0; }
+.decision dl { margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.45rem 1.25rem; }
+.decision dl > div { min-width: 0; }
+.decision dl > div.wide { grid-column: 1 / -1; }
+.decision dl > div.two { grid-column: span 2; }
+.decision dd .badge { margin-right: 0.35rem; }
+.decision dt { font-size: 0.66rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.decision dd { margin: 0.1rem 0 0; font-size: 0.78rem; overflow-wrap: anywhere; }
+.decision.past { margin-top: 0.6rem; padding-top: 0.6rem; border-top: 1px solid var(--border); }
+.decision.past dl { opacity: 0.85; }
+.decision-past-title { margin-bottom: 0.35rem !important; }
+@media (max-width: 40rem) { .decision dl { grid-template-columns: 1fr; } .decision dl > div.two { grid-column: auto; } }

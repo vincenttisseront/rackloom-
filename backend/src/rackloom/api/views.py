@@ -475,10 +475,13 @@ def change_view(conn: Conn, principal: Principal, change: dict[str, Any]) -> dic
     delivery = _delivery_row(conn, change)
     last = _last_transition(conn, change["id"])
     summary = change_summary(conn, change)
+    from ..approvals import decisions as approval_decisions
     from ..inbox import statusline
 
     return {
         **summary,
+        # T08 : la décision d'approbation, visible sans ouvrir la chronologie.
+        "decisions": approval_decisions.for_change(conn, change),
         "execution_steps": _execution_steps(conn, change),
         # T07 : où en est la demande, qui doit agir, quelle est l'action suivante.
         "status_line": statusline.build(conn, principal, change, label=summary["state_label"],
