@@ -18,9 +18,8 @@ from ..db import Conn
 
 ADMIN = "Administrateur de plateforme"
 
-# Aucun écran de création de projet dans cette version (audit A-23) : aucune action n'est offerte.
-# Le jour où l'écran existe, CREATE_PROJECT porte son lien et l'avertissement disparaît.
-CREATE_PROJECT: dict[str, str] | None = None
+# T11 : l'administrateur de plateforme crée un projet depuis Configuration › Projets.
+CREATE_PROJECT: dict[str, str] | None = {"label": "Créer un projet", "to": "/admin/projets"}
 CREATE_PROJECT_UNAVAILABLE = (
     "La création d’un projet depuis l’interface n’est pas encore disponible dans cette version."
 )

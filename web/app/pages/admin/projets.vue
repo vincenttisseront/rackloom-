@@ -1,0 +1,387 @@
+<script setup lang="ts">
+// T11 : créer un projet et ses environnements depuis l'application. L'administrateur de plateforme
+// déclare le nom, le code court, le référent et les environnements (nature, production ou non) ;
+// Rackloom en déduit les identifiants et la politique initiale. Chaque publication est une version :
+// instantané de l'état précédent, comparaison, motif, preuve d'identité récente, audit. Le brouillon
+// n'a aucune valeur : l'abandonner ne crée rien. L'administrateur voit ici la déclaration de chaque
+// projet ; son contenu ne s'ouvre qu'avec un rôle sur le projet. Le serveur revalide tout.
+const api = useApi()
+const { guarded } = useStepUp()
+
+type Env = { slug?: string; name: string; kind: string; production: boolean; existing?: boolean }
+type Form = { slug: string | null; name: string; code: string; referent: string; environments: Env[]; reason: string; expected: number }
+
+const data = ref<any | null>(null)
+const users = ref<any[]>([])
+const error = ref<string | null>(null)
+const errorField = ref<string | null>(null)
+const notice = ref<string | null>(null)
+const busy = ref(false)
+const editing = ref<Form | null>(null)
+const preview = ref<any | null>(null)
+const history = ref<any | null>(null)
+const step = ref(0)
+
+const steps = [
+  { id: 'identite', title: 'Le projet' },
+  { id: 'environnements', title: 'Environnements' },
+  { id: 'verifier', title: 'Vérifier et publier' },
+]
+const KIND_ORDER = ['dev', 'test', 'preprod', 'prod']
+const kinds = computed<Record<string, string>>(() => data.value?.kinds || {})
+const activeUsers = computed(() => users.value.filter(u => u.status === 'active'))
+const isNew = computed(() => !!editing.value && !editing.value.slug)
+
+const draft = useDraft({
+  wizard: 'projet',
+  key: () => 'nouveau',
+  step,
+  enabled: () => !editing.value || isNew.value,
+  snapshot: () => (editing.value && isNew.value ? { form: JSON.parse(JSON.stringify(editing.value)) } : {}),
+  restore: (d, st) => {
+    if (!d.form) return
+    editing.value = { ...d.form, slug: null, expected: 0, reason: d.form.reason || '' }
+    step.value = Math.min(st, 1)
+    preview.value = null
+  },
+  title: () => editing.value?.name || 'Nouveau projet',
+})
+
+async function load() {
+  const [reg, us] = await Promise.all([api.get('/admin/projects'), api.get('/users')])
+  data.value = reg
+  users.value = us
+}
+
+onMounted(async () => {
+  try {
+    await load()
+    await draft.check()
+  } catch (e) {
+    error.value = errorText(e)
+  }
+})
+
+function startNew() {
+  editing.value = { slug: null, name: '', code: '', referent: '', environments: [{ name: 'Développement', kind: 'dev', production: false }], reason: '', expected: 0 }
+  step.value = 0
+  preview.value = null
+  history.value = null
+  notice.value = null
+  error.value = null
+}
+
+function startEdit(p: any) {
+  editing.value = {
+    slug: p.slug,
+    name: p.name,
+    code: p.code,
+    referent: p.referent?.id || '',
+    environments: p.environments.map((e: any) => ({ slug: e.slug, name: e.name, kind: e.kind, production: e.production, existing: true })),
+    reason: '',
+    expected: p.version,
+  }
+  step.value = 0
+  preview.value = null
+  history.value = null
+  notice.value = null
+  error.value = null
+}
+
+async function cancel() {
+  const wasNew = isNew.value
+  editing.value = null
+  preview.value = null
+  if (wasNew) await draft.clear()
+}
+
+function addEnv() {
+  editing.value?.environments.push({ name: '', kind: 'test', production: false })
+}
+function removeEnv(i: number) {
+  editing.value?.environments.splice(i, 1)
+}
+function kindChanged(e: Env) {
+  if (e.kind === 'prod') e.production = true
+}
+
+function declaration() {
+  const f = editing.value!
+  return {
+    name: f.name,
+    code: f.code.trim().toLowerCase(),
+    referent: f.referent,
+    environments: f.environments.map(e => ({ ...(e.slug ? { slug: e.slug } : {}), name: e.name, kind: e.kind, production: e.production })),
+  }
+}
+
+function stepOf(field: string | null): number {
+  return field && field.startsWith('/declaration/environments') ? 1 : 0
+}
+
+async function next() {
+  error.value = null
+  errorField.value = null
+  if (step.value === 0) {
+    step.value = 1
+    return
+  }
+  busy.value = true
+  try {
+    preview.value = await api.post('/admin/projects/preview', { declaration: declaration(), ...(editing.value?.slug ? { project: editing.value.slug } : {}) })
+    step.value = 2
+  } catch (e: any) {
+    error.value = errorText(e)
+    errorField.value = e?.field || null
+    step.value = stepOf(errorField.value)
+  } finally {
+    busy.value = false
+  }
+}
+
+async function publish() {
+  if (!editing.value || !preview.value) return
+  busy.value = true
+  error.value = null
+  const f = editing.value
+  try {
+    const body = { declaration: declaration(), reason: f.reason, expected_version: preview.value.snapshot?.version ?? 0 }
+    const row: any = f.slug
+      ? await guarded('modifier un projet', () => api.post(`/admin/projects/${f.slug}/versions`, body))
+      : await guarded('créer un projet', () => api.post('/admin/projects', body))
+    notice.value = f.slug
+      ? `Projet ${row.name} : version ${row.version} publiée.`
+      : `Projet ${row.name} créé (version 1). Attribuez maintenant les rôles de l’équipe ; les ressources autorisées de chaque environnement se choisissent ensuite.`
+    if (!f.slug) await draft.clear()
+    editing.value = null
+    preview.value = null
+    await load()
+  } catch (e: any) {
+    error.value = errorText(e)
+    errorField.value = e?.field || null
+    if (e?.code === 'stale_snapshot') {
+      preview.value = null
+      step.value = 1
+    }
+  } finally {
+    busy.value = false
+  }
+}
+
+async function showHistory(p: any) {
+  error.value = null
+  try {
+    history.value = await api.get(`/admin/projects/${p.slug}/versions`)
+  } catch (e) {
+    error.value = errorText(e)
+  }
+}
+
+function referentName(id: string): string {
+  return users.value.find(u => u.id === id)?.display_name || '—'
+}
+const prodEnvs = computed(() => (editing.value?.environments || []).filter(e => e.production))
+</script>
+
+<template>
+  <div>
+    <div class="page-head">
+      <div>
+        <h1>Projets</h1>
+        <p class="small muted">
+          Créez un projet et ses environnements, puis attribuez les rôles de l’équipe. Vous voyez ici la déclaration de
+          chaque projet ; son contenu (demandes, services, machines) ne s’ouvre qu’avec un rôle sur le projet.
+        </p>
+      </div>
+      <div class="actions">
+        <button type="button" class="primary" :disabled="!!editing" data-testid="project-new" @click="startNew">Nouveau projet</button>
+      </div>
+    </div>
+    <div v-if="error" class="banner bad" role="alert" data-testid="projects-error">{{ error }}</div>
+    <DraftBanner v-if="!editing" :draft="draft" :steps="steps" />
+    <div v-if="notice" class="banner ok" role="status" data-testid="projects-notice">
+      {{ notice }} <NuxtLink to="/admin/utilisateurs">Utilisateurs et rôles</NuxtLink>
+    </div>
+
+    <section v-if="editing" class="card" aria-labelledby="wiz-title" data-testid="project-wizard">
+      <h2 id="wiz-title">{{ isNew ? 'Nouveau projet' : `Modifier le projet ${editing.name}` }}</h2>
+      <WizardSteps :steps="steps" :current="step" label="Étapes du projet" @go="i => (step = i)" />
+
+      <div v-if="step === 0" class="question">
+        <div class="q-main form-grid">
+          <label for="pj-name">Nom du projet</label>
+          <input id="pj-name" v-model="editing.name" type="text" maxlength="80" :aria-invalid="errorField === '/declaration/name'" data-testid="project-name">
+          <label for="pj-code">Code court</label>
+          <input id="pj-code" v-model="editing.code" type="text" maxlength="6" class="mono" :disabled="!isNew" :aria-invalid="errorField === '/declaration/code'" aria-describedby="pj-code-help" data-testid="project-code">
+          <span id="pj-code-help" class="small muted">2 à 6 lettres minuscules. Il ne change plus après la création.</span>
+          <label for="pj-referent">Référent</label>
+          <select id="pj-referent" v-model="editing.referent" :aria-invalid="errorField === '/declaration/referent'" aria-describedby="pj-referent-help" data-testid="project-referent">
+            <option value="" disabled>Choisir une personne…</option>
+            <option v-for="u in activeUsers" :key="u.id" :value="u.id">{{ u.display_name }} · {{ u.email }}</option>
+          </select>
+          <span id="pj-referent-help" class="small muted">Seuls les comptes actifs sont proposés. Le référent reçoit le rôle « Administrateur de projet ».</span>
+        </div>
+        <StepCoach
+          wizard="projet" step="identite" title="Le projet"
+          :help="[
+            'Le nom est celui que liront les équipes ; le code court sert à reconnaître le projet partout.',
+            'Le référent répond du projet. Il le voit dès sa création ; les autres rôles s’attribuent ensuite.',
+          ]"
+        />
+      </div>
+
+      <div v-else-if="step === 1" class="question">
+        <div class="q-main">
+          <p class="small muted">La production n’est jamais créée par défaut. Un environnement déclaré ne se retire plus ; sa nature et son statut de production non plus.</p>
+          <div class="table-scroll">
+            <table data-testid="project-envs">
+              <thead>
+                <tr><th scope="col">Nom</th><th scope="col">Nature</th><th scope="col">Production</th><th scope="col"><span class="sr-only">Actions</span></th></tr>
+              </thead>
+              <tbody>
+                <tr v-for="(e, i) in editing.environments" :key="i" :data-testid="`project-env-${i}`">
+                  <td>
+                    <input v-model="e.name" type="text" maxlength="60" :aria-label="`Nom de l’environnement ${i + 1}`" :aria-invalid="errorField?.startsWith(`/declaration/environments/${i}`)" :data-testid="`project-env-name-${i}`">
+                  </td>
+                  <td>
+                    <select v-model="e.kind" :disabled="e.existing" :aria-label="`Nature de l’environnement ${i + 1}`" :data-testid="`project-env-kind-${i}`" @change="kindChanged(e)">
+                      <option v-for="k in KIND_ORDER" :key="k" :value="k">{{ kinds[k] || k }}</option>
+                    </select>
+                  </td>
+                  <td>
+                    <label class="inline">
+                      <input v-model="e.production" type="checkbox" :disabled="e.existing || e.kind === 'prod'" :data-testid="`project-env-prod-${i}`">
+                      Environnement de production
+                    </label>
+                  </td>
+                  <td>
+                    <button v-if="!e.existing" type="button" class="small-btn" :aria-label="`Retirer l’environnement ${i + 1}`" @click="removeEnv(i)">Retirer</button>
+                    <span v-else class="small muted">Déclaré</span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <button type="button" class="small-btn" :disabled="editing.environments.length >= 8" data-testid="project-env-add" @click="addEnv">Ajouter un environnement</button>
+          <div v-if="prodEnvs.length" class="banner warn" role="status" data-testid="project-prod-note">
+            Production déclarée ({{ prodEnvs.map(e => e.name || 'sans nom').join(', ') }}) : chaque demande devra la viser explicitement
+            et sera approuvée par une personne autre que le demandeur. Attribuez le rôle Approbateur à au moins une autre personne.
+          </div>
+        </div>
+        <StepCoach
+          wizard="projet" step="environnements" title="Environnements"
+          :help="[
+            'Déclarez seulement les environnements utiles aujourd’hui ; un autre s’ajoute plus tard par une nouvelle version.',
+            'Les ressources autorisées (réseaux, stockage…) se choisissent ensuite, à partir de l’inventaire collecté.',
+          ]"
+        />
+      </div>
+
+      <div v-else-if="preview" data-testid="project-review">
+        <div class="banner info" data-testid="project-snapshot">
+          <template v-if="preview.snapshot">
+            Instantané avant modification : version {{ preview.snapshot.version }}<template v-if="preview.snapshot.created_at"> du {{ dateTime(preview.snapshot.created_at) }}</template>
+            <template v-else> (déclaration faite hors de l’application)</template>,
+            empreinte <span class="mono">{{ preview.snapshot.digest.slice(0, 12) }}</span>.
+          </template>
+          <template v-else>Nouveau projet : aucun instantané antérieur. Rien n’est créé avant la publication.</template>
+        </div>
+        <CompareTable :rows="preview.rows" testid="project-compare" />
+        <ul class="small recap" data-testid="project-recap">
+          <li v-if="preview.referent_role">{{ preview.referent_role }}</li>
+          <li v-if="preview.production.length">Production : {{ preview.production.join(', ') }} — approbateur distinct du demandeur obligatoire.</li>
+          <li v-else>Aucun environnement de production.</li>
+          <li>Ressources autorisées : à choisir ensuite pour chaque environnement ; tant qu’aucune n’est choisie, aucune demande ne peut être résolue.</li>
+        </ul>
+        <label for="pj-reason" class="q-label">Motif</label>
+        <input id="pj-reason" v-model="editing.reason" type="text" maxlength="500" data-testid="project-reason">
+        <StepCoach
+          wizard="projet" step="verifier" title="Vérifier et publier" :values="{ reason: editing.reason }" class="step-coach-wide"
+          @apply="(f: string, v: any) => { if (f === 'reason' && editing) editing.reason = v }"
+        />
+      </div>
+
+      <div class="actions wizard-actions">
+        <DraftStatus v-if="isNew" :draft="draft" />
+        <button type="button" :disabled="busy" data-testid="project-back" @click="step === 0 ? cancel() : (step -= 1)">{{ step === 0 ? 'Annuler' : 'Précédent' }}</button>
+        <button v-if="step < 2" type="button" class="primary" :disabled="busy" data-testid="project-next" @click="next">
+          {{ step === 1 ? 'Comparer avec l’instantané' : 'Suivant' }}
+        </button>
+        <button v-else type="button" class="primary" :disabled="busy || !editing.reason.trim() || !preview?.changed" data-testid="project-publish" @click="publish">
+          {{ isNew ? 'Créer le projet' : 'Publier la version' }}
+        </button>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="list-title" data-testid="projects-list">
+      <h2 id="list-title">Projets déclarés</h2>
+      <p v-if="data && !data.projects.length" class="empty" data-testid="projects-empty">
+        Aucun projet n’existe encore. Créez-en un pour que les équipes puissent demander des services.
+      </p>
+      <div v-else-if="data" class="table-scroll">
+        <table>
+          <thead>
+            <tr><th scope="col">Projet</th><th scope="col">Code</th><th scope="col">Référent</th><th scope="col">Environnements</th><th scope="col">Version</th><th scope="col"><span class="sr-only">Actions</span></th></tr>
+          </thead>
+          <tbody>
+            <tr v-for="p in data.projects" :key="p.id" :data-testid="`project-row-${p.slug}`">
+              <th scope="row">
+                <NuxtLink v-if="p.can_open" :to="`/projets/${p.slug}`">{{ p.name }}</NuxtLink>
+                <template v-else>{{ p.name }}</template>
+              </th>
+              <td class="mono">{{ p.code }}</td>
+              <td>{{ p.referent?.name || '—' }}</td>
+              <td>
+                <span v-for="e in p.environments" :key="e.slug" class="env-chip">
+                  {{ e.name }} <span class="small muted">({{ e.kind_label }})</span>
+                  <span v-if="e.production" class="badge warn">Production</span>
+                </span>
+              </td>
+              <td class="small">{{ p.version ? `v${p.version}` : 'Hors application' }}</td>
+              <td class="row-actions">
+                <button type="button" class="small-btn" :disabled="!!editing" :data-testid="`project-edit-${p.slug}`" @click="startEdit(p)">Modifier</button>
+                <button type="button" class="small-btn" :data-testid="`project-history-${p.slug}`" @click="showHistory(p)">Historique</button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p v-if="data?.projects.some((p: any) => !p.can_open)" class="small muted">
+        Un nom sans lien : vous n’avez pas de rôle sur ce projet, son contenu ne vous est pas lisible.
+      </p>
+    </section>
+
+    <section v-if="history" class="card" aria-labelledby="hist-title" data-testid="project-history">
+      <div class="field-head">
+        <h2 id="hist-title">Historique de {{ history.project.name }}</h2>
+        <button type="button" class="small-btn" @click="history = null">Fermer</button>
+      </div>
+      <p v-if="!history.versions.length" class="empty">
+        Aucune version : ce projet a été déclaré hors de l’application. Sa première modification ici créera la version 1.
+      </p>
+      <div v-else class="table-scroll">
+        <table>
+          <thead><tr><th scope="col">Version</th><th scope="col">Date</th><th scope="col">Auteur</th><th scope="col">Motif</th><th scope="col">Référent</th><th scope="col">Environnements</th></tr></thead>
+          <tbody>
+            <tr v-for="v in history.versions" :key="v.version" :data-testid="`project-version-${v.version}`">
+              <th scope="row">v{{ v.version }}</th>
+              <td class="small">{{ dateTime(v.created_at) }}</td>
+              <td>{{ v.author || '—' }}</td>
+              <td>{{ v.reason }}</td>
+              <td>{{ referentName(v.declaration.referent) }}</td>
+              <td class="small">{{ v.declaration.environments.map((e: any) => e.production ? `${e.name} (production)` : e.name).join(', ') }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+    <StepUpDialog />
+  </div>
+</template>
+
+<style scoped>
+.env-chip { display: inline-flex; align-items: center; gap: 0.3rem; margin-right: 0.75rem; white-space: nowrap; }
+.row-actions { display: flex; gap: 0.4rem; justify-content: flex-end; }
+.recap { margin: 0.75rem 0; padding-left: 1.1rem; }
+label.inline { display: inline-flex; align-items: center; gap: 0.4rem; }
+</style>
