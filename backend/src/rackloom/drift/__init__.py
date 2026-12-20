@@ -51,6 +51,7 @@ def scan_deployment(
     scan_id = uuid7()
     findings: list[dict[str, Any]] = []
     now = datetime.now(UTC)
+    compared = 0
 
     # Observation inventaire : panne vCenter / inventaire → indisponible (pas une dérive).
     snap = inventory.latest_snapshot(conn)
@@ -95,6 +96,7 @@ def scan_deployment(
                     }
                 )
                 continue
+            compared += 1
             mtime = datetime.fromtimestamp(path.stat().st_mtime, tz=UTC)
             for attr in ("vcpu", "memory_mb", "disk_gb"):
                 exp = expected.get(attr)
@@ -125,7 +127,7 @@ def scan_deployment(
             dep["project_id"],
             deployment_id,
             status,
-            Jsonb({"finding_count": len(findings), "host_count": len(hosts)}),
+            Jsonb({"finding_count": len(findings), "host_count": len(hosts), "compared": compared}),
             job_id,
         ),
     )
@@ -184,6 +186,7 @@ def scan_deployment(
             }
             for f in findings
         ],
+        "compared": compared,
         "correction": False,
         "notice": "Lecture seule : aucune correction automatique.",
     }

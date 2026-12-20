@@ -71,15 +71,8 @@ def _project_card(conn: Conn, principal: Principal, p: dict[str, Any]) -> dict[s
         (p["id"], now - timedelta(days=7)),
     ).fetchall()
     done = {r["outcome"]: r["n"] for r in week}
-    drift_row = conn.execute(
-        """
-        SELECT count(*) AS n FROM deployments d JOIN LATERAL (
-            SELECT status FROM drift_scans s WHERE s.deployment_id = d.id ORDER BY started_at DESC LIMIT 1
-        ) s ON true WHERE d.project_id = %s AND d.status = 'active' AND s.status = 'drift'
-        """,
-        (p["id"],),
-    ).fetchone()
-    drift = int(drift_row["n"]) if drift_row else 0
+    # T04 : même décompte que l'écran « État et mises à jour » (écarts réels et récents seulement).
+    drift = fleet.drift_count(conn, p)
     lease_row = conn.execute(
         "SELECT count(*) AS n FROM deployment_leases WHERE project_id = %s AND state IN ('active', 'reminded') "
         "AND expires_on <= %s",

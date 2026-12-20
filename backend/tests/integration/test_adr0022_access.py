@@ -11,6 +11,7 @@ import pytest
 from test_adr0022_apps import APP, _fiche, _plant_host, _publish, _release
 from test_adr0022_apps import _approve as _approve_release
 
+from rackloom import clock
 from rackloom.db import Jsonb
 from rackloom.ids import uuid7
 from rackloom.resolver import accounts as resolver
@@ -341,7 +342,7 @@ def test_observation_en_lecture_seule_et_ecart(api, conn, demo, worker):
     _preview, release = _release(alice)
     _approve_release(api, worker, release["change_id"])
     obs = {o["environment"]: o for o in alice.get(f"{API}/projects/vitrine/apps/portail").json()["observations"]}
-    assert obs["dev"]["status"] == "never" and obs["prod"]["status"] == "not_deployed"
+    assert obs["dev"]["status"] == "not_observed" and obs["prod"]["status"] == "not_deployed"
 
     r = alice.post(f"{API}/projects/vitrine/apps/portail/observe", json={"environment": "dev"})
     assert r.status_code == 200, r.text
@@ -349,9 +350,11 @@ def test_observation_en_lecture_seule_et_ecart(api, conn, demo, worker):
     job = conn.execute("SELECT class, state FROM jobs WHERE id = %s", (r.json()["job_id"],)).fetchone()
     assert (job["class"], job["state"]) == ("read", "succeeded")
     dev = {o["environment"]: o for o in alice.get(f"{API}/projects/vitrine/apps/portail").json()["observations"]}["dev"]
-    assert dev["status"] == "conform" and dev["simulated"] is True and dev["drifts"] == []
+    # T04 : une lecture simulée reste « Simulé », jamais « Conforme ».
+    assert dev["status"] == "simulated" and dev["simulated"] is True and dev["drifts"] == []
+    assert dev["reading"]["proof"] == "simulated" and dev["status_label"] == "Simulé"
 
-    # Une image différente de celle de la livraison en service est un écart nommé, jamais corrigé ici.
+    # Une image différente dans une lecture simulée : différence montrée, ni écart ni remise en conformité.
     app_id = conn.execute("SELECT app_id FROM app_releases WHERE id = %s", (release["id"],)).fetchone()["app_id"]
     conn.execute(
         "INSERT INTO app_observations (id, app_id, environment_id, release_id, host_deployment_id, observed, "
@@ -366,8 +369,34 @@ def test_observation_en_lecture_seule_et_ecart(api, conn, demo, worker):
     )  # fmt: skip
     conn.commit()
     dev = {o["environment"]: o for o in alice.get(f"{API}/projects/vitrine/apps/portail").json()["observations"]}["dev"]
-    assert dev["status"] == "drift"
+    assert dev["status"] == "simulated" and dev["drifts"] == []
+    assert dev["differences"] == ["l'image qui tourne n'est pas celle de la livraison en service"]
+    assert not any(r["drift"] for r in dev["rows"]) and any(r["differs"] for r in dev["rows"])
+    fleet_app = next(a for a in alice.get(f"{API}/projects/vitrine/fleet").json()["apps"] if a["app"] == "portail")
+    assert fleet_app["observation"]["status"] == "simulated" and fleet_app["reconcilable"] is False
+    refused = alice.post(f"{API}/projects/vitrine/fleet/reconcile",
+                         json={"item": "app:portail:dev", "reason": "Image remplacée"})
+    assert refused.status_code == 409 and refused.json()["code"] == "no_real_drift", refused.text
+
+    # La même différence lue par la découverte SSH, récente : écart nommé et compté, jamais corrigé ici.
+    conn.execute(
+        "INSERT INTO app_observations (id, app_id, environment_id, release_id, host_deployment_id, observed, "
+        "simulated, source) SELECT %s, app_id, environment_id, id, host_deployment_id, %s, false, 'ssh-discovery' "
+        "FROM app_releases WHERE id = %s",
+        (
+            uuid7(),
+            Jsonb({"state": "running", "image": APP["image"].replace("1.4.2", "1.4.3"), "restarts": 4,
+                   "hostname": "portail.vitrine.dev.apps.demo.invalid", "read_at": clock.now().isoformat()}),
+            release["id"],
+        ),
+    )  # fmt: skip
+    conn.commit()
+    dev = {o["environment"]: o for o in alice.get(f"{API}/projects/vitrine/apps/portail").json()["observations"]}["dev"]
+    assert dev["status"] == "drift" and dev["reading"]["source_label"] == "Découverte SSH"
     assert dev["drifts"] == ["l'image qui tourne n'est pas celle de la livraison en service"]
+    body = alice.get(f"{API}/projects/vitrine/fleet").json()
+    fleet_app = next(a for a in body["apps"] if a["app"] == "portail")
+    assert fleet_app["reconcilable"] is True and body["summary"]["drift"] >= 1
     assert conn.execute("SELECT count(*) AS n FROM app_releases WHERE app_id = %s", (app_id,)).fetchone()["n"] == 1
     assert (
         api("bruno").post(f"{API}/projects/vitrine/apps/portail/observe", json={"environment": "dev"}).status_code

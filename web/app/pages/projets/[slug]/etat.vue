@@ -3,6 +3,8 @@
 // conteneurs d'infrastructure des hôtes d'applications (moteur Docker, Traefik) et applications livrées.
 // Un écart ou une mise à jour se règle par une demande ordinaire, approuvée comme les autres. En mode
 // automatique, Rackloom ouvre et dépose seul cette demande ; l'approbation reste humaine.
+// T04 : les états (Conforme, Écart, Non observé, Lecture périmée, Simulé, Observation indisponible), les compteurs et
+// la possibilité de remettre en conformité viennent du serveur ; seule une lecture réelle et récente compte.
 const route = useRoute()
 const api = useApi()
 const slug = computed(() => String(route.params.slug))
@@ -83,7 +85,8 @@ async function confirm() {
 }
 const lastChange = ref<string | null>(null)
 
-const TONE: Record<string, string> = { conform: 'ok', ok: 'ok', drift: 'bad', never: 'neutral', stale: 'warn', observation_unavailable: 'warn', not_deployed: 'neutral' }
+// T04 : six états calculés par le serveur ; seule une lecture réelle et récente vaut « Conforme » ou « Écart ».
+const TONE: Record<string, string> = { conform: 'ok', drift: 'bad', not_observed: 'neutral', stale_read: 'warn', simulated: 'sim', unavailable: 'warn', not_deployed: 'neutral' }
 const SERVICE: Record<string, [string, string]> = {
   ready: ['Prêt', 'ok'], created_not_ready: ['Créé, pas encore prêt', 'warn'], failed: ['En échec', 'bad'],
   unknown: ['Inconnu', 'neutral'], verification_unavailable: ['Vérification indisponible', 'warn'],
@@ -92,20 +95,15 @@ const observed = computed(() => {
   const s = state.value
   if (!s) return []
   const codes = new Set<string>()
-  if (s.servers.some((x: any) => x.drift.status === 'drift') || s.infra.some((x: any) => x.drift)) codes.add('drift')
-  if (s.infra.some((x: any) => x.update) || s.apps.some((x: any) => x.update.available)) codes.add('update_available')
+  if (s.summary.drift) codes.add('drift')
+  if (s.summary.updates) codes.add('update_available')
+  if (s.summary.simulated) codes.add('reading_simulated')
+  if (s.summary.stale_read) codes.add('reading_stale')
+  if (s.summary.unavailable) codes.add('reading_unavailable')
   return [...codes]
 })
-const counts = computed(() => {
-  const s = state.value
-  if (!s) return null
-  return {
-    drift: s.servers.filter((x: any) => x.drift.status === 'drift').length + s.infra.filter((x: any) => x.drift).length
-      + s.apps.filter((x: any) => x.observation.status === 'drift').length,
-    updates: s.infra.filter((x: any) => x.update).length + s.apps.filter((x: any) => x.update.available).length,
-    auto: [...s.infra, ...s.apps].filter((x: any) => x.policy.mode === 'auto').length,
-  }
-})
+// Compteurs du serveur, identiques à ceux du tableau de bord et du rapport.
+const counts = computed(() => state.value?.summary || null)
 function machines(s: any) {
   return s.machines.map((m: any) => m.name).filter(Boolean).join(', ') || '—'
 }
@@ -139,10 +137,19 @@ function machines(s: any) {
             <div class="sum-item"><span class="n">{{ state.servers.length }}</span><span class="l">serveur(s)</span></div>
             <div class="sum-item"><span class="n">{{ state.infra.length }}</span><span class="l">hôte(s) d’applications</span></div>
             <div class="sum-item"><span class="n">{{ state.apps.length }}</span><span class="l">application(s) livrée(s)</span></div>
-            <div class="sum-item" :class="{ bad: counts.drift }"><span class="n">{{ counts.drift }}</span><span class="l">écart(s)</span></div>
+            <div class="sum-item" :class="{ bad: counts.drift }" data-testid="fleet-sum-drift"><span class="n">{{ counts.drift }}</span><span class="l">écart(s) réel(s)</span></div>
+            <div class="sum-item" data-testid="fleet-sum-simulated"><span class="n">{{ counts.simulated }}</span><span class="l">lecture(s) simulée(s)</span></div>
+            <div class="sum-item" :class="{ warn: counts.stale_read }" data-testid="fleet-sum-stale"><span class="n">{{ counts.stale_read }}</span><span class="l">lecture(s) périmée(s)</span></div>
+            <div class="sum-item" :class="{ warn: counts.unavailable }" data-testid="fleet-sum-unavailable"><span class="n">{{ counts.unavailable }}</span><span class="l">observation(s) indisponible(s)</span></div>
             <div class="sum-item" :class="{ warn: counts.updates }"><span class="n">{{ counts.updates }}</span><span class="l">mise(s) à jour disponible(s)</span></div>
             <div class="sum-item"><span class="n">{{ counts.auto }}</span><span class="l">en automatique</span></div>
           </div>
+          <p class="small muted" data-testid="fleet-rule">
+            Seule une lecture réelle de moins de {{ state.fresh_hours }} heures vaut « Conforme » ou « Écart ». Une lecture
+            simulée reste « Simulé » ; une lecture réelle plus ancienne est « Lecture périmée » ; une lecture impossible
+            est « Observation indisponible ». Aucune de ces trois n’est comptée ni ne se remet en conformité.
+            <NuxtLink to="/admin/decouverte">Découverte SSH</NuxtLink>
+          </p>
           <div class="checks" data-testid="fleet-checks">
             <h3>Vérification continue</h3>
             <p class="small muted">
@@ -175,18 +182,21 @@ function machines(s: any) {
         <p v-if="!state.servers.length" class="empty">Aucun déploiement actif dans ce projet.</p>
         <div v-else class="table-scroll">
           <table>
-            <thead><tr><th scope="col">Machines</th><th scope="col">Service</th><th scope="col">État du service</th><th scope="col">Dérive</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+            <thead><tr><th scope="col">Machines</th><th scope="col">Service</th><th scope="col">État du service</th><th scope="col">Attendu et observé</th><th scope="col">État de la configuration</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
             <tbody>
               <tr v-for="s in state.servers" :key="s.id" :data-testid="`fleet-server-${s.deployment_id}`">
                 <th scope="row">{{ machines(s) }}<div class="small muted">{{ s.environment_name }}<span v-if="s.is_production" class="badge warn prod-badge">Production</span></div></th>
                 <td class="small">{{ s.service }}</td>
                 <td><span class="badge" :class="SERVICE[s.service_status]?.[1] || 'neutral'">{{ SERVICE[s.service_status]?.[0] || s.service_status }}</span><div class="small muted">{{ s.service_reason }}</div></td>
+                <td class="small">
+                  <template v-if="s.drift.findings.length">
+                    <div v-for="f in s.drift.findings" :key="f.resource_name + f.attribute">{{ f.resource_name }} · {{ f.attribute }} : attendu {{ f.expected }}, observé {{ f.observed }}</div>
+                  </template>
+                  <span v-else class="muted">Taille déclarée de chaque machine</span>
+                </td>
                 <td>
-                  <span class="badge" :class="TONE[s.drift.status]">{{ s.drift.status_label }}</span>
-                  <div class="small muted">
-                    <template v-if="s.drift.at">lu le {{ dateTime(s.drift.at) }}</template>
-                    <template v-if="s.drift.findings.length"> · {{ s.drift.findings.map((f: any) => `${f.resource_name} : ${f.attribute}`).join(', ') }}</template>
-                  </div>
+                  <span class="badge" :class="TONE[s.drift.status]" :data-testid="`fleet-server-status-${s.deployment_id}`">{{ s.drift.status_label }}</span>
+                  <ReadingFacts :reading="s.drift.reading" :testid="`fleet-server-reading-${s.deployment_id}`" />
                 </td>
                 <td class="actions-cell">
                   <NuxtLink v-if="s.busy" :to="`/demandes/${s.busy.change_id}`" class="small">{{ s.busy.ref }} en cours</NuxtLink>
@@ -224,16 +234,17 @@ function machines(s: any) {
           </header>
           <div class="table-scroll">
             <table>
-              <thead><tr><th scope="col">Composant</th><th scope="col">Attendu</th><th scope="col">Observé</th><th scope="col">État</th></tr></thead>
+              <thead><tr><th scope="col">Composant</th><th scope="col">Attendu</th><th scope="col">Observé</th><th scope="col">État</th><th scope="col">Lecture</th></tr></thead>
               <tbody>
                 <tr v-for="c in h.components" :key="c.slug" :data-testid="`fleet-comp-${h.deployment_id}-${c.slug}`">
                   <th scope="row">{{ c.label }}<div class="small muted">{{ c.kind === 'container' ? 'conteneur' : 'service' }} {{ c.unit }}</div></th>
                   <td class="small">composant {{ c.version }}<div class="mono">{{ c.image_short }}</div></td>
                   <td class="small">
                     {{ c.observed_state }}<div class="mono">{{ c.observed_image }}</div>
-                    <div v-if="c.observed_at" class="muted">lu le {{ dateTime(c.observed_at) }} <span v-if="c.simulated" class="badge sim">Simulé</span></div>
+                    <div v-for="d in (c.status === 'drift' ? [] : c.differences)" :key="d" class="muted">Différence lue, sans valeur d’écart : {{ d }}</div>
                   </td>
-                  <td><span class="badge" :class="TONE[c.status]">{{ c.status_label }}</span><div v-for="d in c.drifts" :key="d" class="small muted">{{ d }}</div></td>
+                  <td><span class="badge" :class="TONE[c.status]" :data-testid="`fleet-comp-status-${h.deployment_id}-${c.slug}`">{{ c.status_label }}</span><div v-for="d in c.drifts" :key="d" class="small muted">{{ d }}</div></td>
+                  <td><ReadingFacts :reading="c.reading" /></td>
                 </tr>
               </tbody>
             </table>
@@ -256,7 +267,7 @@ function machines(s: any) {
               @click="open({ kind: 'update', item: h.subject, label: `Mettre à jour le socle de ${h.host}`, detail: `${h.update.label} : version choisie par Rackloom, fixée sur la demande.` })"
             >Mettre à jour…</button>
           </div>
-          <div v-else-if="h.drift && h.can_operate && h.reconcilable && !h.busy" class="update">
+          <div v-else-if="h.can_operate && h.reconcilable && !h.busy" class="update">
             <span class="small">Un conteneur ne correspond pas au catalogue.</span>
             <button type="button" :disabled="busy" @click="open({ kind: 'reconcile', item: `vm:${h.deployment_id}`, label: `Remettre en conformité ${h.host}`, detail: 'La configuration en service est réappliquée (même version).', origin: h.starting_point?.note })">Remettre en conformité…</button>
           </div>
@@ -274,8 +285,9 @@ function machines(s: any) {
                 <th scope="row">{{ a.title }}<div class="small muted">{{ a.app }} · {{ a.environment_name }}<span v-if="a.is_production" class="badge warn prod-badge">Production</span></div></th>
                 <td class="small">v{{ a.deployed_version }}<div class="mono">{{ a.image }}</div></td>
                 <td>
-                  <span class="badge" :class="TONE[a.observation.status]">{{ a.observation.status_label }}</span>
-                  <div v-if="a.observation.observed_at" class="small muted">lu le {{ dateTime(a.observation.observed_at) }} <span v-if="a.observation.simulated" class="badge sim">Simulé</span></div>
+                  <span class="badge" :class="TONE[a.observation.status]" :data-testid="`fleet-app-status-${a.app}-${a.environment}`">{{ a.observation.status_label }}</span>
+                  <div v-for="d in a.observation.drifts" :key="d" class="small muted">{{ d }}</div>
+                  <ReadingFacts :reading="a.observation.reading" />
                 </td>
                 <td class="small">
                   <template v-if="a.pending"><NuxtLink :to="`/demandes/${a.pending.change_id}`">{{ a.pending.ref }}</NuxtLink> en attente (v{{ a.pending.version }})</template>
@@ -290,7 +302,7 @@ function machines(s: any) {
                       @click="open({ kind: 'update', item: a.id, label: `Mettre à jour ${a.title} (${a.environment_name})`, detail: `${a.update.label} : livraison ordinaire, rendu recalculé.` })"
                     >Mettre à jour…</button>
                     <button
-                      v-else-if="a.observation.status === 'drift' && !a.pending" type="button" :disabled="busy"
+                      v-else-if="a.reconcilable" type="button" :disabled="busy"
                       @click="open({ kind: 'reconcile', item: a.id, label: `Remettre en conformité ${a.title}`, detail: `La version en service (v${a.deployed_version}) est livrée à nouveau.`, origin: a.starting_point?.note })"
                     >Remettre en conformité…</button>
                     <button

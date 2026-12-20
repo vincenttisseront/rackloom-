@@ -12,8 +12,9 @@ Lecture seule de bout en bout :
 - le worker lance un runner éphémère (profil `discover`) qui ne joint les machines que par le relais ; la sortie
   est relue strictement (`parse`), jamais exécutée ni interprétée.
 
-Les résultats alimentent l'observation des applications et des conteneurs d'infrastructure (plus de lecture
-simulée pour une machine lue récemment) et proposent l'import d'un conteneur comme application.
+Les résultats alimentent l'observation des applications et des conteneurs d'infrastructure (une machine déclarée
+n'est jamais lue en simulé : sa lecture est récente, périmée ou indisponible) et proposent l'import d'un conteneur
+comme application.
 """
 
 from __future__ import annotations
@@ -24,7 +25,7 @@ from datetime import datetime, timedelta
 from typing import Any
 from uuid import UUID
 
-from .. import audit, clock, sshca
+from .. import audit, clock, observation, sshca
 from ..connectors import capabilities_for
 from ..db import Conn, Jsonb
 from ..errors import ApiError, not_found
@@ -38,8 +39,8 @@ CONNECTOR_KIND = "discovery"
 CHOICES = (0, 15, 30, 60, 120, 240, 720, 1440)
 DEFAULT_MINUTES = 60
 MAX_TARGETS = 500
-# Une lecture plus ancienne que ce délai ne sert plus d'observation réelle (retour au simulé, signalé).
-FRESH_FOR = timedelta(hours=26)
+# Une lecture plus ancienne que ce délai est « Lecture périmée » (T04) : jamais remplacée par une lecture simulée.
+FRESH_FOR = observation.FRESH_FOR
 ANCHOR_SOURCE = "discovery"
 KEY_TYPE = "ssh-ed25519"
 
@@ -804,17 +805,45 @@ def view(conn: Conn) -> dict[str, Any]:
     }
 
 
-def target_for_deployment(conn: Conn, deployment_id: UUID | None) -> dict[str, Any] | None:
-    """Machine découverte récemment qui porte ce déploiement (par l'adresse de ses fiches machine)."""
+def reading_for_deployment(conn: Conn, deployment_id: UUID | None) -> tuple[str, dict[str, Any] | None]:
+    """Ce que la découverte sait des machines de ce déploiement (par l'adresse de leurs fiches machine).
+
+    `fresh` : lue il y a moins de `FRESH_FOR` ; `stale` : dernière lecture réussie plus ancienne ; `unavailable` :
+    machine déclarée à la découverte mais jamais lue ; `none` : aucune machine déclarée (seul cas où une lecture
+    simulée reste possible, badge « Simulé »).
+    """
     if deployment_id is None:
-        return None
-    for h in conn.execute(
-        "SELECT address FROM hosts WHERE deployment_id = %s AND address IS NOT NULL ORDER BY name", (deployment_id,)
-    ).fetchall():
-        target = fresh_target(conn, h["address"])
-        if target is not None:
-            return target
-    return None
+        return "none", None
+    rows = conn.execute(
+        "SELECT t.* FROM discovery_targets t JOIN hosts h ON h.address = t.address WHERE h.deployment_id = %s "
+        "AND t.enabled ORDER BY t.last_ok_at DESC NULLS LAST, h.name",
+        (deployment_id,),
+    ).fetchall()
+    if not rows:
+        return "none", None
+    best = rows[0]
+    if best["last_ok_at"] is None:
+        return "unavailable", best
+    if clock.now() - best["last_ok_at"] > FRESH_FOR:
+        return "stale", best
+    return "fresh", best
+
+
+def target_for_deployment(conn: Conn, deployment_id: UUID | None) -> dict[str, Any] | None:
+    """Machine découverte récemment qui porte ce déploiement, sinon None."""
+    kind, target = reading_for_deployment(conn, deployment_id)
+    return target if kind == "fresh" else None
+
+
+def unavailable_reading(target: dict[str, Any]) -> dict[str, Any]:
+    """Machine déclarée à la découverte mais jamais lue : l'observation est indisponible, pas simulée."""
+    detail = STATUS_LABELS.get(str(target.get("status")), str(target.get("status") or ""))
+    return {
+        "unavailable": f"la découverte SSH n'a encore jamais lu cette machine ({detail})" if detail
+        else "la découverte SSH n'a encore jamais lu cette machine",
+        "machine": target["address"],
+        "read_at": None,
+    }
 
 
 def observed_container(
@@ -831,6 +860,7 @@ def observed_container(
             "health": "conteneur introuvable sur la machine",
             "hostname": hostname,
             "observed_at": _iso(target["last_ok_at"]),
+            "read_at": _iso(target["last_ok_at"]),
             "machine": target["address"],
         }
     return {
@@ -841,5 +871,6 @@ def observed_container(
         "health": w["health"] or "aucun contrôle de santé déclaré",
         "hostname": hostname,
         "observed_at": _iso(w["observed_at"]),
+        "read_at": _iso(target["last_ok_at"]),
         "machine": target["address"],
     }
