@@ -38,5 +38,5 @@ def test_tableau_de_bord_vue_plateforme_et_activite(api, demo):
     assert {r["label"] for r in admin["platform"]["capacity"]} == {"Processeur", "Mémoire", "Stockage"}
     alice = api("alice").get(f"{API}/dashboard").json()
     assert alice["platform"] is None
-    assert len(alice["activity"]) == 14 and set(alice["activity"][0]) == {"day", "succeeded", "failed"}
+    assert len(alice["activity"]) == 14 and set(alice["activity"][0]) == {"day", "succeeded", "simulated", "failed"}
     assert [p["key"] for p in alice["pipeline"]] == ["to_complete", "to_approve", "approved", "running", "attention"]

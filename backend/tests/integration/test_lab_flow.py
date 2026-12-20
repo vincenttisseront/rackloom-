@@ -71,7 +71,14 @@ def test_d1_jusqu_au_succes_hote_sain(conn, demo, worker, lab, api):
     assert sheet["deployment"]["service_status_label"] == "Prêt"
     assert sheet["vcenter"]["simulated"] is True and sheet["address_simulated"] is True
     view = alice.get(f"{API}/changes/{c['id']}").json()
-    assert view["state_label"] == "Succès" and view["deployment"]["service_status"] == "ready"
+    # T02 : le service est observé prêt, mais la personnalisation invitée et l'adresse sont simulées
+    # (vCenter fictif) : la demande mixte est « Terminé (simulé) », jamais « Succès ».
+    assert view["deployment"]["service_status"] == "ready"
+    assert (view["state_label"], view["outcome"]) == ("Terminé (simulé)", "simulated")
+    assert view["result"]["simulated"] is True
+    simulated_steps = [s["name"] for s in view["execution_steps"]["simulated"]]
+    assert "Personnalisation invitée (vCenter fictif)" in simulated_steps
+    assert any(s["name"].startswith("Configuration nginx 1.0.0") for s in view["execution_steps"]["real"])
     # T10 : journaux et observations hors périmètre → 404.
     chloe = api("chloe")
     assert chloe.get(f"{API}/hosts/{host['id']}/observations?kind=journal").status_code == 404

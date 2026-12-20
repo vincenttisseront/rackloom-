@@ -14,7 +14,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
 from psycopg.rows import dict_row
 
-from .. import projects, workflow
+from .. import outcome, projects, workflow
 from ..changes import service
 from ..config import get_settings
 from ..db import Conn, get_pool
@@ -66,7 +66,14 @@ def change_events(change_id: UUID, request: Request, after: int = 0) -> list[dic
         change = service.get_change(u.conn, u.p, change_id)
         rows = u.conn.execute(f"SELECT {EVENT_COLUMNS} FROM events WHERE correlation_id = %s AND project_id = %s "
                               "AND id > %s ORDER BY id LIMIT 500", (change["id"], change["project_id"], after))
-        return [event_view(r) for r in rows.fetchall()]
+        out = [event_view(r) for r in rows.fetchall()]
+        # T02 : un passage à « Succès » enregistré avant la règle est relu avec elle.
+        if any(e["type"] == "change.state" and e["data"].get("to") == "succeeded" for e in out) and \
+                outcome.is_simulated(u.conn, change["id"]):
+            for e in out:
+                if e["type"] == "change.state" and e["data"].get("to") == "succeeded":
+                    e["data"] = {**e["data"], "label": outcome.SIMULATED_LABEL, "simulated": True}
+        return out
 
 
 def _start(request: Request, after: int | None) -> int:

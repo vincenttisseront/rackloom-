@@ -12,7 +12,7 @@ from __future__ import annotations
 from typing import Any
 from uuid import UUID
 
-from .. import audit, projects, resolver
+from .. import audit, outcome, projects, resolver
 from ..apps import list_apps, releases
 from ..changes import service
 from ..db import Conn
@@ -39,6 +39,20 @@ def _deployment(conn: Conn, item_id: str) -> dict[str, Any]:
 
 def _envs(conn: Conn, project: dict[str, Any]) -> dict[UUID, dict[str, Any]]:
     return {e["id"]: e for e in projects.environments(conn, project["id"])}
+
+
+def _simulated_start(current: bool, target: bool | None) -> dict[str, Any]:
+    """T02 : dit si l'état en place (point de départ) et l'état visé viennent d'exécutions simulées."""
+    note = None
+    if current and target:
+        note = ("Point de départ simulé : l'état en place et l'état visé viennent tous deux d'exécutions "
+                "simulées, rien de réel n'avait été modifié.")
+    elif current:
+        note = ("Point de départ simulé : l'état en place vient d'une exécution simulée, rien de réel n'avait "
+                "été modifié.")
+    elif target:
+        note = "L'état visé vient d'une exécution simulée : il n'a jamais été réellement en place."
+    return {"current_simulated": current, "target_simulated": target, "simulated_note": note}
 
 
 def _app_items(conn: Conn, project: dict[str, Any]) -> list[dict[str, Any]]:
@@ -72,6 +86,7 @@ def _app_items(conn: Conn, project: dict[str, Any]) -> list[dict[str, Any]]:
                 "target": f"version {target['app_version']}" if target else None,
                 "eligible": reason is None,
                 "reason": reason,
+                **_simulated_start(bool(running["simulated"]), bool(target["simulated"]) if target else None),
             })
     return items
 
@@ -134,6 +149,10 @@ def _vm_items(conn: Conn, project: dict[str, Any]) -> list[dict[str, Any]]:
             "target": service.change_ref(previous["change"]) if previous else None,
             "eligible": reason is None,
             "reason": reason,
+            **_simulated_start(
+                bool(current) and outcome.is_simulated(conn, current["change"]["id"]),
+                outcome.is_simulated(conn, previous["change"]["id"]) if previous else None,
+            ),
         })
     return items
 
@@ -157,7 +176,8 @@ def _documents(conn: Conn, project: dict[str, Any]) -> list[dict[str, Any]]:
 
 def history(conn: Conn, project_id: UUID, limit: int = 20) -> list[dict[str, Any]]:
     rows = conn.execute(
-        "SELECT r.*, u.display_name AS by_name, e.slug AS env_slug, c.seq, c.state AS change_state "
+        "SELECT r.*, u.display_name AS by_name, e.slug AS env_slug, c.seq, c.state AS change_state, "
+        f"(c.state = 'succeeded' AND {outcome.simulated_sql('c.id')}) AS change_simulated "
         "FROM rollbacks r JOIN users u ON u.id = r.created_by JOIN environments e ON e.id = r.environment_id "
         "JOIN changes c ON c.id = r.change_id WHERE r.project_id = %s ORDER BY r.created_at DESC LIMIT %s",
         (project_id, limit),
@@ -165,7 +185,7 @@ def history(conn: Conn, project_id: UUID, limit: int = 20) -> list[dict[str, Any
     return [{"id": str(r["id"]), "at": r["created_at"].isoformat(), "kind": r["kind"], "subject": r["subject"],
              "from": r["from_ref"], "to": r["to_ref"], "environment": r["env_slug"], "reason": r["reason"],
              "by": r["by_name"], "change_id": str(r["change_id"]), "change_ref": f"CHG-{r['seq']:04d}",
-             "change_state": r["change_state"]} for r in rows]
+             "change_state": r["change_state"], "change_simulated": bool(r["change_simulated"])} for r in rows]
 
 
 def candidates(conn: Conn, principal: Principal, project: dict[str, Any]) -> dict[str, Any]:

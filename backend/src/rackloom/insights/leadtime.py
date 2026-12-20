@@ -12,7 +12,7 @@ from datetime import datetime, timedelta
 from typing import Any
 from uuid import UUID
 
-from .. import clock
+from .. import clock, outcome
 from ..db import Conn
 
 STAGES = (
@@ -106,12 +106,13 @@ def _items(conn: Conn, project_ids: list[UUID], since: datetime, until: datetime
         ([c["id"] for c in changes],),
     ).fetchall():
         rows.setdefault(t["change_id"], []).append((t["to_state"], t["at"]))
+    simulated = outcome.simulated_ids(conn, [c["id"] for c in changes])
     out = []
     for c in changes:
         st = stages(c["created_at"], rows.get(c["id"], []))
         if st is None or not since <= st["finished_at"] < until:
             continue
-        out.append({**c, **st})
+        out.append({**c, **st, "simulated": c["id"] in simulated})
     return out
 
 
@@ -121,8 +122,12 @@ def _summary(items: list[dict[str, Any]]) -> dict[str, Any]:
     known = {k: v for k, v in per_stage.items() if v is not None}
     total_median = sum(known.values()) or None
     bottleneck = max(known, key=lambda k: known[k]) if known and total_median else None
+    simulated = sum(1 for i in items if i.get("simulated"))
     return {
         "count": len(items),
+        # T02 : les demandes terminées en simulation sont comptées à part, jamais comme des réussites réelles.
+        "real_count": len(items) - simulated,
+        "simulated_count": simulated,
         "median": _percentile(totals, 0.5),
         "median_label": human(_percentile(totals, 0.5)),
         "p90": _percentile(totals, 0.9),
@@ -178,10 +183,15 @@ def report(conn: Conn, project_ids: list[UUID], *, days: int = 30) -> dict[str, 
                 "project": i["project_slug"],
                 "environment_name": i["env_name"],
                 "total_label": human(i["total"]),
+                "simulated": bool(i.get("simulated")),
+                "outcome_label": outcome.SIMULATED_LABEL if i.get("simulated") else "Aboutie",
                 "stages": [{"key": k, "label": label, "label_value": human(i["stages"][k])} for k, label in STAGES],
                 "longest": dict(STAGES)[max(i["stages"], key=lambda k: i["stages"][k])],
             }
             for i in slowest
         ],
         "note": "Calculé sur l'historique des états des demandes abouties de la période ; rien n'est estimé.",
+        "simulated_note": (
+            f"{summary['simulated_count']} demande(s) sur {summary['count']} terminée(s) en simulation : au moins une "
+            "étape simulée, donc pas une réussite réelle." if summary["simulated_count"] else None),
     }

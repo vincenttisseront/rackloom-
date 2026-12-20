@@ -101,7 +101,7 @@ const observed = computed(() => (report.value?.changes.failed ? ['report_failed'
             <NuxtLink :to="`/projets/${slug}/rapports/${w.week_start}`" :class="{ on: !report?.preview && report?.week_start === w.week_start }">
               Semaine du {{ fmtWeek(w.week_start) }}
             </NuxtLink>
-            <span class="small muted">{{ w.succeeded }} réussie(s)<template v-if="w.failed">, <span class="bad-text">{{ w.failed }} en échec</span></template></span>
+            <span class="small muted">{{ w.succeeded }} réussie(s)<template v-if="w.simulated">, {{ w.simulated }} simulée(s)</template><template v-if="w.failed">, <span class="bad-text">{{ w.failed }} en échec</span></template></span>
           </li>
           <li v-if="!listing.items.length" class="small muted">Aucun rapport enregistré pour l'instant : le premier sera composé lundi.</li>
         </ul>
@@ -120,6 +120,7 @@ const observed = computed(() => (report.value?.changes.failed ? ['report_failed'
         </ul>
         <div class="sum">
           <div class="sum-item ok"><span class="n">{{ report.changes.succeeded }}</span><span class="l">demande(s) réussie(s)</span></div>
+          <div v-if="report.changes.simulated !== undefined" class="sum-item" data-testid="report-simulated"><span class="n">{{ report.changes.simulated }}</span><span class="l">terminée(s) en simulation</span></div>
           <div class="sum-item" :class="{ bad: report.changes.failed }"><span class="n">{{ report.changes.failed }}</span><span class="l">en échec</span></div>
           <div class="sum-item"><span class="n">{{ report.changes.created }}</span><span class="l">créée(s)</span></div>
           <div class="sum-item"><span class="n">{{ report.lead_time.median_label }}</span><span class="l">délai médian ({{ report.lead_time.count }})</span></div>
@@ -136,7 +137,7 @@ const observed = computed(() => (report.value?.changes.failed ? ['report_failed'
               <tr v-for="c in report.changes.list" :key="c.change_id">
                 <th scope="row"><NuxtLink :to="`/demandes/${c.change_id}`"><span class="muted">{{ c.ref }}</span> {{ c.title }}</NuxtLink></th>
                 <td>{{ c.environment || '—' }}<span v-if="c.is_production" class="badge warn prod-badge">Production</span></td>
-                <td><span class="badge" :class="c.outcome === 'Échec' ? 'bad' : 'ok'">{{ c.outcome }}</span></td>
+                <td><span class="badge" :class="c.outcome === 'Échec' ? 'bad' : c.simulated ? 'sim' : 'ok'">{{ c.outcome }}</span></td>
               </tr>
             </tbody>
           </table>

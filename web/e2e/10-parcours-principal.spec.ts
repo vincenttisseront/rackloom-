@@ -88,9 +88,15 @@ test('§1.1 parcours principal au clavier — D1, T30, T31', async ({ page }) =>
   await press(page.getByTestId('approve'))
   await expect(page.getByText('Plan approuvé : exécution du plan approuvé.')).toBeVisible()
 
-  // 10-11. Exécution du plan approuvé, Ansible, vérification : « Succès » seulement si le service est prêt.
-  await expect(page.getByTestId('service-result')).toContainText('Succès — service prêt', { timeout: 300_000 })
-  await waitState(page, 'Succès')
+  // 10-11. Exécution du plan approuvé, Ansible, vérification. Le service est observé prêt, mais la
+  // personnalisation invitée et l'adresse sont simulées (vCenter fictif) : la demande se termine en
+  // « Terminé (simulé) », jamais en « Succès » (T02).
+  await expect(page.getByTestId('service-result')).toContainText('Terminé (simulé)', { timeout: 300_000 })
+  await expect(page.getByTestId('service-result')).toContainText('Votre service est prêt')
+  await expect(page.getByTestId('change-success-note')).toHaveCount(0)
+  await waitState(page, 'Terminé (simulé)')
+  await expect(page.getByTestId('steps-simulated')).toContainText('Personnalisation invitée')
+  await expect(page.getByTestId('steps-real')).toContainText('Configuration nginx')
   const guest = page.getByTestId('job').filter({ hasText: 'Personnalisation invitée' })
   await expect(guest.locator('.badge.sim').first()).toBeVisible()
   await expectAccessible(page, 'résultat (Bruno)')
@@ -99,7 +105,7 @@ test('§1.1 parcours principal au clavier — D1, T30, T31', async ({ page }) =>
   await logout(page)
   await login(page, 'alice')
   await press(page.getByRole('link', { name: new RegExp(ref) }).first())
-  await expect(page.getByTestId('service-result')).toContainText('Succès — service prêt')
+  await expect(page.getByTestId('service-result')).toContainText('Terminé (simulé)')
   const hostLink = page.getByTestId('hosts').getByRole('link', { name: /vit-dev-web-\d\d/ })
   const hostName = (await hostLink.innerText()).trim()
   await press(hostLink)

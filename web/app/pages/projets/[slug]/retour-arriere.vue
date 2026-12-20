@@ -148,8 +148,8 @@ const observed = computed(() => (preview.value?.blocked || []).map((b: any) => b
                 <tr v-for="it in [...eligible, ...others]" :key="it.id" :class="{ dropped: !it.eligible }" :data-testid="`rb-item-${it.id}`">
                   <th scope="row">{{ it.label }}<div class="small muted">{{ it.kind_label }}<template v-if="it.reason"> · {{ it.reason }}</template></div></th>
                   <td>{{ it.environment_name }}<span v-if="it.is_production" class="badge warn prod-badge">Production</span></td>
-                  <td class="small">{{ it.current || '—' }}</td>
-                  <td class="small">{{ it.target || '—' }}</td>
+                  <td class="small">{{ it.current || '—' }} <SimBadge v-if="it.current_simulated" title="Point de départ simulé : cet état vient d'une exécution simulée" /></td>
+                  <td class="small">{{ it.target || '—' }} <SimBadge v-if="it.target_simulated" title="Cet état vient d'une exécution simulée" /></td>
                   <td>
                     <button
                       v-if="it.eligible" type="button" :class="{ primary: form.item !== it.id }"
@@ -179,6 +179,7 @@ const observed = computed(() => (preview.value?.blocked || []).map((b: any) => b
             <template v-if="preview.outcome === 'ready'">{{ preview.label }} en {{ preview.environment_name }} : {{ preview.current }} → {{ preview.target }}. {{ preview.note }}</template>
             <template v-else>Ce retour est bloqué : {{ preview.blocked.map((b: any) => b.message).join(' ; ') }}</template>
           </div>
+          <p v-if="preview.simulated_note" class="banner warn small" role="status" data-testid="rb-simulated-start">{{ preview.simulated_note }}</p>
           <h3>Ce qui changerait</h3>
           <CompareTable :rows="preview.rows" testid="rb-compare" />
           <label for="rb-reason" class="q-label">Motif <span class="small muted">(requis, visible de l’approbateur)</span></label>
@@ -210,7 +211,7 @@ const observed = computed(() => (preview.value?.blocked || []).map((b: any) => b
             <tr v-for="h in data.history" :key="h.id">
               <td>{{ dateTime(h.at) }}</td><td>{{ h.subject }} <span class="small muted">({{ h.environment }})</span></td>
               <td class="small">{{ h.from }} → {{ h.to }}</td><td class="small">{{ h.reason }}</td>
-              <td><NuxtLink :to="`/demandes/${h.change_id}`">{{ h.change_ref }}</NuxtLink> <span class="small muted">{{ STATE[h.change_state] || h.change_state }}</span></td>
+              <td><NuxtLink :to="`/demandes/${h.change_id}`">{{ h.change_ref }}</NuxtLink> <span class="small muted">{{ h.change_simulated ? 'terminée en simulation' : STATE[h.change_state] || h.change_state }}</span></td>
               <td>{{ h.by || '—' }}</td>
             </tr>
           </tbody>
