@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from .. import hosts as hosts_mod
-from .. import outcome, registry, resolver, workflow
+from .. import outcome, registry, resolver, wording, workflow
 from ..changes import presentation
 from ..changes.service import change_ref
 from ..changes.transitions import STATES
@@ -427,8 +427,8 @@ def _change_result(change: dict[str, Any], deployment: dict[str, Any] | None,
     simulated = simulated or bool(delivery["simulated"])
     tone = "bad" if delivery["state"] == "failed" or change["state"] == "failed" else (
         "neutral" if simulated else "ok")
-    return {"object": change["kind"], "title": title, "label": labels.get(delivery["state"], delivery["state"]),
-            "tone": tone, "simulated": simulated}
+    return {"object": change["kind"], "title": title,
+            "label": labels.get(delivery["state"], wording.JOB_STATE_FALLBACK), "tone": tone, "simulated": simulated}
 
 
 def _execution_steps(conn: Conn, change: dict[str, Any]) -> dict[str, Any]:
@@ -438,7 +438,8 @@ def _execution_steps(conn: Conn, change: dict[str, Any]) -> dict[str, Any]:
     split = outcome.steps(conn, change["id"])
     for group in split.values():
         for step in group:
-            step["job_label"] = JOB_LABELS.get(step["job_kind"], step["job_kind"])
+            step["job_label"] = JOB_LABELS.get(step["job_kind"], wording.JOB_FALLBACK)
+            step["name"] = wording.step_name(step["name"])
     return {**split, "simulated_note": outcome.SIMULATED_NOTE if split["simulated"] else None}
 
 
@@ -568,7 +569,12 @@ def deployment_view(conn: Conn, principal: Principal, dep: dict[str, Any]) -> di
     return {
         **deployment_summary(conn, dep),
         "project_id": str(dep["project_id"]),
-        "service_checks": dep["service_checks"],
+        # T06 : chaque contrôle de santé porte son libellé ; l'écran n'affiche pas le code du contrôle.
+        "service_checks": [
+            {**block, "checks": [{**c, "label": wording.check_label(c.get("type"))}
+                                 for c in (block.get("checks") or []) if isinstance(c, dict)]}
+            for block in (dep["service_checks"] or []) if isinstance(block, dict)
+        ],
         "service_card": service_card.build(conn, dep, principal=principal),
         "hosts": [
             {
@@ -592,27 +598,49 @@ def job_view(conn: Conn, job: dict[str, Any]) -> dict[str, Any]:
 
     steps = conn.execute("SELECT * FROM job_steps WHERE job_id = %s ORDER BY seq", (job["id"],)).fetchall()
     wait = job.get("wait_reason")
+    # T06 : libellés fonctionnels fournis par le serveur ; l'écran n'affiche jamais le code.
+    refusal = next((s["summary"].get("reason") for s in reversed(steps)
+                    if s["state"] == "failed" and isinstance(s["summary"], dict) and s["summary"].get("reason")),
+                   None) if job["blocked_reason"] else None
+    from ..executions.queue import JOB_LABELS
+
     return {"id": str(job["id"]), "kind": job["kind"], "class": job["class"], "state": job["state"],
+            "kind_label": JOB_LABELS.get(job["kind"], wording.JOB_FALLBACK),
+            "state_label": wording.job_state_label(job["state"]),
             "attempts": job["attempts"], "blocked_reason": job["blocked_reason"],
+            "blocked_reason_label": wording.block_reason_label(job["blocked_reason"], refusal),
             "wait_reason": wait,
             "wait_reason_label": fair.waiting_reason_label(wait),
             "dispatched_at": iso(job["dispatched_at"]), "cancel_requested_at": iso(job["cancel_requested_at"]),
             "created_at": iso(job["created_at"]), "finished_at": iso(job["finished_at"]),
             # T02 : un job dont une étape est simulée n'est jamais affiché « réussi ».
             "simulated": any(s["simulated"] for s in steps),
-            "steps": [{"seq": s["seq"], "name": s["name"], "state": s["state"], "simulated": s["simulated"],
+            "steps": [{"seq": s["seq"], "name": wording.step_name(s["name"]), "state": s["state"],
+                       "simulated": s["simulated"],
                        "started_at": iso(s["started_at"]), "finished_at": iso(s["finished_at"]),
                        "summary": s["summary"]} for s in steps]}
 
 
+def _event_data(data: dict[str, Any]) -> dict[str, Any]:
+    if isinstance(data.get("step"), str):
+        return {**data, "step": wording.step_name(data["step"])}
+    return data
+
+
 def event_view(row: dict[str, Any]) -> dict[str, Any]:
     from ..events import scrub_event_data
+    from ..executions.queue import JOB_LABELS
 
     data = row["data"] if isinstance(row["data"], dict) else {}
-    return {"id": row["id"], "type": row["type"], "source": row["source"], "severity": row["severity"],
+    # T06 : libellés fonctionnels de l'événement et, pour un événement de job, de l'étape concernée.
+    job_label = (JOB_LABELS.get(str(data.get("kind")), wording.JOB_FALLBACK)
+                 if str(row["type"]).startswith("job.") else None)
+    return {"id": row["id"], "type": row["type"], "label": wording.event_label(row["type"]),
+            "job_label": job_label,
+            "source": row["source"], "severity": row["severity"],
             "occurred_at": iso(row["occurred_at"]), "job_id": str(row["job_id"]) if row["job_id"] else None,
             "correlation_id": str(row["correlation_id"]) if row["correlation_id"] else None,
-            "data": scrub_event_data(data)}
+            "data": _event_data(scrub_event_data(data))}
 
 
 def host_view(conn: Conn, host: dict[str, Any]) -> dict[str, Any]:

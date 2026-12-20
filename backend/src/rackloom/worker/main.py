@@ -12,7 +12,7 @@ from typing import Any
 
 import psycopg
 
-from .. import connectors, events
+from .. import connectors, events, wording
 from ..changes.transitions import transition
 from ..config import Settings, get_settings
 from ..db import Jsonb, transaction
@@ -103,7 +103,11 @@ class Worker:
                                  (job["stack_id"], job["id"]))
                 ctx.event(conn, "job.failed", {"kind": job["kind"], "error": type(exc).__name__,
                                                "message": message}, severity="error")
-                self._fail_change(conn, job, f"job {job['kind']} en échec ({type(exc).__name__})")
+                # T06 : le motif montré à la personne nomme l'étape, pas son code ; le détail technique
+                # reste dans le résultat du job et la chronologie.
+                self._fail_change(
+                    conn, job,
+                    f"{queue.JOB_LABELS.get(job['kind'], wording.JOB_FALLBACK)} : échec inattendu de l'exécution")
         except queue.LeaseLost:
             pass
 

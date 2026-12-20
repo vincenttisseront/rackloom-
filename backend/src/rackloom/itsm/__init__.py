@@ -12,7 +12,7 @@ import hashlib
 from typing import Any
 from uuid import UUID
 
-from .. import audit, events
+from .. import audit, events, wording
 from ..canonical import digest
 from ..config import get_settings
 from ..db import Conn, Jsonb
@@ -79,6 +79,7 @@ def ticket_view(row: dict[str, Any]) -> dict[str, Any]:
         "external_key": row["external_key"],
         "title": row["title"],
         "status": row["status"],
+        "status_label": wording.ticket_status_label(row["status"]),
         "dedupe_key": row["dedupe_key"],
         "rackloom_url": row["rackloom_url"],
         "created_at": row["created_at"].isoformat() if row["created_at"] else None,

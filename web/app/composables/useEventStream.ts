@@ -3,6 +3,8 @@
 export interface RackloomEvent {
   id: number
   type: string
+  label?: string
+  job_label?: string | null
   source: string
   severity: string
   occurred_at: string
