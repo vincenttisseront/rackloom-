@@ -69,6 +69,6 @@ test('AT01 — atelier, publication distincte, deux machines par vagues', async 
   const ref = (await page.locator('.crumbs').innerText()).split('›').pop()!.trim()
   await expect(page.getByTestId('plan-waves')).toContainText('pilote')
   await approveAsBruno(page, ref)
-  await expect(page.getByTestId('service-result')).toContainText('Succès — service prêt', { timeout: 600_000 })
+  await expect(page.getByTestId('service-result')).toContainText('Terminé (simulé)', { timeout: 600_000 })
   await ines.dispose()
 })

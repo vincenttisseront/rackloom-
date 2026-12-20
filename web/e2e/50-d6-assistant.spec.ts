@@ -12,7 +12,7 @@ async function formJourney(page: Page): Promise<string> {
   const ref = (await page.locator('.crumbs').innerText()).split('›').pop()!.trim()
   const cid = page.url().split('/').pop()!
   await approveAsBruno(page, ref)
-  await expect(page.getByTestId('service-result')).toContainText('Succès — service prêt', { timeout: 300_000 })
+  await expect(page.getByTestId('service-result')).toContainText('Terminé (simulé)', { timeout: 300_000 })
   await logout(page)
   return cid
 }

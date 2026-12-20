@@ -271,7 +271,7 @@ onMounted(async () => {
           <ul v-if="recent[p.slug]?.length" class="change-list">
             <li v-for="c in recent[p.slug]" :key="c.id">
               <NuxtLink :to="`/demandes/${c.id}`"><span class="mono ref">{{ c.ref }}</span> {{ c.title }}</NuxtLink>
-              <StatePill :state="c.state" :label="c.state_label" />
+              <StatePill :state="c.state" :label="c.state_label" :simulated="c.simulated" />
             </li>
           </ul>
           <p v-else class="empty small">Aucune demande.</p>

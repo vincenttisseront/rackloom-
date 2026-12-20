@@ -13,7 +13,7 @@ from uuid import UUID
 
 import psycopg
 
-from .. import audit, events, projects, registry, resolver
+from .. import audit, events, outcome, projects, registry, resolver
 from ..canonical import digest
 from ..db import Conn, Jsonb
 from ..errors import ApiError, not_found
@@ -25,6 +25,10 @@ from .transitions import EDITABLE, STATES, release_names, transition
 SOURCES = ("webui", "chat", "api", "ci", "duplicate", "rollback")
 ACTIVE_STATES = {"validated", "planning", "plan_ready", "approved", "executing", "verifying", "uncertain",
                  "reconciling"}
+
+
+def _state_text(conn: Conn, change: dict[str, Any]) -> str:
+    return outcome.change_label(conn, change, STATES[change["state"]])
 
 
 def change_ref(change: dict[str, Any]) -> str:
@@ -143,7 +147,7 @@ def add_version(conn: Conn, principal: Principal, change_id: UUID, body: dict[st
     change = get_change(conn, principal, change_id, for_update=True)
     require_role(principal, "operator", change["project_id"])
     if change["state"] not in EDITABLE:
-        raise ApiError(409, "not_editable", f"demande non modifiable dans l'état « {STATES[change['state']]} »")
+        raise ApiError(409, "not_editable", f"demande non modifiable dans l'état « {_state_text(conn, change)} »")
     base = body.get("base_version_no")
     if not isinstance(base, int) or isinstance(base, bool) or base != change["current_version_no"]:
         raise ApiError(409, "stale_version", "une version plus récente existe : rechargez la demande",
@@ -324,7 +328,7 @@ def submit(conn: Conn, principal: Principal, change_id: UUID, revision_no: int,
         raise ApiError(422, "unconfirmed_suggestion", "des valeurs proposées par l'assistant ne sont pas confirmées",
                        field=pending[0])
     if change["state"] not in ("draft", "plan_expired"):
-        raise ApiError(409, "invalid_state", f"soumission impossible dans l'état « {STATES[change['state']]} »")
+        raise ApiError(409, "invalid_state", f"soumission impossible dans l'état « {_state_text(conn, change)} »")
     # ADR-0022 : grille « prêt à déployer » (bloquante si la politique l'exige) et trace du cadrage.
     from ..intake import readiness as intake_readiness
     from ..intake import traces as intake_traces

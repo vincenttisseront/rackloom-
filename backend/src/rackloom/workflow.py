@@ -11,7 +11,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from . import clock, resolver
+from . import clock, outcome, resolver
 from .changes.transitions import ALLOWED, EDITABLE, STATES
 from .db import Conn
 from .errors import ApiError
@@ -94,10 +94,11 @@ def _change_actions(conn: Conn, principal: Principal, change: dict[str, Any], no
         (change["id"], change["current_version_no"]),
     ).fetchone()
 
-    out["edit"] = None if state in EDITABLE else f"demande non modifiable dans l'état « {STATES[state]} »"
+    state_text = outcome.change_label(conn, change, STATES[state])
+    out["edit"] = None if state in EDITABLE else f"demande non modifiable dans l'état « {state_text} »"
 
     if state not in ("draft", "plan_expired"):
-        out["submit"] = f"soumission impossible dans l'état « {STATES[state]} »"
+        out["submit"] = f"soumission impossible dans l'état « {state_text} »"
     elif revision is None or revision["outcome"] != "resolved":
         out["submit"] = "la révision courante n'est pas résolue"
     elif version is not None and resolver.unconfirmed(version["provenance"]):

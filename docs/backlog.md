@@ -311,8 +311,8 @@ tranche touche un seul domaine fonctionnel et se livre seule. Seules les tranche
 | Id | Fonction | État |
 |---|---|---|
 | T01 | Page d'une demande : nature, projet, environnement, objet réellement concerné, état, étape atteinte ; fiche du service seulement comme résultat d'une demande qui la concerne et dont l'exécution est terminée ; hôte en contexte | testé localement (0.24.1) |
-| T02 | État final « Terminé (simulé) » pour toute demande dont une étape est simulée | à faire |
-| T03 | Pilotage : réussites réelles, terminées en simulation et échecs comptés séparément | à faire |
+| T02 | État final « Terminé (simulé) » pour toute demande dont une étape est simulée, création de machines comprise (règle stricte) ; étapes réelles et simulées séparées ; même classement partout | testé localement |
+| T03 | Pilotage : réussites réelles, terminées en simulation et échecs comptés séparément | à faire (comptes séparés au tableau de bord, aux délais et au rapport depuis T02) |
 | T06 | Libellés fonctionnels des huit natures de demande partout | à faire (page de détail faite en T01) |
 | T07 | Ligne « où en est la demande, qui doit agir, action suivante » | à faire |
 | T08 | Décision d'approbation visible en permanence sur la demande | à faire |
