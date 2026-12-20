@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 from uuid import UUID
 
-from .. import admission, artifacts, compliance, drift, hosts, ipam, registry, sshca
+from .. import admission, artifacts, compliance, drift, hosts, ipam, registry, sshca, wording
 from ..canonical import digest, file_tree_matches
 from ..changes.transitions import transition
 from ..db import Conn, Jsonb
@@ -154,7 +154,7 @@ def _admit(r: JobContext, conn: Conn, ctx: dict[str, Any], recompute=None, stage
         stage=stage,
     )
     label = (
-        f"Admission (règles {decision['policy']['version']})"
+        wording.step_name(f"Admission (règles {decision['policy']['version']})")
         if stage == "start"
         else "Contrôle avant envoi au fournisseur"
     )

@@ -23,7 +23,7 @@ from uuid import UUID
 
 import httpx
 
-from .. import clock, outcome, secrets
+from .. import clock, outcome, secrets, wording
 from ..db import Conn, Jsonb
 from ..identity.authz import Principal, load_bindings
 from ..ids import uuid7
@@ -73,8 +73,12 @@ def _message(conn: Conn, event: dict[str, Any], cat: str, project: dict[str, Any
     data = event.get("data") or {}
     href = f"/projets/{project['slug']}"
     category_label = CATEGORIES[cat]
+    nature: str | None = None
     if event["type"] == "change.state" and event["correlation_id"]:
-        c = conn.execute("SELECT id, seq, title FROM changes WHERE id = %s", (event["correlation_id"],)).fetchone()
+        c = conn.execute("SELECT id, seq, title, kind FROM changes WHERE id = %s",
+                         (event["correlation_id"],)).fetchone()
+        # T06 : la nature de la demande accompagne la catégorie, en clair.
+        nature = wording.kind_label(c["kind"]) if c else None
         word = STATE_WORDS.get(str(data.get("to")), str(data.get("label") or ""))
         # T02 : une demande dont une étape a été simulée n'est jamais annoncée « réussie ».
         if data.get("to") == "succeeded":
@@ -98,6 +102,8 @@ def _message(conn: Conn, event: dict[str, Any], cat: str, project: dict[str, Any
         href = f"/projets/{project['slug']}/etat"
     else:
         title = "Bail à échéance" if event["type"] == "lease.reminded" else "Bail expiré"
+    if nature:
+        category_label = f"{category_label} · {nature}"
     return {"title": title[:200], "project": project["name"], "category": category_label, "href": href,
             "url": absolute_url(href)}
 

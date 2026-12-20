@@ -238,6 +238,9 @@ const result = computed(() => change.value?.result || null)
 const serviceIsResult = computed(() => result.value?.object === 'service')
 const hostContext = computed(() => (service.value?.role === 'host' ? service.value : null))
 const subjectContext = computed(() => (service.value && service.value.role !== 'host' && !serviceIsResult.value ? service.value : null))
+// T07 : le motif est en tête de page pour toutes les natures. Quand la ligne de suite le porte déjà comme cause,
+// la bannière ne le répète pas.
+const causeIsReason = computed(() => !!change.value?.status_line?.cause && change.value.status_line.cause === change.value.reason)
 // Même règle que StatePill : « Succès » seulement si aucune étape n'a été simulée (libellé du serveur) et si
 // le service résultat est vérifié prêt.
 const stateText = computed(() => (
@@ -299,6 +302,85 @@ async function syncItsm() {
       </div>
     </div>
 
+    <!-- T07 : où en est la demande, qui doit agir, action suivante. Calculé par le serveur ; n'ouvre aucune action. -->
+    <section v-if="change.status_line" class="status-line" :class="change.status_line.tone" aria-labelledby="status-line-title" data-testid="status-line">
+      <h2 id="status-line-title" class="sr-only">Suite attendue</h2>
+      <dl>
+        <div>
+          <dt>Où en est la demande</dt>
+          <dd data-testid="status-where">
+            <strong>{{ change.status_line.where }}</strong>
+            <span v-if="change.status_line.detail" class="small" data-testid="status-detail"> — {{ change.status_line.detail }}</span>
+          </dd>
+        </div>
+        <div v-if="change.status_line.cause">
+          <dt>Cause</dt>
+          <dd><span :data-testid="causeIsReason ? 'change-reason' : 'status-cause'" :role="change.status_line.tone === 'bad' ? 'alert' : undefined">{{ change.status_line.cause }}</span></dd>
+        </div>
+        <div>
+          <dt>Qui doit agir</dt>
+          <dd data-testid="status-who">
+            {{ change.status_line.who }}<template v-if="change.status_line.who_names?.length"> ({{ change.status_line.who_names.join(', ') }})</template>
+            <span v-if="change.status_line.you" class="badge info" data-testid="status-you">C'est à vous</span>
+          </dd>
+        </div>
+        <div>
+          <dt>Action suivante</dt>
+          <dd data-testid="status-next">{{ change.status_line.next }}</dd>
+        </div>
+      </dl>
+    </section>
+
+    <!-- T08 : la décision d'approbation, visible en permanence. Lecture seule : décider reste « Votre décision ». -->
+    <section v-if="change.decisions" class="decisions" aria-labelledby="decisions-title" data-testid="decisions">
+      <h2 id="decisions-title">Décision d'approbation</h2>
+      <p v-if="change.decisions.empty" class="small muted" data-testid="decision-empty">{{ change.decisions.empty }}</p>
+      <article
+        v-for="(d, i) in change.decisions.items" :key="d.id" class="decision" :class="{ past: Number(i) > 0 }"
+        :aria-label="`${d.subject_label} ${d.decision_label.toLowerCase()} par ${d.by}`" data-testid="decision-item"
+      >
+        <p v-if="Number(i) === 1" class="small muted decision-past-title">Décisions précédentes</p>
+        <dl>
+          <div>
+            <dt>Décision</dt>
+            <dd>
+              <span class="badge" :class="d.decision === 'approved' ? 'ok' : 'bad'" data-testid="decision-verdict">{{ d.decision_label }}</span>
+              <span class="small"> {{ d.subject_label }}</span>
+            </dd>
+          </div>
+          <div>
+            <dt>Par</dt>
+            <dd data-testid="decision-by">{{ d.by }}</dd>
+          </div>
+          <div>
+            <dt>Date et heure</dt>
+            <dd><time :datetime="d.at" data-testid="decision-at">{{ dateTimeLong(d.at) }}</time></dd>
+          </div>
+          <div>
+            <dt>Commentaire</dt>
+            <dd data-testid="decision-comment">
+              <template v-if="d.comment">« {{ d.comment }} »</template>
+              <span v-else class="muted">Aucun commentaire</span>
+            </dd>
+          </div>
+          <div class="two">
+            <dt>Contenu concerné</dt>
+            <dd data-testid="decision-about">
+              {{ d.about }} · empreinte du dossier d'exécution
+              <span class="mono" :title="d.digest" data-testid="decision-digest">{{ d.digest.slice(0, 16) }}</span>
+            </dd>
+          </div>
+          <div class="wide">
+            <dt>Validité</dt>
+            <dd data-testid="decision-validity">
+              <span class="badge" :class="d.validity.tone" data-testid="decision-validity-label">{{ d.validity.label }}</span>
+              <span class="small"> {{ d.validity.detail }}</span>
+            </dd>
+          </div>
+        </dl>
+      </article>
+    </section>
+
     <form v-if="dupOpen" class="card dup-to" data-testid="duplicate-to-form" @submit.prevent="duplicateTo">
       <p class="small muted">Même besoin pour un autre environnement du projet : Rackloom recalcule toute la technique pour lui.</p>
       <div class="actions">
@@ -325,7 +407,7 @@ async function syncItsm() {
     </div>
 
     <div
-      v-if="change.reason && (change.reason_tone !== 'info' || !service)"
+      v-if="change.reason && !causeIsReason && !(change.state === 'succeeded' && serviceIsResult)"
       class="banner"
       :class="change.reason_tone"
       :role="change.reason_tone === 'bad' ? 'alert' : 'status'"
@@ -380,6 +462,9 @@ async function syncItsm() {
         </dd>
       </dl>
     </section>
+
+    <!-- T09 : une livraison n'a pas de besoin saisi ; ses informations sont rangées par origine réelle. -->
+    <DeliveryRequest v-if="change.delivery_request" :request="change.delivery_request" />
 
     <!-- F57 : fiche service — état observé + contrôles de santé, jamais le seul succès d'un job. Affichée
          seulement comme résultat : exécution terminée et service objet de la demande. -->
@@ -456,7 +541,7 @@ async function syncItsm() {
       <ul v-else class="small" data-testid="itsm-tickets">
         <li v-for="t in itsmTickets" :key="t.id">
           <strong>{{ t.external_key }}</strong>
-          <span class="badge">{{ t.status }}</span>
+          <span class="badge">{{ t.status_label || 'État inconnu' }}</span>
           · {{ t.title }}
           <span class="muted"> · {{ t.external_ticket_id }}</span>
         </li>
@@ -537,7 +622,7 @@ async function syncItsm() {
             <ul class="small">
               <template v-for="hc in deployment.service_checks" :key="hc.host">
                 <li v-for="c in hc.checks" :key="`${hc.host}-${c.type}`">
-                  <span class="badge" :class="c.ok ? 'ok' : 'bad'">{{ c.ok ? 'OK' : 'KO' }}</span> {{ hc.host }} · {{ c.type }} : {{ c.evidence }}
+                  <span class="badge" :class="c.ok ? 'ok' : 'bad'">{{ c.ok ? 'OK' : 'KO' }}</span> {{ hc.host }} · {{ c.label || 'Contrôle de santé' }} : {{ c.evidence }}
                 </li>
                 <li v-if="hc.reason && !hc.checks.length">{{ hc.host }} : {{ hc.reason }}</li>
               </template>

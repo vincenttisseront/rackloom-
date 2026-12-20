@@ -14,7 +14,7 @@ test('F57 — fiche Votre service est prêt (quatre états)', async ({ page }) =
   await page.getByLabel(/Date de fin/).fill(inDays(14))
   await press(page.getByTestId('continue'))
   await press(page.getByTestId('submit'))
-  await waitState(page, 'Plan prêt')
+  await waitState(page, "En attente d'approbation")
   const ref = (await page.locator('.crumbs').innerText()).split('›').pop()!.trim()
   await approveAsBruno(page, ref)
   await expect(page.getByTestId('service-result')).toContainText('Votre service est prêt', { timeout: 300_000 })

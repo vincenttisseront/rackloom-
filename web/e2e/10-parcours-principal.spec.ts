@@ -66,7 +66,7 @@ test('§1.1 parcours principal au clavier — D1, T30, T31', async ({ page }) =>
 
   // 8. Étape 3 « Suivre le résultat » : chronologie en direct jusqu'au plan prêt.
   await expect(page).toHaveURL(/\/demandes\//)
-  await waitState(page, 'Plan prêt')
+  await waitState(page, "En attente d'approbation")
   await expect(page.getByTestId('plan-headline')).toContainText('1 VM de labo à créer, 0 modification, 0 suppression, 0 remplacement')
   await expect(page.getByTestId('timeline')).not.toBeEmpty()
 
@@ -135,7 +135,7 @@ test('§1.1 parcours principal au clavier — D1, T30, T31', async ({ page }) =>
   await expect(page.getByTestId('summary-headline')).toContainText('2 serveurs web Ubuntu')
   await expect(page.getByTestId('review').locator('dd').filter({ hasText: hostName })).toHaveCount(1)
   await press(page.getByTestId('submit'))
-  await waitState(page, 'Plan prêt')
+  await waitState(page, "En attente d'approbation")
   await expect(page.getByTestId('plan-headline')).toContainText('1 VM de labo à créer, 0 modification, 0 suppression, 0 remplacement')
 
   // 14. David (auditeur) : décisions tracées, chaîne d'audit intègre.

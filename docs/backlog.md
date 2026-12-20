@@ -313,8 +313,8 @@ tranche touche un seul domaine fonctionnel et se livre seule. Seules les tranche
 | T01 | Page d'une demande : nature, projet, environnement, objet réellement concerné, état, étape atteinte ; fiche du service seulement comme résultat d'une demande qui la concerne et dont l'exécution est terminée ; hôte en contexte | testé localement (0.24.1) |
 | T02 | État final « Terminé (simulé) » pour toute demande dont une étape est simulée, création de machines comprise (règle stricte) ; étapes réelles et simulées séparées ; même classement partout | testé localement |
 | T03 | Pilotage : réussites réelles, terminées en simulation et échecs comptés séparément ; taux de réussite calculé par le serveur hors simulation ; délais mesurés par catégorie ; rapports enregistrés relus avec la règle ; notifications et estimation qui disent la part simulée | testé localement |
-| T06 | Libellés fonctionnels des huit natures de demande partout | à faire (page de détail faite en T01) |
-| T07 | Ligne « où en est la demande, qui doit agir, action suivante » | à faire |
-| T08 | Décision d'approbation visible en permanence sur la demande | à faire |
-| T09 | Livraison d'application sans besoin fabriqué par le système | à faire |
+| T06 | Les huit natures de demande nommées (Création, Modification, Livraison d'application, Accès Linux, Restauration, Redémarrage, Retrait, Correctif) ; libellés fonctionnels fournis par le serveur à la place des codes (étapes d'exécution, causes de blocage, chronologie, contrôles de santé) | testé localement |
+| T07 | Ligne de suite sur chaque demande : où elle en est, qui doit agir, action suivante ; « Plan prêt » devient « En attente d'approbation » ; « Approuvée » précise l'attente (gel, heure demandée, fenêtre, file) ; cause lisible d'un blocage ; motif en tête de page pour toutes les natures | testé localement |
+| T08 | Décision d'approbation visible en permanence sur la page d'une demande (qui, date et heure, commentaire, contenu et empreinte, validité) ; chronologie avec la date complète ; aucun second approbateur ni relecteur | testé localement |
+| T09 | Livraison d'application : plus de besoin fabriqué présenté comme saisi ; page rangée par origine (saisi, observé, proposé par l'assistant, calculé) ; « Modifier le besoin » absent et refusé pour une livraison | testé localement |
 | T10 | Simulation à blanc propre à la livraison, ou bouton retiré avec la limitation expliquée | à faire |

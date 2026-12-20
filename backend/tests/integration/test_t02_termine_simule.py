@@ -193,9 +193,9 @@ def test_notification_ne_dit_pas_reussie_pour_une_demande_simulee(api, conn, dem
     for data in ({"to": "succeeded", "label": "Succès"}, {"to": "succeeded", "simulated": True}):
         msg = message(sim, data)
         assert "terminée en simulation" in msg["title"] and "réussie" not in msg["title"]
-        assert msg["category"] == "Demandes terminées en simulation"
+        assert msg["category"] == "Demandes terminées en simulation · Création"
     ok = message(real, {"to": "succeeded", "label": "Succès"})
-    assert "réussie" in ok["title"] and ok["category"] == "Demandes réussies"
+    assert "réussie" in ok["title"] and ok["category"] == "Demandes réussies · Création"
 
 
 def test_retour_arriere_et_remise_en_conformite_disent_un_point_de_depart_simule(api, conn, demo, worker):

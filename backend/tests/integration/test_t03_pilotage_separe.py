@@ -142,8 +142,8 @@ def test_notifications_et_estimation_decrivent_le_resultat(api, conn, demo):
 
     # L'abonnement couvre les deux fins et le dit ; chaque message dit laquelle.
     assert "réussies ou en simulation" in channels.CATEGORIES["successes"]
-    assert message(real)["category"] == "Demandes réussies" and "réussie" in message(real)["title"]
-    assert message(sim)["category"] == "Demandes terminées en simulation"
+    assert message(real)["category"] == "Demandes réussies · Création" and "réussie" in message(real)["title"]
+    assert message(sim)["category"] == "Demandes terminées en simulation · Création"
     assert "réussie" not in message(sim)["title"]
 
     # Estimation : la part simulée de l'historique est dite, jamais présentée comme des réussites réelles.

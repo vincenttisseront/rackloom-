@@ -20,36 +20,38 @@ function sourceLabel(source: string): string {
   return SOURCE_LABELS[source] || source
 }
 
+// T06 : aucun code interne à l'écran. Les libellés viennent du serveur ; à défaut, une phrase générique.
 function text(e: RackloomEvent): string {
   const d = e.data || {}
+  const job = e.job_label || JOB_LABELS[d.kind] || "Étape d'exécution"
   switch (e.type) {
     case 'change.created': return `Demande ${d.ref} créée`
-    case 'change.state': return `${d.label || d.to}${d.message ? ` : ${d.message}` : ''}`
+    case 'change.state': return `${d.label || 'Changement d’état'}${d.message ? ` : ${d.message}` : ''}`
     case 'approval.decided': {
       const verb = d.decision === 'rejected' ? 'refusée' : 'approuvée'
       return d.kind === 'retry'
         ? `Reprise ${verb}${d.by ? ` par ${d.by}` : ''}`
         : `Plan ${verb === 'refusée' ? 'refusé' : 'approuvé'}${d.by ? ` par ${d.by}` : ''}`
     }
-    case 'job.queued': return `${d.label || JOB_LABELS[d.kind] || d.kind} : en file`
+    case 'job.queued': return `${d.label || job} : en file`
     case 'job.step': return `${d.step}${d.state === 'failed' ? ' — échec' : ''}${d.reason ? ` (${d.reason})` : ''}`
-    case 'job.failed': return `${JOB_LABELS[d.kind] || d.kind || 'Job'} : échec${d.reason ? ` (${d.reason})` : ''}`
-    case 'job.blocked': return `${JOB_LABELS[d.kind] || d.kind || 'Job'} : bloqué ${d.stage === 'dispatch' ? "avant l'envoi au fournisseur" : "à l'admission"}${d.message ? ` — ${d.message}` : ''}`
+    case 'job.failed': return `${job} : échec${d.message ? ` — ${d.message}` : ''}`
+    case 'job.blocked': return `${job} : bloqué ${d.stage === 'dispatch' ? "avant l'envoi au fournisseur" : "à l'admission"}${d.message ? ` — ${d.message}` : ''}`
     case 'environment.frozen': return `Environnement ${d.environment} gelé par ${d.by} : « ${d.reason} »`
     case 'environment.unfrozen': return `Environnement ${d.environment} dégelé par ${d.by} : « ${d.reason} »`
     case 'calendar.freeze_added': return `Gel calendaire : « ${d.reason || 'période planifiée'} »`
     case 'calendar.window_added': return 'Fenêtre de maintenance ajoutée'
-    case 'job.uncertain': return `${JOB_LABELS[d.kind] || d.kind || 'Job'} : résultat incertain, réconciliation requise`
-    case 'job.requeued': return `${JOB_LABELS[d.kind] || d.kind || 'Job'} : remis en file`
+    case 'job.uncertain': return `${job} : résultat incertain, réconciliation requise`
+    case 'job.requeued': return `${job} : remis en file`
     case 'job.cancel_requested': return 'Annulation demandée (non garantie)'
     case 'job.cancel_signalled': return "Signal d'annulation transmis au runner"
     case 'execution.applied': return 'Plan approuvé appliqué'
-    case 'deployment.service_status': return `État du service : ${d.label || d.status}${d.reason ? ` — ${d.reason}` : ''}`
+    case 'deployment.service_status': return `État du service : ${d.label || 'à vérifier'}${d.reason ? ` — ${d.reason}` : ''}`
     case 'retry.requested': return 'Reprise de la configuration demandée'
     case 'change.superseded': return 'Nouvelle version du besoin : approbation précédente révoquée'
     case 'review.solicited': return `Revue sollicitée sur la version ${d.version_no}${d.focus ? ` (${d.focus})` : ''}`
     case 'review.replied': return `Réponse de revue reçue (version ${d.version_no})`
-    default: return d.label || d.message || e.type
+    default: return d.label || d.message || e.label || 'Événement enregistré'
   }
 }
 </script>
@@ -63,7 +65,11 @@ function text(e: RackloomEvent): string {
     <p v-if="!props.events.length" class="empty">Aucun événement pour l'instant.</p>
     <ol class="timeline" aria-live="polite" data-testid="timeline">
       <li v-for="e in props.events" :key="e.id" :data-event-id="e.id" :data-source="e.source" data-testid="timeline-item">
-        <time :datetime="e.occurred_at">{{ time(e.occurred_at) }}</time>
+        <!-- T08 : la date complète, pas seulement l'heure (une demande peut durer plusieurs jours). -->
+        <time :datetime="e.occurred_at" :title="dateTimeLong(e.occurred_at)" data-testid="timeline-time">
+          <span data-testid="timeline-date">{{ dateShort(e.occurred_at) }}</span>
+          <span>{{ time(e.occurred_at) }}</span>
+        </time>
         <div>
           <span :class="{ 'field-error': e.severity === 'error' }">{{ text(e) }}</span>
           <SimBadge v-if="e.data?.simulated" />
@@ -71,6 +77,6 @@ function text(e: RackloomEvent): string {
         </div>
       </li>
     </ol>
-    <p class="small muted">Heures de Paris. Sources corrélées sous le même changement.</p>
+    <p class="small muted">Dates et heures de Paris. Sources corrélées sous le même changement.</p>
   </section>
 </template>

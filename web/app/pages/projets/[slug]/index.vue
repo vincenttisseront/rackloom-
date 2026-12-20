@@ -488,11 +488,12 @@ function envChanged(updated: any) {
       <p v-if="!changes.length" class="empty">Aucune demande.</p>
       <div v-else class="table-scroll">
         <table>
-          <thead><tr><th scope="col">Réf.</th><th scope="col">Titre</th><th scope="col">Environnement</th><th scope="col">État</th><th scope="col">Mise à jour</th></tr></thead>
+          <thead><tr><th scope="col">Réf.</th><th scope="col">Titre</th><th scope="col">Nature</th><th scope="col">Environnement</th><th scope="col">État</th><th scope="col">Mise à jour</th></tr></thead>
           <tbody>
             <tr v-for="c in changes" :key="c.id">
               <td><NuxtLink :to="`/demandes/${c.id}`">{{ c.ref }}</NuxtLink></td>
-              <td>{{ c.title }}<span v-if="c.kind === 'modify'" class="muted small"> (modification)</span></td>
+              <td>{{ c.title }}</td>
+              <td data-testid="change-kind-label">{{ c.kind_label }}</td>
               <td>{{ c.environment?.name || '—' }}</td>
               <td><StatePill :state="c.state" :label="c.state_label" :simulated="c.simulated" /></td>
               <td class="small">{{ dateTime(c.updated_at) }}</td>

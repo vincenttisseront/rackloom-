@@ -8,7 +8,7 @@ async function formJourney(page: Page): Promise<string> {
   await describeByForm(page)
   await expect(page.getByTestId('summary-headline')).toContainText('1 serveur web Ubuntu 24.04 avec Nginx dans Vitrine / dev')
   await press(page.getByTestId('submit'))
-  await waitState(page, 'Plan prêt')
+  await waitState(page, "En attente d'approbation")
   const ref = (await page.locator('.crumbs').innerText()).split('›').pop()!.trim()
   const cid = page.url().split('/').pop()!
   await approveAsBruno(page, ref)
