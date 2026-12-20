@@ -562,8 +562,9 @@ def turn(wizard: str, step: str, values: dict[str, Any], observed: list[str], sc
             {
                 "tableau": "Chaque chiffre mène à la page où l'on agit ; le tableau ne montre que vos projets et ne "
                 "déclenche rien.",
-                "delais": "Le délai court de la création à la fin de l'exécution réussie ; il ne compte que les "
-                "demandes abouties sur la période choisie.",
+                "delais": "Le délai court de la création à la fin de l'exécution ; il ne compte que les demandes "
+                "abouties sur la période choisie. Les réussites réelles et les demandes terminées en simulation "
+                "sont mesurées séparément.",
                 "capacite": "L'allocation vient des déploiements actifs ; « en attente », des demandes résolues pas "
                 "encore exécutées. Rien n'est réservé.",
             }[wizard]

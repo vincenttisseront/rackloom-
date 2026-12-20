@@ -69,8 +69,8 @@ const activity = computed<any[]>(() => data.value?.activity || [])
 const sim = (d: any) => d.simulated || 0
 const peak = computed(() => Math.max(1, ...activity.value.map((d: any) => d.succeeded + sim(d) + d.failed)))
 const weekSimulated = computed(() => data.value?.totals.week_simulated || 0)
-const weekReal = computed(() => (data.value?.totals.week_succeeded || 0) + (data.value?.totals.week_failed || 0))
-const successRate = computed(() => weekReal.value ? Math.round((data.value.totals.week_succeeded * 100) / weekReal.value) : null)
+// T03 : le taux vient du serveur (réussites réelles sur réussites réelles et échecs), jamais recalculé ici.
+const successRate = computed<number | null>(() => data.value?.totals.week_success_rate ?? null)
 const activityLabel = computed(() => {
   const s = activity.value.reduce((n: number, d: any) => n + d.succeeded, 0)
   const m = activity.value.reduce((n: number, d: any) => n + sim(d), 0)
@@ -164,13 +164,18 @@ function openCount(p: any) { return p.groups.reduce((n: number, g: any) => n + g
           <header>
             <h2 id="db-act-title">Activité, 14 jours</h2>
             <span class="big">
-              <template v-if="successRate !== null">{{ successRate }} %<small>réussite réelle sur 7 jours</small></template>
+              <template v-if="successRate !== null"><span data-testid="db-success-rate" :title="data.totals.week_rate_note">{{ successRate }} %</span><small>réussite réelle sur 7 jours</small></template>
               <template v-else-if="weekSimulated">—<small>aucune exécution réelle terminée sur 7 jours</small></template>
               <template v-else>—<small>rien de terminé sur 7 jours</small></template>
             </span>
           </header>
+          <p class="small muted" data-testid="db-week-split">
+            Sur 7 jours : <strong class="ok-text">{{ data.totals.week_succeeded }}</strong> réussie(s) réellement,
+            <strong>{{ weekSimulated }}</strong> terminée(s) en simulation,
+            <strong :class="{ 'tone-bad': data.totals.week_failed }">{{ data.totals.week_failed }}</strong> en échec.
+          </p>
           <p v-if="weekSimulated" class="small muted" data-testid="db-week-simulated">
-            <span class="badge sim">Simulé</span> {{ weekSimulated }} demande(s) terminée(s) en simulation sur 7 jours, non comptée(s) comme réussite(s).
+            <span class="badge sim">Simulé</span> {{ weekSimulated }} demande(s) terminée(s) en simulation sur 7 jours, non comptée(s) comme réussite(s) ni dans le taux.
           </p>
           <figure class="chart">
             <svg
@@ -201,7 +206,10 @@ function openCount(p: any) { return p.groups.reduce((n: number, g: any) => n + g
             <span class="big">{{ data.lead_time.median_label }}</span>
           </header>
           <p class="small muted">
-            De la demande au service prêt, sur 30 jours ({{ data.lead_time.count }} demande(s))<template v-if="data.lead_time.trend">, {{ data.lead_time.trend.label }}</template>.
+            De la demande au service prêt, sur 30 jours ({{ data.lead_time.count }} réussite(s) réelle(s))<template v-if="data.lead_time.trend">, {{ data.lead_time.trend.label }}</template>.
+          </p>
+          <p v-if="data.lead_time.simulated_count" class="small muted" data-testid="db-lead-simulated">
+            <span class="badge sim">Simulé</span> {{ data.lead_time.simulated_count }} demande(s) terminée(s) en simulation, mesurée(s) à part : médiane {{ data.lead_time.simulated_median_label }}.
           </p>
           <p v-if="data.lead_time.bottleneck" class="small">
             Étape la plus longue : <strong>{{ data.lead_time.bottleneck.toLowerCase() }}</strong>.
@@ -275,11 +283,14 @@ function openCount(p: any) { return p.groups.reduce((n: number, g: any) => n + g
                   <span v-if="p.service.failed" class="badge bad">{{ p.service.failed }} en échec</span>
                 </td>
                 <td>
-                  <span class="num ok-text">{{ p.week.succeeded }}</span>
+                  <span class="num ok-text" :title="p.week.success_rate === null ? 'Aucune exécution réelle terminée' : `Réussite réelle : ${p.week.success_rate} %`">{{ p.week.succeeded }}</span>
                   <span v-if="p.week.simulated" class="badge sim">{{ p.week.simulated }} simulée(s)</span>
                   <span v-if="p.week.failed" class="badge bad">{{ p.week.failed }} échec(s)</span>
                 </td>
-                <td><span class="num">{{ p.lead_time.median_label }}</span></td>
+                <td>
+                  <span class="num">{{ p.lead_time.median_label }}</span>
+                  <span v-if="p.lead_time.simulated_count" class="badge sim" :title="`${p.lead_time.simulated_count} demande(s) terminée(s) en simulation, mesurée(s) à part`">simulé : {{ p.lead_time.simulated_median_label }}</span>
+                </td>
                 <td>
                   <ul v-if="p.attention.length" class="attention" :data-testid="`db-attention-${p.slug}`">
                     <li v-for="a in p.attention" :key="a.label"><span class="badge" :class="a.tone">!</span> <NuxtLink :to="a.href">{{ a.label }}</NuxtLink></li>
