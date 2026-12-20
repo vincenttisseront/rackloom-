@@ -481,7 +481,7 @@ function envChanged(updated: any) {
               <td><NuxtLink :to="`/demandes/${c.id}`">{{ c.ref }}</NuxtLink></td>
               <td>{{ c.title }}<span v-if="c.kind === 'modify'" class="muted small"> (modification)</span></td>
               <td>{{ c.environment?.name || '—' }}</td>
-              <td><StatePill :state="c.state" :label="c.state_label" /></td>
+              <td><StatePill :state="c.state" :label="c.state_label" :simulated="c.simulated" /></td>
               <td class="small">{{ dateTime(c.updated_at) }}</td>
             </tr>
           </tbody>

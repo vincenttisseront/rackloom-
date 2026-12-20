@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from .. import hosts as hosts_mod
-from .. import registry, resolver, workflow
+from .. import outcome, registry, resolver, workflow
 from ..audit import journal as audit_journal
 from ..changes import presentation
 from ..changes.service import change_ref
@@ -341,9 +341,14 @@ def change_summary(conn: Conn, change: dict[str, Any]) -> dict[str, Any]:
     if reason is None and change["state"] == "rejected" and detail.get("comment"):
         # Un refus n'a pas de message système : son motif est le commentaire obligatoire de l'approbateur.
         reason = f"Demande refusée : {detail['comment']}"
+    # T02 : « Succès » seulement si aucune étape n'a été simulée ; relu ici pour toutes les listes.
+    simulated = change["state"] in ("succeeded", "partially_succeeded", "failed") and outcome.is_simulated(
+        conn, change["id"])
     return {"id": str(change["id"]), "ref": change_ref(change), "kind": change["kind"],
             "kind_label": presentation.kind_label(change["kind"]), "title": change["title"],
-            "state": change["state"], "state_label": STATES[change["state"]],
+            "state": change["state"],
+            "state_label": outcome.state_label(change["state"], STATES[change["state"]], simulated),
+            "outcome": outcome.classify(change["state"], simulated), "simulated": simulated,
             "reason": reason,
             "reason_tone": presentation.reason_tone(change["state"]),
             "environment": dict(env) if env else None,
@@ -399,16 +404,19 @@ def _change_subject(conn: Conn, change: dict[str, Any], version: dict[str, Any] 
 
 
 def _change_result(change: dict[str, Any], deployment: dict[str, Any] | None,
-                   delivery: dict[str, Any] | None) -> dict[str, Any] | None:
+                   delivery: dict[str, Any] | None, simulated: bool) -> dict[str, Any] | None:
     """Résultat de la demande, seulement une fois l'exécution terminée. Le service déployé n'est le
-    résultat que s'il est l'objet de la demande ; sinon le résultat est la livraison ou la pose d'accès."""
+    résultat que s'il est l'objet de la demande ; sinon le résultat est la livraison ou la pose d'accès.
+    `simulated` : au moins une étape de la demande a été simulée (T02)."""
     if not presentation.execution_finished(change["state"]):
         return None
     if presentation.service_is_subject(change["kind"]):
-        return {"object": "service", "deployment_id": str(deployment["id"]) if deployment else None}
+        return {"object": "service", "deployment_id": str(deployment["id"]) if deployment else None,
+                "simulated": simulated}
     if delivery is None:
-        return {"object": "none", "title": presentation.kind_label(change["kind"]), "label": STATES[change["state"]],
-                "tone": "bad" if change["state"] == "failed" else "neutral", "simulated": False}
+        return {"object": "none", "title": presentation.kind_label(change["kind"]),
+                "label": outcome.state_label(change["state"], STATES[change["state"]], simulated),
+                "tone": "bad" if change["state"] == "failed" else "neutral", "simulated": simulated}
     if change["kind"] == "app_deploy":
         from ..apps import releases as app_releases
 
@@ -417,11 +425,22 @@ def _change_result(change: dict[str, Any], deployment: dict[str, Any] | None,
         from ..accounts import applies as access_applies
 
         title, labels = "Pose des accès", access_applies.STATE_LABELS
-    simulated = bool(delivery["simulated"])
+    simulated = simulated or bool(delivery["simulated"])
     tone = "bad" if delivery["state"] == "failed" or change["state"] == "failed" else (
         "neutral" if simulated else "ok")
     return {"object": change["kind"], "title": title, "label": labels.get(delivery["state"], delivery["state"]),
             "tone": tone, "simulated": simulated}
+
+
+def _execution_steps(conn: Conn, change: dict[str, Any]) -> dict[str, Any]:
+    """Étapes enregistrées de la demande, réelles et simulées présentées séparément (T02)."""
+    from ..executions.queue import JOB_LABELS
+
+    split = outcome.steps(conn, change["id"])
+    for group in split.values():
+        for step in group:
+            step["job_label"] = JOB_LABELS.get(step["job_kind"], step["job_kind"])
+    return {**split, "simulated_note": outcome.SIMULATED_NOTE if split["simulated"] else None}
 
 
 def change_view(conn: Conn, principal: Principal, change: dict[str, Any]) -> dict[str, Any]:
@@ -450,12 +469,14 @@ def change_view(conn: Conn, principal: Principal, change: dict[str, Any]) -> dic
     itsm_tickets = itsm_mod.list_tickets_for_change(conn, change["id"])
     delivery = _delivery_row(conn, change)
     last = _last_transition(conn, change["id"])
+    summary = change_summary(conn, change)
     return {
-        **change_summary(conn, change),
+        **summary,
+        "execution_steps": _execution_steps(conn, change),
         "subject": _change_subject(conn, change, version, revision, deployment, delivery),
         "stage": presentation.stage(change["state"], has_version=bool(change["current_version_no"]),
                                     previous_state=last["from_state"] if last else None),
-        "result": _change_result(change, deployment, delivery),
+        "result": _change_result(change, deployment, delivery, summary["simulated"]),
         "project": {"id": str(project["id"]), "slug": project["slug"], "name": project["name"]},
         "created_by": creator["display_name"] if creator else None,
         "need": version["need"] if version else None,
@@ -580,6 +601,8 @@ def job_view(conn: Conn, job: dict[str, Any]) -> dict[str, Any]:
             "wait_reason_label": fair.waiting_reason_label(wait),
             "dispatched_at": iso(job["dispatched_at"]), "cancel_requested_at": iso(job["cancel_requested_at"]),
             "created_at": iso(job["created_at"]), "finished_at": iso(job["finished_at"]),
+            # T02 : un job dont une étape est simulée n'est jamais affiché « réussi ».
+            "simulated": any(s["simulated"] for s in steps),
             "steps": [{"seq": s["seq"], "name": s["name"], "state": s["state"], "simulated": s["simulated"],
                        "started_at": iso(s["started_at"]), "finished_at": iso(s["finished_at"]),
                        "summary": s["summary"]} for s in steps]}

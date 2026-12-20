@@ -23,7 +23,7 @@ from uuid import UUID
 
 import httpx
 
-from .. import clock, secrets
+from .. import clock, outcome, secrets
 from ..db import Conn, Jsonb
 from ..identity.authz import Principal, load_bindings
 from ..ids import uuid7
@@ -38,6 +38,7 @@ TIMEOUT = 10.0
 FAILURE_STATES = {"failed", "uncertain", "partially_succeeded", "blocked"}
 STATE_WORDS = {"plan_ready": "à approuver", "succeeded": "réussie", "failed": "en échec", "uncertain": "incertaine",
                "partially_succeeded": "partiellement réussie", "blocked": "bloquée"}
+SIMULATED_CATEGORY = "Demandes terminées en simulation"
 
 
 # --- Classement des événements ------------------------------------------------------------------------
@@ -70,9 +71,13 @@ def category(event: dict[str, Any]) -> str | None:
 def _message(conn: Conn, event: dict[str, Any], cat: str, project: dict[str, Any]) -> dict[str, Any]:
     data = event.get("data") or {}
     href = f"/projets/{project['slug']}"
+    category_label = CATEGORIES[cat]
     if event["type"] == "change.state" and event["correlation_id"]:
         c = conn.execute("SELECT id, seq, title FROM changes WHERE id = %s", (event["correlation_id"],)).fetchone()
         word = STATE_WORDS.get(str(data.get("to")), str(data.get("label") or ""))
+        # T02 : une demande dont une étape a été simulée n'est jamais annoncée « réussie ».
+        if data.get("to") == "succeeded" and (data.get("simulated") or (c and outcome.is_simulated(conn, c["id"]))):
+            word, category_label = outcome.WORDS["simulated"], SIMULATED_CATEGORY
         title = f"CHG-{c['seq']:04d} {word} : {c['title']}" if c else f"Demande {word}"
         href = f"/demandes/{c['id']}" if c else href
     elif event["type"] == "report.weekly":
@@ -90,7 +95,7 @@ def _message(conn: Conn, event: dict[str, Any], cat: str, project: dict[str, Any
         href = f"/projets/{project['slug']}/etat"
     else:
         title = "Bail à échéance" if event["type"] == "lease.reminded" else "Bail expiré"
-    return {"title": title[:200], "project": project["name"], "category": CATEGORIES[cat], "href": href,
+    return {"title": title[:200], "project": project["name"], "category": category_label, "href": href,
             "url": absolute_url(href)}
 
 

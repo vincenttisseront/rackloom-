@@ -115,6 +115,6 @@ def test_creation_terminee_le_service_reste_le_resultat(api, conn, demo):
     ).fetchone()["created_by_change_id"]
     view = _view(api("alice"), change_id)
     assert view["state"] == "succeeded" and view["kind"] == "create"
-    assert view["result"] == {"object": "service", "deployment_id": str(deployment_id)}
+    assert view["result"] == {"object": "service", "deployment_id": str(deployment_id), "simulated": False}
     assert view["deployment"]["role"] == "subject" and view["deployment"]["service_card"]
     assert view["subject"]["type"] == "service"

@@ -11,7 +11,8 @@ const ACTIVE = ['queued', 'leased', 'running']
     <div v-for="j in props.jobs" :key="j.id" class="job" data-testid="job">
       <div class="field-head">
         <h3>{{ JOB_LABELS[j.kind] || j.kind }}</h3>
-        <span class="badge" :class="j.state === 'succeeded' ? 'ok' : j.state === 'failed' || j.state === 'blocked' ? 'bad' : j.state === 'uncertain' ? 'warn' : 'info'">
+        <span v-if="j.state === 'succeeded' && j.simulated" class="badge sim" data-testid="job-simulated" title="Au moins une étape de ce job a été simulée">Terminé (simulé)</span>
+        <span v-else class="badge" :class="j.state === 'succeeded' ? 'ok' : j.state === 'failed' || j.state === 'blocked' ? 'bad' : j.state === 'uncertain' ? 'warn' : 'info'">
           {{ JOB_STATES[j.state] || j.state }}
         </span>
       </div>

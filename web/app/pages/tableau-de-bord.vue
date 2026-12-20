@@ -64,13 +64,18 @@ const services = computed(() => serviceSegments(data.value?.services || {}))
 const ready = computed(() => data.value?.services?.ready || 0)
 
 const activity = computed<any[]>(() => data.value?.activity || [])
-const peak = computed(() => Math.max(1, ...activity.value.map((d: any) => d.succeeded + d.failed)))
-const weekDone = computed(() => (data.value?.totals.week_succeeded || 0) + (data.value?.totals.week_failed || 0))
-const successRate = computed(() => weekDone.value ? Math.round((data.value.totals.week_succeeded * 100) / weekDone.value) : null)
+// « Réussie » = aucune étape simulée (classement du serveur) ; les demandes terminées en simulation sont à part
+// et n'entrent pas dans le taux de réussite.
+const sim = (d: any) => d.simulated || 0
+const peak = computed(() => Math.max(1, ...activity.value.map((d: any) => d.succeeded + sim(d) + d.failed)))
+const weekSimulated = computed(() => data.value?.totals.week_simulated || 0)
+const weekReal = computed(() => (data.value?.totals.week_succeeded || 0) + (data.value?.totals.week_failed || 0))
+const successRate = computed(() => weekReal.value ? Math.round((data.value.totals.week_succeeded * 100) / weekReal.value) : null)
 const activityLabel = computed(() => {
   const s = activity.value.reduce((n: number, d: any) => n + d.succeeded, 0)
+  const m = activity.value.reduce((n: number, d: any) => n + sim(d), 0)
   const f = activity.value.reduce((n: number, d: any) => n + d.failed, 0)
-  return `Demandes terminées sur 14 jours : ${s} réussie(s), ${f} en échec`
+  return `Demandes terminées sur 14 jours : ${s} réussie(s), ${m} terminée(s) en simulation, ${f} en échec`
 })
 const BAR_W = 14
 const GAP = 6
@@ -159,10 +164,14 @@ function openCount(p: any) { return p.groups.reduce((n: number, g: any) => n + g
           <header>
             <h2 id="db-act-title">Activité, 14 jours</h2>
             <span class="big">
-              <template v-if="successRate !== null">{{ successRate }} %<small>réussite sur 7 jours</small></template>
+              <template v-if="successRate !== null">{{ successRate }} %<small>réussite réelle sur 7 jours</small></template>
+              <template v-else-if="weekSimulated">—<small>aucune exécution réelle terminée sur 7 jours</small></template>
               <template v-else>—<small>rien de terminé sur 7 jours</small></template>
             </span>
           </header>
+          <p v-if="weekSimulated" class="small muted" data-testid="db-week-simulated">
+            <span class="badge sim">Simulé</span> {{ weekSimulated }} demande(s) terminée(s) en simulation sur 7 jours, non comptée(s) comme réussite(s).
+          </p>
           <figure class="chart">
             <svg
               :viewBox="`0 0 ${activity.length * (BAR_W + GAP) - GAP} ${CHART_H}`" preserveAspectRatio="none"
@@ -170,16 +179,17 @@ function openCount(p: any) { return p.groups.reduce((n: number, g: any) => n + g
             >
               <line v-for="g in [0, 0.5, 1]" :key="g" x1="0" :x2="activity.length * (BAR_W + GAP)" :y1="g * CHART_H" :y2="g * CHART_H" class="grid" />
               <g v-for="(d, i) in activity" :key="d.day">
-                <title>{{ shortDay(d.day) }} : {{ d.succeeded }} réussie(s), {{ d.failed }} en échec</title>
+                <title>{{ shortDay(d.day) }} : {{ d.succeeded }} réussie(s), {{ sim(d) }} terminée(s) en simulation, {{ d.failed }} en échec</title>
                 <rect :x="i * (BAR_W + GAP)" :width="BAR_W" :y="0" :height="CHART_H" class="hit" />
                 <rect v-if="d.succeeded" :x="i * (BAR_W + GAP)" :width="BAR_W" :y="barY(d.succeeded)" :height="CHART_H - barY(d.succeeded)" class="ok" rx="2" />
-                <rect v-if="d.failed" :x="i * (BAR_W + GAP)" :width="BAR_W" :y="barY(d.succeeded + d.failed)" :height="CHART_H - barY(d.failed)" class="bad" rx="2" />
-                <rect v-if="!d.succeeded && !d.failed" :x="i * (BAR_W + GAP)" :width="BAR_W" :y="CHART_H - 2" height="2" class="zero" />
+                <rect v-if="sim(d)" :x="i * (BAR_W + GAP)" :width="BAR_W" :y="barY(d.succeeded + sim(d))" :height="CHART_H - barY(sim(d))" class="sim" rx="2" />
+                <rect v-if="d.failed" :x="i * (BAR_W + GAP)" :width="BAR_W" :y="barY(d.succeeded + sim(d) + d.failed)" :height="CHART_H - barY(d.failed)" class="bad" rx="2" />
+                <rect v-if="!d.succeeded && !sim(d) && !d.failed" :x="i * (BAR_W + GAP)" :width="BAR_W" :y="CHART_H - 2" height="2" class="zero" />
               </g>
             </svg>
             <figcaption class="axis small muted">
               <span>{{ activity[0] ? shortDay(activity[0].day) : '' }}</span>
-              <span class="legend"><span class="sw ok" />réussies <span class="sw bad" />en échec</span>
+              <span class="legend"><span class="sw ok" />réussies <span class="sw sim" />simulées <span class="sw bad" />en échec</span>
               <span>aujourd’hui</span>
             </figcaption>
           </figure>
@@ -266,6 +276,7 @@ function openCount(p: any) { return p.groups.reduce((n: number, g: any) => n + g
                 </td>
                 <td>
                   <span class="num ok-text">{{ p.week.succeeded }}</span>
+                  <span v-if="p.week.simulated" class="badge sim">{{ p.week.simulated }} simulée(s)</span>
                   <span v-if="p.week.failed" class="badge bad">{{ p.week.failed }} échec(s)</span>
                 </td>
                 <td><span class="num">{{ p.lead_time.median_label }}</span></td>
@@ -329,12 +340,14 @@ function openCount(p: any) { return p.groups.reduce((n: number, g: any) => n + g
 .chart .hit { fill: transparent; }
 .chart g:hover .hit { fill: rgba(255, 255, 255, 0.03); }
 .chart .ok { fill: var(--ok); }
+.chart .sim { fill: var(--sim); }
 .chart .bad { fill: var(--bad); }
 .chart .zero { fill: var(--border-strong); }
 .axis { display: flex; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
 .legend { display: inline-flex; align-items: center; gap: 0.35rem; }
 .sw { width: 0.55rem; height: 0.55rem; border-radius: 3px; display: inline-block; }
 .sw.ok { background: var(--ok); }
+.sw.sim { background: var(--sim); margin-left: 0.5rem; }
 .sw.bad { background: var(--bad); margin-left: 0.5rem; }
 
 .section-head { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 0.75rem; }
