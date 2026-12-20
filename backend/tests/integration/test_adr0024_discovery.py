@@ -436,14 +436,38 @@ def test_conteneurs_d_infrastructure_lus_par_la_decouverte(api, conn, demo, work
     traefik = next(c for c in host["components"] if c["slug"] == "traefik")
     assert traefik["status"] == "drift" and traefik["simulated"] is False
 
-    # Lecture trop ancienne : retour à la lecture simulée, signalée comme telle.
-    conn.execute("UPDATE discovery_targets SET last_ok_at = %s", (clock.now() - timedelta(days=3),))
+    # T04 : découverte arrêtée depuis plus de 26 heures : « Lecture périmée », datée de la dernière lecture
+    # réelle, jamais remplacée par une lecture simulée ; l'écart n'est plus compté.
+    old = clock.now() - timedelta(days=3)
+    conn.execute("UPDATE discovery_targets SET last_ok_at = %s", (old,))
+    conn.commit()
+    alice.post(f"{API}/projects/vitrine/fleet/hosts/{dep_id}/observe")
+    worker.drain(kinds=["infra_observe"])
+    body = alice.get(f"{API}/projects/vitrine/fleet").json()
+    host = next(i for i in body["infra"] if i["deployment_id"] == str(dep_id))
+    assert not any(c["simulated"] for c in host["components"])
+    assert {c["status"] for c in host["components"]} == {"stale_read"} and host["drift"] is False
+    assert all(c["reading"]["read_at"].startswith(old.date().isoformat()) for c in host["components"])
+    assert all(c["reading"]["source_label"] == "Découverte SSH" for c in host["components"])
+
+    # Machine déclarée mais jamais lue : « Observation indisponible », pas de lecture simulée.
+    conn.execute("UPDATE discovery_targets SET last_ok_at = NULL")
     conn.commit()
     alice.post(f"{API}/projects/vitrine/fleet/hosts/{dep_id}/observe")
     worker.drain(kinds=["infra_observe"])
     host = next(i for i in alice.get(f"{API}/projects/vitrine/fleet").json()["infra"]
                 if i["deployment_id"] == str(dep_id))
-    assert all(c["simulated"] for c in host["components"])
+    assert {c["status"] for c in host["components"]} == {"unavailable"}
+    assert not any(c["simulated"] for c in host["components"])
+
+    # Machine retirée de la découverte : la lecture redevient simulée, affichée « Simulé ».
+    conn.execute("UPDATE discovery_targets SET enabled = false")
+    conn.commit()
+    alice.post(f"{API}/projects/vitrine/fleet/hosts/{dep_id}/observe")
+    worker.drain(kinds=["infra_observe"])
+    host = next(i for i in alice.get(f"{API}/projects/vitrine/fleet").json()["infra"]
+                if i["deployment_id"] == str(dep_id))
+    assert {c["status"] for c in host["components"]} == {"simulated"}
 
 
 def test_observation_d_un_conteneur(conn):

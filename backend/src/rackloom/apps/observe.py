@@ -2,8 +2,9 @@
 
 Une observation lit l'état d'une application livrée sur son hôte (conteneur en marche, image
 qui tourne, redémarrages, santé) et le compare à ce que la livraison en service attend. Elle ne
-corrige rien : un écart se règle par une nouvelle livraison approuvée. Tant qu'aucun hôte Docker
-de laboratoire n'est validé, la lecture est simulée (badge « Simulé »).
+corrige rien : un écart se règle par une nouvelle livraison approuvée. Une machine déclarée à la
+découverte SSH est lue par elle ; sinon la lecture est simulée et reste « Simulé », jamais « Conforme »
+ni « Écart » (T04, `rackloom.observation`).
 """
 
 from __future__ import annotations
@@ -11,6 +12,7 @@ from __future__ import annotations
 from typing import Any
 from uuid import UUID
 
+from .. import observation
 from ..db import Conn, Jsonb
 from ..errors import ApiError
 from ..executions import queue
@@ -18,13 +20,7 @@ from ..identity.authz import Principal, require_role
 from ..ids import uuid7
 from . import get_version, releases, require_app, short_image
 
-STATUS_LABELS = {
-    "conform": "Conforme",
-    "drift": "Écart",
-    "stale": "Observation antérieure à la livraison en service",
-    "never": "Jamais observé",
-    "not_deployed": "Rien de livré",
-}
+STATUS_LABELS = {**observation.LABELS, "not_deployed": "Rien de livré"}
 
 
 def request(conn: Conn, principal: Principal, project: dict[str, Any], slug: str, environment: Any) -> dict[str, Any]:
@@ -108,20 +104,49 @@ def latest(conn: Conn, app_id: UUID, environment_id: UUID) -> dict[str, Any] | N
 
 
 def compare(conn: Conn, running: dict[str, Any] | None, obs: dict[str, Any] | None) -> dict[str, Any]:
-    """Attendu (livraison en service) contre observé ; les écarts sont nommés, jamais corrigés ici."""
+    """Attendu (livraison en service) contre observé ; les écarts sont nommés, jamais corrigés ici.
+
+    `differences` liste ce que la lecture montre de différent ; `drifts` ne le reprend que si la lecture est réelle
+    et récente (verdict « Écart »).
+    """
     if running is None:
-        return {"status": "not_deployed", "status_label": STATUS_LABELS["not_deployed"], "rows": [], "drifts": []}
+        return {"status": "not_deployed", "status_label": STATUS_LABELS["not_deployed"], "rows": [], "drifts": [],
+                "differences": [], "reading": None}
     exp = expected(conn, running)
     if obs is None:
+        reading = observation.verdict(None, read_at=None, simulated=False, source="none")
         return {
-            "status": "never",
-            "status_label": STATUS_LABELS["never"],
+            "status": reading["status"],
+            "status_label": reading["status_label"],
             "expected": exp,
             "rows": [],
             "drifts": [],
+            "differences": [],
+            "reading": reading,
         }
     observed = obs["observed"]
-    rows = [
+    unavailable = observed.get("unavailable")
+    differences = []
+    if not unavailable:
+        if observed.get("state") != "running":
+            differences.append("le conteneur n'est pas en marche")
+        if observed.get("image") != exp["image"]:
+            differences.append("l'image qui tourne n'est pas celle de la livraison en service")
+        if (observed.get("hostname") or None) != (exp["hostname"] or None):
+            differences.append("le nom d'hôte observé diffère")
+    read_at = (None if unavailable else observation.parse_time(observed.get("read_at"))) or (
+        None if unavailable else obs["observed_at"])
+    reading = observation.verdict(
+        "drift" if differences else "conform",
+        read_at=read_at,
+        simulated=bool(obs["simulated"]),
+        source=obs["source"],
+        unavailable=unavailable,
+        not_observed="la dernière lecture précède la livraison en service" if obs["release_id"] != running["id"]
+        else None,
+    )
+    real = reading["real_drift"]
+    rows = [] if unavailable else [
         {"label": "État du conteneur", "expected": "En marche", "observed": _state(observed.get("state"))},
         {
             "label": "Image (empreinte)",
@@ -132,30 +157,23 @@ def compare(conn: Conn, running: dict[str, Any] | None, obs: dict[str, Any] | No
         {"label": "Redémarrages", "expected": "—", "observed": str(observed.get("restarts", "—"))},
         {"label": "Santé", "expected": "réussie", "observed": observed.get("health") or "—"},
     ]
-    drifts = []
-    if observed.get("state") != "running":
-        drifts.append("le conteneur n'est pas en marche")
-    if observed.get("image") != exp["image"]:
-        drifts.append("l'image qui tourne n'est pas celle de la livraison en service")
-    if (observed.get("hostname") or None) != (exp["hostname"] or None):
-        drifts.append("le nom d'hôte observé diffère")
     for r in rows:
-        r["drift"] = (r["label"] == "État du conteneur" and observed.get("state") != "running") or (
+        differs = (r["label"] == "État du conteneur" and observed.get("state") != "running") or (
             r["label"] == "Image (empreinte)" and observed.get("image") != exp["image"]
         )
-    if obs["release_id"] != running["id"]:
-        status = "stale"
-    else:
-        status = "drift" if drifts else "conform"
+        r["differs"] = differs
+        r["drift"] = differs and real
     return {
-        "status": status,
-        "status_label": STATUS_LABELS[status],
+        "status": reading["status"],
+        "status_label": reading["status_label"],
         "expected": exp,
         "rows": rows,
-        "drifts": drifts,
+        "drifts": differences if real else [],
+        "differences": differences,
         "observed_at": obs["observed_at"].isoformat(timespec="seconds"),
         "simulated": obs["simulated"],
         "source": obs["source"],
+        "reading": reading,
     }
 
 

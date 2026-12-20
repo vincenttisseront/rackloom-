@@ -16,6 +16,7 @@ from test_adr0022_apps import APP, _approve, _fiche, _plant_host, _publish, _rel
 
 import flows
 from rackloom import clock, fleet, registry
+from rackloom.config import get_settings
 from rackloom.db import Jsonb
 from rackloom.fleet import actions
 from rackloom.ids import uuid7
@@ -99,7 +100,8 @@ def test_etat_des_serveurs_et_conteneurs_d_infrastructure(api, conn, demo, worke
     # L'image attendue de Traefik est celle que le rôle du catalogue épingle par empreinte.
     defaults = yaml.safe_load((ROOT / "catalog/ansible/roles/rackloom.traefik/1.0.0/defaults/main.yml").read_text())
     assert comps["traefik"]["image"] == defaults["rackloom_traefik_image"] and "@sha256:" in comps["traefik"]["image"]
-    assert comps["traefik"]["status"] == "never" and host["update"] is None
+    assert comps["traefik"]["status"] == "not_observed" and host["update"] is None
+    assert comps["traefik"]["reading"]["proof"] == "none" and comps["traefik"]["reading"]["read_at"] is None
     assert host["policy"]["mode"] == "manual"
     assert api("chloe").get(f"{API}/projects/vitrine/fleet").status_code == 404
 
@@ -110,24 +112,72 @@ def test_etat_des_serveurs_et_conteneurs_d_infrastructure(api, conn, demo, worke
     worker.drain(kinds=["infra_observe"])
     host = next(i for i in alice.get(f"{API}/projects/vitrine/fleet").json()["infra"]
                 if i["deployment_id"] == str(dep_id))
-    assert {c["status"] for c in host["components"]} == {"conform"}
+    # T04 : une lecture simulée reste « Simulé », jamais « Conforme ».
+    assert {c["status"] for c in host["components"]} == {"simulated"}
     assert all(c["simulated"] for c in host["components"])
+    assert {c["reading"]["proof"] for c in host["components"]} == {"simulated"}
+    assert {c["status_label"] for c in host["components"]} == {"Simulé"}
     job = conn.execute("SELECT state, result FROM jobs WHERE kind = 'infra_observe'").fetchone()
     assert job["state"] == "succeeded" and job["result"]["correction"] is False
 
-    # Une image remplacée à la main sur l'hôte apparaît comme un écart, sans rien corriger.
+    # Une lecture simulée qui diffère du catalogue reste « Simulé » : ni écart, ni compteur, ni correction.
     dep = conn.execute("SELECT * FROM deployments WHERE id = %s", (dep_id,)).fetchone()
     observed = fleet.simulate_infra(conn, dep)
     for c in observed["components"]:
         if c["slug"] == "traefik":
             c["image"] = "docker.io/library/traefik:latest"
-    fleet.record_infra(conn, dep, observed, simulated=True, source="test")
+    fleet.record_infra(conn, dep, observed, simulated=True, source="simulated")
     conn.commit()
-    host = next(i for i in alice.get(f"{API}/projects/vitrine/fleet").json()["infra"]
-                if i["deployment_id"] == str(dep_id))
+    body = alice.get(f"{API}/projects/vitrine/fleet").json()
+    host = next(i for i in body["infra"] if i["deployment_id"] == str(dep_id))
+    traefik = next(c for c in host["components"] if c["slug"] == "traefik")
+    assert traefik["status"] == "simulated" and host["drift"] is False and host["reconcilable"] is False
+    assert traefik["drifts"] == [] and traefik["differences"] == ["l'image qui tourne n'est pas celle du catalogue"]
+    assert body["summary"]["drift"] == 0 and body["summary"]["simulated"] >= 2
+    refused = alice.post(f"{API}/projects/vitrine/fleet/reconcile", json={"item": f"vm:{dep_id}", "reason": "Écart vu"})
+    assert refused.status_code == 409 and refused.json()["code"] == "no_real_drift", refused.text
+
+    # Lecture réelle et récente qui diffère : « Écart », compté, corrigeable ; même nombre au tableau de bord.
+    real = {**observed, "read_at": clock.now().isoformat()}
+    fleet.record_infra(conn, dep, real, simulated=False, source="ssh-discovery")
+    conn.commit()
+    body = alice.get(f"{API}/projects/vitrine/fleet").json()
+    host = next(i for i in body["infra"] if i["deployment_id"] == str(dep_id))
     traefik = next(c for c in host["components"] if c["slug"] == "traefik")
     assert traefik["status"] == "drift" and host["drift"] is True
     assert traefik["drifts"] == ["l'image qui tourne n'est pas celle du catalogue"]
+    assert traefik["reading"]["source_label"] == "Découverte SSH" and traefik["reading"]["freshness"] == "recent"
+    assert body["summary"]["drift"] >= 1
+    card = next(p for p in alice.get(f"{API}/dashboard").json()["projects"] if p["slug"] == "vitrine")
+    assert card["drift"] == body["summary"]["drift"]
+
+    # La même lecture réelle, vieille de plus de 26 heures : « Lecture périmée », plus comptée ni corrigeable.
+    with clock.frozen_at(clock.now() + timedelta(hours=26, minutes=1)):
+        body = alice.get(f"{API}/projects/vitrine/fleet").json()
+        host = next(i for i in body["infra"] if i["deployment_id"] == str(dep_id))
+        traefik = next(c for c in host["components"] if c["slug"] == "traefik")
+        assert traefik["status"] == "stale_read" and traefik["status_label"] == "Lecture périmée"
+        assert traefik["reading"]["stale_since"] is not None and host["drift"] is False
+        assert body["summary"]["drift"] == 0 and body["summary"]["stale_read"] >= 1
+        card = next(p for p in alice.get(f"{API}/dashboard").json()["projects"] if p["slug"] == "vitrine")
+        assert card["drift"] == 0
+        stale = alice.post(f"{API}/projects/vitrine/fleet/reconcile",
+                           json={"item": f"vm:{dep_id}", "reason": "Écart vu"})
+        assert stale.status_code == 409 and stale.json()["code"] == "no_real_drift"
+    with clock.frozen_at(clock.now() + timedelta(hours=25, minutes=59)):
+        host = next(i for i in alice.get(f"{API}/projects/vitrine/fleet").json()["infra"]
+                    if i["deployment_id"] == str(dep_id))
+        assert next(c for c in host["components"] if c["slug"] == "traefik")["status"] == "drift"
+
+    # Lecture impossible : « Observation indisponible », jamais un écart.
+    fleet.record_infra(conn, dep, {"template_version_id": str(dep["template_version_id"]), "components": [],
+                                   "unavailable": "la découverte SSH n'a encore jamais lu cette machine"},
+                       simulated=False, source="ssh-discovery")
+    conn.commit()
+    host = next(i for i in alice.get(f"{API}/projects/vitrine/fleet").json()["infra"]
+                if i["deployment_id"] == str(dep_id))
+    assert {c["status"] for c in host["components"]} == {"unavailable"} and host["drift"] is False
+    assert all("jamais lu" in c["reading"]["reason"] for c in host["components"])
 
 
 # --- Mise à jour du socle d'un hôte --------------------------------------------------------------
@@ -290,9 +340,42 @@ def test_verification_continue_puis_remise_en_conformite(api, conn, demo):
 
     now = alice.post(f"{API}/projects/vitrine/fleet/check")
     assert now.status_code == 200 and now.json()["drift_scans"] >= 1, now.text
+    # T04 : aucune machine comparée (pas de fiche machine ni de fichier de labo) : « Non observé », pas « Conforme ».
     server = next(s for s in alice.get(f"{API}/projects/vitrine/fleet").json()["servers"]
                   if s["deployment_id"] == str(dep_id))
-    assert server["drift"]["status"] in ("ok", "drift", "observation_unavailable")
+    assert server["drift"]["status"] == "not_observed" and server["reconcilable"] is False
+    assert alice.post(f"{API}/projects/vitrine/fleet/reconcile",
+                      json={"item": f"vm:{dep_id}", "reason": "Écart vu"}).json()["code"] == "no_real_drift"
+
+    # Écart réel : la ressource de labo a été modifiée hors Rackloom (vCPU 2 attendu, 4 lu).
+    dep = conn.execute("SELECT * FROM deployments WHERE id = %s", (dep_id,)).fetchone()
+    conn.execute(
+        "INSERT INTO hosts (id, project_id, environment_id, deployment_id, template_version_id, change_id, stack_id, "
+        "vm_stable_id, name, deployment_state) VALUES (%s, %s, %s, %s, %s, %s, %s, 'vm-t04', 'vit-dev-web-01', "
+        "'verified')",
+        (uuid7(), dep["project_id"], dep["environment_id"], dep_id, dep["template_version_id"],
+         dep["created_by_change_id"], dep["stack_id"]),
+    )
+    lab = Path(get_settings().data_dir) / "demo-infra" / str(dep_id)
+    lab.mkdir(parents=True, exist_ok=True)
+    (lab / "vit-dev-web-01.json").write_text('{"vcpu": 4, "memory_mb": 4096, "disk_gb": 40}', encoding="utf-8")
+    conn.commit()
+    assert alice.post(f"{API}/projects/vitrine/fleet/check").status_code == 200
+    body = alice.get(f"{API}/projects/vitrine/fleet").json()
+    server = next(s for s in body["servers"] if s["deployment_id"] == str(dep_id))
+    assert server["drift"]["status"] == "drift" and server["reconcilable"] is True
+    assert server["drift"]["reading"]["proof"] == "lab" and server["drift"]["reading"]["read_at"]
+    assert body["summary"]["drift"] >= 1
+    card = next(p for p in alice.get(f"{API}/dashboard").json()["projects"] if p["slug"] == "vitrine")
+    assert card["drift"] == body["summary"]["drift"]
+
+    # Plus de 26 heures sans nouvelle lecture : « Lecture périmée », la remise en conformité est refusée.
+    with clock.frozen_at(clock.now() + timedelta(hours=27)):
+        server = next(s for s in alice.get(f"{API}/projects/vitrine/fleet").json()["servers"]
+                      if s["deployment_id"] == str(dep_id))
+        assert server["drift"]["status"] == "stale_read" and server["reconcilable"] is False
+        assert alice.post(f"{API}/projects/vitrine/fleet/reconcile",
+                          json={"item": f"vm:{dep_id}", "reason": "Écart vu"}).status_code == 409
 
     bad = alice.post(f"{API}/projects/vitrine/fleet/update", json={"item": f"vm:{dep_id}", "reason": "Mettre à jour"})
     assert bad.status_code == 422

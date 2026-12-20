@@ -351,7 +351,8 @@ function resetRelease() {
 }
 
 // --- Observation (lecture seule) ---------------------------------------------------------------
-const obsTone: Record<string, string> = { conform: 'ok', drift: 'bad', stale: 'warn', never: 'neutral', not_deployed: 'neutral' }
+// T04 : états calculés par le serveur ; seule une lecture réelle et récente vaut « Conforme » ou « Écart ».
+const obsTone: Record<string, string> = { conform: 'ok', drift: 'bad', not_observed: 'neutral', stale_read: 'warn', simulated: 'sim', unavailable: 'warn', not_deployed: 'neutral' }
 const openObs = ref<string | null>(null)
 // DP16 : porte de qualité (verdict de la source d'analyse par empreinte d'image).
 const quality = ref<any | null>(null)
@@ -476,7 +477,6 @@ function deliverTo(env: string) {
               <h3 :id="`env-${o.environment}`">{{ o.environment_name }}</h3>
               <span v-if="o.kind === 'prod'" class="badge warn prod-badge">Production</span>
               <span class="badge" :class="obsTone[o.status]" :data-testid="`obs-status-${o.environment}`">{{ o.status_label }}</span>
-              <SimBadge v-if="o.simulated" :label="'Lecture simulée'" />
               <span v-if="o.observing" class="badge info">Lecture en cours</span>
             </header>
             <dl class="tile-kv">
@@ -486,14 +486,14 @@ function deliverTo(env: string) {
                 <dt>Adresse</dt>
                 <dd class="mono small">{{ o.hostname }}</dd>
               </template>
-              <dt>Observé</dt>
-              <dd>{{ o.observed_at ? dateTime(o.observed_at) : 'jamais' }}</dd>
               <template v-if="o.gate?.required">
                 <dt>Qualité</dt>
                 <dd><span class="badge" :class="gateTone[o.gate.status]">{{ o.gate.label }}</span></dd>
               </template>
             </dl>
+            <ReadingFacts v-if="o.deployed_version" :reading="o.reading" :testid="`obs-reading-${o.environment}`" />
             <p v-if="o.drifts?.length" class="tile-note bad">{{ o.drifts.join(' ; ') }}</p>
+            <p v-else-if="o.differences?.length" class="tile-note muted">Différence lue, sans valeur d’écart : {{ o.differences.join(' ; ') }}</p>
             <p v-if="o.pending_version" class="tile-note">
               <NuxtLink :to="`/demandes/${o.pending_change_id}`">Version {{ o.pending_version }} en demande</NuxtLink>
             </p>
@@ -522,7 +522,7 @@ function deliverTo(env: string) {
                 <tr v-for="r in openObsCard.rows" :key="r.label" :class="{ drift: r.drift }">
                   <th scope="row">{{ r.label }}</th>
                   <td class="mono small">{{ r.expected }}</td>
-                  <td class="mono small">{{ r.observed }} <span v-if="r.drift" class="badge bad">Écart</span></td>
+                  <td class="mono small">{{ r.observed }} <span v-if="r.drift" class="badge bad">Écart</span><span v-else-if="r.differs" class="badge neutral">Différent ({{ openObsCard.status_label.toLowerCase() }})</span></td>
                 </tr>
               </tbody>
             </table>
