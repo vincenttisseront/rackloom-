@@ -202,6 +202,81 @@ async function confirmClose() {
   }
 }
 
+// T13 : ressources autorisées d'un environnement, cochées dans l'inventaire relevé.
+const res = ref<{ project: any; env: string; data: any | null; selection: Record<string, string[]>; step: number; reason: string } | null>(null)
+const resPreview = ref<any | null>(null)
+const resSteps = [
+  { id: 'choisir', title: 'Choisir dans l’inventaire' },
+  { id: 'verifier', title: 'Vérifier et publier' },
+]
+
+async function openResources(p: any, env?: string) {
+  error.value = null
+  notice.value = null
+  history.value = null
+  const slug = env || p.environments[0]?.slug
+  if (!slug) return
+  try {
+    const data = await api.get(`/admin/projects/${p.slug}/environments/${slug}/resources`)
+    res.value = { project: p, env: slug, data, selection: JSON.parse(JSON.stringify(data.selection)), step: 0, reason: '' }
+    resPreview.value = null
+  } catch (e) {
+    error.value = errorText(e)
+  }
+}
+
+function resItems(kind: string): any[] {
+  const d = res.value?.data
+  if (!d) return []
+  const known = kind === 'service_template' ? d.services : (d.inventory.items[kind] || [])
+  const ids = new Set(known.map((i: any) => i.stable_id))
+  const missing = (d.selection[kind] || []).filter((x: string) => !ids.has(x)).map((x: string) => ({ stable_id: x, name: '', summary: 'absent du dernier relevé', missing: true }))
+  return [...known, ...missing]
+}
+
+function toggleRes(kind: string, id: string, on: boolean) {
+  if (!res.value) return
+  const list = new Set(res.value.selection[kind] || [])
+  if (on) list.add(id)
+  else list.delete(id)
+  res.value.selection[kind] = [...list].sort()
+}
+
+async function compareResources() {
+  if (!res.value) return
+  busy.value = true
+  error.value = null
+  try {
+    resPreview.value = await api.post(`/admin/projects/${res.value.project.slug}/environments/${res.value.env}/resources/preview`, { selection: res.value.selection })
+    res.value.step = 1
+  } catch (e) {
+    error.value = errorText(e)
+  } finally {
+    busy.value = false
+  }
+}
+
+async function publishResources() {
+  if (!res.value || !resPreview.value) return
+  busy.value = true
+  error.value = null
+  const r = res.value
+  try {
+    const data: any = await guarded('autoriser des ressources', () =>
+      api.post(`/admin/projects/${r.project.slug}/environments/${r.env}/resources`, {
+        selection: r.selection, reason: r.reason, expected_version: resPreview.value.snapshot.version,
+      }))
+    notice.value = `Ressources autorisées de ${r.project.name} · ${data.environment.name} : version ${data.version} publiée.`
+    res.value = null
+    resPreview.value = null
+  } catch (e: any) {
+    error.value = errorText(e)
+    if (e?.code === 'stale_snapshot' && res.value) res.value.step = 0
+  } finally {
+    busy.value = false
+  }
+}
+
 async function showHistory(p: any) {
   error.value = null
   try {
@@ -375,6 +450,7 @@ const prodEnvs = computed(() => (editing.value?.environments || []).filter(e => 
               <td class="small">{{ p.version ? `v${p.version}` : 'Hors application' }}</td>
               <td class="row-actions">
                 <button v-if="p.state.code !== 'closed'" type="button" class="small-btn" :disabled="!!editing" :data-testid="`project-edit-${p.slug}`" @click="startEdit(p)">Modifier</button>
+                <button type="button" class="small-btn" :disabled="!!editing" :data-testid="`project-resources-${p.slug}`" @click="openResources(p)">Ressources</button>
                 <button v-if="p.state.code !== 'closed'" type="button" class="small-btn" :disabled="!!editing" :data-testid="`project-close-${p.slug}`" @click="startClose(p)">Clore</button>
                 <button type="button" class="small-btn" :data-testid="`project-history-${p.slug}`" @click="showHistory(p)">Historique</button>
               </td>
@@ -385,6 +461,85 @@ const prodEnvs = computed(() => (editing.value?.environments || []).filter(e => 
       <p v-if="data?.projects.some((p: any) => !p.can_open)" class="small muted">
         Un nom sans lien : vous n’avez pas de rôle sur ce projet, son contenu ne vous est pas lisible.
       </p>
+    </section>
+
+    <section v-if="res && res.data" class="card" aria-labelledby="res-title" data-testid="project-resources">
+      <div class="field-head">
+        <h2 id="res-title">Ressources autorisées · {{ res.project.name }}</h2>
+        <button type="button" class="small-btn" @click="res = null; resPreview = null">Fermer</button>
+      </div>
+      <label for="res-env" class="q-label">Environnement</label>
+      <select id="res-env" :value="res.env" :disabled="res.step > 0" data-testid="resources-env" @change="openResources(res.project, ($event.target as HTMLSelectElement).value)">
+        <option v-for="e in res.project.environments" :key="e.slug" :value="e.slug">{{ e.name }}{{ e.production ? ' (production)' : '' }}</option>
+      </select>
+      <p class="small muted">
+        Ce que les demandes de cet environnement pourront utiliser. Vous cochez des éléments relevés par Rackloom ; vous ne saisissez aucune valeur.
+        Retirer une ressource ne supprime rien sur la plateforme.
+        <template v-if="res.data.version"> Version en vigueur : v{{ res.data.version }}.</template>
+        <template v-else> Aucune version publiée depuis l’application.</template>
+      </p>
+      <div v-if="res.data.project.closed" class="banner info" role="status">Projet clos : ses ressources autorisées ne se modifient plus.</div>
+      <WizardSteps :steps="resSteps" :current="res.step" label="Étapes des ressources" @go="i => { if (res) res.step = i }" />
+
+      <div v-if="res.step === 0" class="question">
+        <div class="q-main">
+          <div v-if="res.data.inventory.status === 'required'" class="banner warn" role="status" data-testid="resources-inventory-required">
+            <strong>Inventaire requis.</strong> {{ res.data.inventory.detail }}.
+            <NuxtLink to="/admin/vcenter">Ouvrir vCenter</NuxtLink>
+            Le projet et ses environnements existent déjà ; seuls les services du catalogue peuvent être autorisés en attendant.
+          </div>
+          <p v-else class="small" data-testid="resources-inventory">
+            <span class="badge" :class="res.data.inventory.simulated ? 'warn' : 'ok'">{{ res.data.inventory.label }}</span>
+            relevé du {{ dateTime(res.data.inventory.observed_at) }}
+            <span v-if="res.data.inventory.stale" class="badge bad">Relevé ancien</span>
+            — {{ res.data.inventory.detail }}.
+          </p>
+          <fieldset v-for="(label, kind) in res.data.kinds" :key="kind" class="res-kind" :data-testid="`resources-kind-${kind}`">
+            <legend>{{ label }} <span class="small muted">({{ (res.selection[kind] || []).length }} autorisé(s))</span></legend>
+            <p v-if="kind !== 'service_template' && res.data.inventory.status === 'required'" class="small muted">Inventaire requis.</p>
+            <p v-else-if="!resItems(String(kind)).length" class="small muted">Aucun élément de ce type dans le relevé.</p>
+            <label v-for="i in resItems(String(kind))" :key="i.stable_id" class="res-item">
+              <input
+                type="checkbox" :checked="(res.selection[kind] || []).includes(i.stable_id)" :disabled="res.data.project.closed"
+                :data-testid="`resource-${kind}-${i.stable_id}`"
+                @change="toggleRes(String(kind), i.stable_id, ($event.target as HTMLInputElement).checked)"
+              >
+              <span>{{ i.name || i.stable_id }}</span>
+              <span class="mono small muted">{{ i.stable_id }}</span>
+              <span v-if="i.summary" class="small" :class="i.missing ? 'bad-text' : 'muted'">{{ i.summary }}</span>
+            </label>
+          </fieldset>
+        </div>
+        <StepCoach
+          wizard="ressources" step="choisir" title="Choisir dans l’inventaire"
+          :help="[
+            'Une demande se résout avec au moins un service, un modèle de machine, une grappe, un stockage, un réseau et un dossier autorisés.',
+            'Seuls les éléments du dernier relevé réussi peuvent être ajoutés ; un relevé simulé ne décrit pas une plateforme réelle.',
+          ]"
+        />
+      </div>
+      <div v-else-if="resPreview" data-testid="resources-review">
+        <div class="banner info" data-testid="resources-snapshot">
+          Instantané avant modification : version {{ resPreview.snapshot.version }}<template v-if="resPreview.snapshot.created_at"> du {{ dateTime(resPreview.snapshot.created_at) }}</template>,
+          empreinte <span class="mono">{{ resPreview.snapshot.digest.slice(0, 12) }}</span>.
+        </div>
+        <CompareTable :rows="resPreview.rows" only-changed testid="resources-compare" />
+        <div v-if="resPreview.missing.length" class="banner warn" role="status" data-testid="resources-missing">
+          Sans {{ resPreview.missing.join(', ').toLowerCase() }}, aucune demande de cet environnement ne pourra être résolue.
+        </div>
+        <div v-if="resPreview.production" class="banner warn" role="status">Environnement de production : chaque demande y reste approuvée par une personne autre que le demandeur.</div>
+        <label for="res-reason" class="q-label">Motif</label>
+        <input id="res-reason" v-model="res.reason" type="text" maxlength="500" data-testid="resources-reason">
+        <StepCoach
+          wizard="ressources" step="verifier" title="Vérifier et publier" :values="{ reason: res.reason }" class="step-coach-wide"
+          @apply="(f: string, v: any) => { if (f === 'reason' && res) res.reason = v }"
+        />
+      </div>
+      <div class="actions wizard-actions">
+        <button v-if="res.step > 0" type="button" :disabled="busy" @click="res.step = 0">Précédent</button>
+        <button v-if="res.step === 0" type="button" class="primary" :disabled="busy || res.data.project.closed" data-testid="resources-next" @click="compareResources">Comparer avec l’instantané</button>
+        <button v-else type="button" class="primary" :disabled="busy || !res.reason.trim() || !resPreview?.changed" data-testid="resources-publish" @click="publishResources">Publier</button>
+      </div>
     </section>
 
     <section v-if="closing && closePreview" class="card" aria-labelledby="close-title" data-testid="project-close-panel">
@@ -443,4 +598,7 @@ const prodEnvs = computed(() => (editing.value?.environments || []).filter(e => 
 .row-actions { display: flex; gap: 0.4rem; justify-content: flex-end; }
 .recap { margin: 0.75rem 0; padding-left: 1.1rem; }
 label.inline { display: inline-flex; align-items: center; gap: 0.4rem; }
+.res-kind { border: 1px solid var(--border); border-radius: 8px; padding: 0.5rem 0.75rem; margin: 0.6rem 0; }
+.res-kind legend { padding: 0 0.3rem; font-weight: 600; }
+.res-item { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.2rem 0; }
 </style>
