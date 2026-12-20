@@ -38,6 +38,7 @@ TIMEOUT = 10.0
 FAILURE_STATES = {"failed", "uncertain", "partially_succeeded", "blocked"}
 STATE_WORDS = {"plan_ready": "à approuver", "succeeded": "réussie", "failed": "en échec", "uncertain": "incertaine",
                "partially_succeeded": "partiellement réussie", "blocked": "bloquée"}
+REAL_CATEGORY = "Demandes réussies"
 SIMULATED_CATEGORY = "Demandes terminées en simulation"
 
 
@@ -76,8 +77,10 @@ def _message(conn: Conn, event: dict[str, Any], cat: str, project: dict[str, Any
         c = conn.execute("SELECT id, seq, title FROM changes WHERE id = %s", (event["correlation_id"],)).fetchone()
         word = STATE_WORDS.get(str(data.get("to")), str(data.get("label") or ""))
         # T02 : une demande dont une étape a été simulée n'est jamais annoncée « réussie ».
-        if data.get("to") == "succeeded" and (data.get("simulated") or (c and outcome.is_simulated(conn, c["id"]))):
-            word, category_label = outcome.WORDS["simulated"], SIMULATED_CATEGORY
+        if data.get("to") == "succeeded":
+            category_label = REAL_CATEGORY
+            if data.get("simulated") or (c and outcome.is_simulated(conn, c["id"])):
+                word, category_label = outcome.WORDS["simulated"], SIMULATED_CATEGORY
         title = f"CHG-{c['seq']:04d} {word} : {c['title']}" if c else f"Demande {word}"
         href = f"/demandes/{c['id']}" if c else href
     elif event["type"] == "report.weekly":

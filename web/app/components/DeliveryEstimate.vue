@@ -48,6 +48,7 @@ function fmtWhen(iso: string | null | undefined): string {
         <template v-if="estimate.execution?.status === 'estimated' && estimate.execution.range">
           Fourchette : {{ fmtSeconds(estimate.execution.range.p50_seconds) }}
           (p50) — {{ fmtSeconds(estimate.execution.range.p90_seconds) }} (p90)
+          <span v-if="estimate.execution.simulated_samples" class="small muted" data-testid="estimate-simulated-samples"> — {{ estimate.execution.note }}</span>
         </template>
         <template v-else>
           <span class="badge warn">{{ estimate.execution?.label || 'délai non estimable' }}</span>

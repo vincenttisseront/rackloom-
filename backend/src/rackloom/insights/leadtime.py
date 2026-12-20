@@ -24,6 +24,8 @@ STAGES = (
 )
 DONE = ("succeeded", "partially_succeeded")
 PERIODS = (7, 30, 90)
+REAL_LABEL = "Réussites réelles"
+SIMULATED_LABEL = "Terminées en simulation"
 
 
 def _first(rows: list[tuple[str, datetime]], states: tuple[str, ...], after: datetime | None = None) -> datetime | None:
@@ -116,18 +118,14 @@ def _items(conn: Conn, project_ids: list[UUID], since: datetime, until: datetime
     return out
 
 
-def _summary(items: list[dict[str, Any]]) -> dict[str, Any]:
+def _stats(items: list[dict[str, Any]]) -> dict[str, Any]:
     totals = [i["total"] for i in items]
     per_stage = {key: _percentile([i["stages"][key] for i in items], 0.5) for key, _l in STAGES}
     known = {k: v for k, v in per_stage.items() if v is not None}
     total_median = sum(known.values()) or None
     bottleneck = max(known, key=lambda k: known[k]) if known and total_median else None
-    simulated = sum(1 for i in items if i.get("simulated"))
     return {
         "count": len(items),
-        # T02 : les demandes terminées en simulation sont comptées à part, jamais comme des réussites réelles.
-        "real_count": len(items) - simulated,
-        "simulated_count": simulated,
         "median": _percentile(totals, 0.5),
         "median_label": human(_percentile(totals, 0.5)),
         "p90": _percentile(totals, 0.9),
@@ -147,6 +145,22 @@ def _summary(items: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
+def _summary(items: list[dict[str, Any]]) -> dict[str, Any]:
+    """T03 : les délais ne mélangent pas les catégories. Les chiffres de tête (médiane, étapes, étape la plus
+    longue) portent sur les demandes réellement abouties ; les demandes terminées en simulation ont leurs
+    propres chiffres sous `simulated`."""
+    real = [i for i in items if not i.get("simulated")]
+    simulated = [i for i in items if i.get("simulated")]
+    return {
+        **_stats(real),
+        "label": REAL_LABEL,
+        "real_count": len(real),
+        "simulated_count": len(simulated),
+        "total_count": len(items),
+        "simulated": {**_stats(simulated), "label": SIMULATED_LABEL},
+    }
+
+
 def report(conn: Conn, project_ids: list[UUID], *, days: int = 30) -> dict[str, Any]:
     now = clock.now()
     since = now - timedelta(days=days)
@@ -162,7 +176,8 @@ def report(conn: Conn, project_ids: list[UUID], *, days: int = 30) -> dict[str, 
                        "environment_name": first["env_name"], "is_production": first["is_production"],
                        **_summary(group)})
     summary = _summary(items)
-    prev = _percentile([i["total"] for i in previous], 0.5)
+    # La tendance compare des réussites réelles à des réussites réelles.
+    prev = _percentile([i["total"] for i in previous if not i.get("simulated")], 0.5)
     trend = None
     if prev and summary["median"]:
         delta = round(100 * (summary["median"] - prev) / prev)
@@ -190,8 +205,10 @@ def report(conn: Conn, project_ids: list[UUID], *, days: int = 30) -> dict[str, 
             }
             for i in slowest
         ],
-        "note": "Calculé sur l'historique des états des demandes abouties de la période ; rien n'est estimé.",
+        "note": "Calculé sur l'historique des états des demandes abouties de la période ; rien n'est estimé. "
+                "Les réussites réelles et les demandes terminées en simulation sont mesurées séparément.",
         "simulated_note": (
-            f"{summary['simulated_count']} demande(s) sur {summary['count']} terminée(s) en simulation : au moins une "
-            "étape simulée, donc pas une réussite réelle." if summary["simulated_count"] else None),
+            f"{summary['simulated_count']} demande(s) sur {summary['total_count']} terminée(s) en simulation : au "
+            "moins une étape simulée, donc pas une réussite réelle. Leur délai n'entre pas dans la médiane des "
+            "réussites réelles." if summary["simulated_count"] else None),
     }

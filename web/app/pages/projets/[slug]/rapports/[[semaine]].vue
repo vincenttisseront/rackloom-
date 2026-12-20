@@ -101,7 +101,7 @@ const observed = computed(() => (report.value?.changes.failed ? ['report_failed'
             <NuxtLink :to="`/projets/${slug}/rapports/${w.week_start}`" :class="{ on: !report?.preview && report?.week_start === w.week_start }">
               Semaine du {{ fmtWeek(w.week_start) }}
             </NuxtLink>
-            <span class="small muted">{{ w.succeeded }} réussie(s)<template v-if="w.simulated">, {{ w.simulated }} simulée(s)</template><template v-if="w.failed">, <span class="bad-text">{{ w.failed }} en échec</span></template></span>
+            <span class="small muted">{{ w.succeeded }} réussie(s) réellement, {{ w.simulated || 0 }} simulée(s)<template v-if="w.failed">, <span class="bad-text">{{ w.failed }} en échec</span></template></span>
           </li>
           <li v-if="!listing.items.length" class="small muted">Aucun rapport enregistré pour l'instant : le premier sera composé lundi.</li>
         </ul>
@@ -118,12 +118,15 @@ const observed = computed(() => (report.value?.changes.failed ? ['report_failed'
         <ul class="highlights" data-testid="report-highlights">
           <li v-for="h in report.highlights" :key="h">{{ h }}</li>
         </ul>
-        <div class="sum">
-          <div class="sum-item ok"><span class="n">{{ report.changes.succeeded }}</span><span class="l">demande(s) réussie(s)</span></div>
-          <div v-if="report.changes.simulated !== undefined" class="sum-item" data-testid="report-simulated"><span class="n">{{ report.changes.simulated }}</span><span class="l">terminée(s) en simulation</span></div>
-          <div class="sum-item" :class="{ bad: report.changes.failed }"><span class="n">{{ report.changes.failed }}</span><span class="l">en échec</span></div>
+        <p v-if="report.reclassified" class="banner info small" data-testid="report-reclassified">{{ report.reclassified_note }}</p>
+        <div class="sum" data-testid="report-outcomes">
+          <div class="sum-item ok" data-testid="report-real"><span class="n">{{ report.changes.succeeded }}</span><span class="l">réussie(s) réellement</span></div>
+          <div class="sum-item" data-testid="report-simulated"><span class="n">{{ report.changes.simulated || 0 }}</span><span class="l">terminée(s) en simulation</span></div>
+          <div class="sum-item" :class="{ bad: report.changes.failed }" data-testid="report-failed"><span class="n">{{ report.changes.failed }}</span><span class="l">en échec</span></div>
+          <div class="sum-item" data-testid="report-rate"><span class="n">{{ report.changes.success_rate === null || report.changes.success_rate === undefined ? '—' : `${report.changes.success_rate} %` }}</span><span class="l">réussite réelle (hors simulation)</span></div>
           <div class="sum-item"><span class="n">{{ report.changes.created }}</span><span class="l">créée(s)</span></div>
-          <div class="sum-item"><span class="n">{{ report.lead_time.median_label }}</span><span class="l">délai médian ({{ report.lead_time.count }})</span></div>
+          <div class="sum-item"><span class="n">{{ report.lead_time.median_label }}</span><span class="l">délai médian des réussites réelles ({{ report.lead_time.count }})</span></div>
+          <div v-if="report.lead_time.simulated?.count" class="sum-item" data-testid="report-lead-simulated"><span class="n">{{ report.lead_time.simulated.median_label }}</span><span class="l">délai médian en simulation ({{ report.lead_time.simulated.count }})</span></div>
           <div class="sum-item"><span class="n">{{ report.changes.waiting_now }}</span><span class="l">en attente aujourd'hui</span></div>
         </div>
       </section>

@@ -32,7 +32,8 @@ KINDS = {"teams": "Microsoft Teams", "slack": "Slack", "email": "E-mail (SMTP)"}
 CATEGORIES = {
     "approvals": "Demandes à approuver",
     "failures": "Échecs et résultats incertains",
-    "successes": "Demandes réussies",
+    # T03 : l'abonnement couvre les deux fins ; chaque message dit laquelle (réussie ou terminée en simulation).
+    "successes": "Demandes terminées : réussies ou en simulation",
     "calendar": "Gels et calendrier",
     "fleet": "Écarts de configuration et baux",
     "reports": "Rapport hebdomadaire",
