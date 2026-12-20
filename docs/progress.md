@@ -703,6 +703,24 @@ Les décisions marquées « décidé » sont tranchées ; les autres restent ouv
 - Commandes exécutées : `nuxt typecheck` OK, `nuxt generate` OK, captures avec API simulée (project-files `rackloom/warnings-depliables/`). e2e `999-vcenter-assistant` adapté (dépliage avant le lien).
 - Niveau de preuve : **testé localement** (interface seule, API simulée).
 
+### T05 : accueil et « Premiers pas » honnêtes (2026-12-20, 0.24.1)
+
+Audit fonctionnel v0.24.0, constats A-65, A-76, A-80. « L’appliance est prête » n’apparaît plus : le serveur
+calcule six niveaux distincts (module `readiness`, exposé dans `/platform/status` → `readiness`) : appliance
+installée, intégrations configurées, projet créé, projet prêt à recevoir une demande (environnement + service
+publié autorisé + opérateur), ressources réelles disponibles (inventaire réel et à jour ; simulé et lecture
+périmée distingués), capacités simulées ou non vérifiées (création de VM non disponible, exécutions sur le parc
+simulées, connecteur vCenter simulé, assistant fictif). « Premiers pas » gagne les étapes « Créer un premier
+projet » et « Préparer un projet à recevoir une demande », avec qui peut agir. Aucun écran de création de projet
+n’existe encore (T11) : l’étape n’offre aucun lien et affiche « Non disponible ». `GET /platform/readiness`
+(tout utilisateur connecté) dit seulement si un projet existe, qui en crée et les limites connues : l’accueil
+d’une appliance sans projet l’explique à chacun, et la limite « aucune VM réelle » est visible de tous.
+
+- Tests : `tests/unit/test_t05_readiness_levels.py` (7), `tests/integration/test_t05_readiness.py` (3),
+  e2e `107-navigation` (appliance sans projet figurée en remplaçant les réponses dans le navigateur : affichage
+  seulement), `124-coherence-visuelle` vert.
+- Niveau de preuve : **testé localement** (PostgreSQL éphémère, profil de démo, inventaire simulé).
+
 ## Prochain jalon
 
 0. bis. Connecteur Ipnoria : accepter ou amender l'ADR-0018 ; puis zone et alias dans une nouvelle version de template (résolveur), job worker avec règle d'admission, UI ; Ipnoria réel seulement après autorisation écrite et périmètre consigné.
