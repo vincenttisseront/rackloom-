@@ -18,7 +18,7 @@ test('T06 — nature en clair dans les listes, étapes et chronologie sans code 
   await login(page, 'alice')
   // Liste du projet : colonne « Nature ».
   await page.goto('/projets/vitrine')
-  const row = page.getByRole('row').filter({ hasText: 'T06 libellés' })
+  const row = page.getByRole('row').filter({ hasText: created.body.ref as string })
   await expect(row.getByTestId('change-kind-label')).toHaveText('Création')
   // Accueil : la nature accompagne chaque demande récente et chaque entrée « À traiter ».
   await page.goto('/')
