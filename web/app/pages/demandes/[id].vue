@@ -463,6 +463,9 @@ async function syncItsm() {
       </dl>
     </section>
 
+    <!-- T09 : une livraison n'a pas de besoin saisi ; ses informations sont rangées par origine réelle. -->
+    <DeliveryRequest v-if="change.delivery_request" :request="change.delivery_request" />
+
     <!-- F57 : fiche service — état observé + contrôles de santé, jamais le seul succès d'un job. Affichée
          seulement comme résultat : exécution terminée et service objet de la demande. -->
     <template v-if="serviceIsResult">

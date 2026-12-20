@@ -23,6 +23,7 @@ const tone: Record<string, string> = { added: 'ok', removed: 'bad', modified: 'w
     <h2 id="app-release-title">Livraison d’application</h2>
     <p v-if="error" class="small muted">{{ error }}</p>
     <template v-else-if="release">
+      <p class="small muted">Rendu calculé par Rackloom à partir de la version choisie, figé à l'ouverture de la demande et couvert par l'approbation.</p>
       <p class="small">
         <strong>{{ release.app }}</strong> version {{ release.app_version }} sur {{ release.host?.label }}
         · <span class="badge info">{{ release.state_label }}</span> <SimBadge v-if="release.simulated" />
