@@ -150,7 +150,8 @@ def validate(conn: Conn, raw: Any, current: dict[str, Any] | None = None) -> dic
     if missing:
         raise _bad("/declaration/environments", f"un environnement ne se retire pas ({before[missing[0]]['name']})",
                    "environment_removed")
-    return {"name": name, "code": code, "referent": str(referent["id"]), "environments": envs}
+    return {"name": name, "code": code, "referent": str(referent["id"]), "environments": envs,
+            "closed": bool((current or {}).get("closed"))}
 
 
 # --- Lecture ---------------------------------------------------------------------------------------
@@ -181,6 +182,7 @@ def state_of(conn: Conn, project: dict[str, Any]) -> dict[str, Any]:
         "environments": [
             {"slug": e["slug"], "name": e["name"], "kind": e["kind"], "production": e["is_production"]} for e in envs
         ],
+        "closed": project.get("closed_at") is not None,
     }
 
 
@@ -249,6 +251,7 @@ def registry_view(conn: Conn, principal: Principal, project: dict[str, Any]) -> 
         "declared_by": "application" if cur else "profil de démonstration ou ligne de commande",
         "created_at": project["created_at"].isoformat(timespec="seconds"),
         "can_open": principal.can_see_project(project["id"]),
+        "state": state(conn, project),
     }
 
 
@@ -276,6 +279,8 @@ def preview(conn: Conn, principal: Principal, raw: Any, slug: str | None = None)
     require_admin(principal)
     project = _project(conn, slug) if slug else None
     before = state_of(conn, project) if project else None
+    if before is not None and before["closed"]:
+        raise ApiError(409, "project_closed", "projet clos : sa déclaration ne se modifie plus")
     decl = validate(conn, raw, before)
     if project is None:
         _check_unique(conn, decl)
@@ -410,6 +415,8 @@ def update(conn: Conn, principal: Principal, slug: str, raw: Any, *, reason: Any
                        f"la déclaration du projet a changé depuis l'aperçu (version {cur_no}) : relisez la comparaison",
                        details={"current_version": cur_no})
     before = state_of(conn, project)
+    if before["closed"]:
+        raise ApiError(409, "project_closed", "projet clos : sa déclaration ne se modifie plus")
     decl = validate(conn, raw, before)
     if digest(decl) == digest(before):
         raise ApiError(422, "no_change", "aucune différence avec la déclaration en vigueur")
@@ -438,3 +445,109 @@ def update(conn: Conn, principal: Principal, slug: str, raw: Any, *, reason: Any
     )
     project = _project(conn, slug)
     return registry_view(conn, principal, project)
+
+
+# --- T12 : états du projet -------------------------------------------------------------------------
+
+STATES = {"preparation": "En préparation", "active": "Actif", "closed": "Clos"}
+# Une demande dans l'un de ces états est terminée ; toute autre est « en cours » et empêche la clôture.
+FINISHED = ("succeeded", "partially_succeeded", "failed", "cancelled")
+
+
+def state(conn: Conn, project: dict[str, Any]) -> dict[str, Any]:
+    """État fonctionnel : Clos s'il a été clos ; Actif si sa fiche de cadrage est publiée ; sinon En préparation."""
+    if project.get("closed_at") is not None:
+        return {
+            "code": "closed",
+            "label": STATES["closed"],
+            "detail": "consultable ; n'accepte plus de nouvelle demande",
+            "closed_at": project["closed_at"].isoformat(timespec="seconds"),
+            "reason": project.get("close_reason"),
+        }
+    published = conn.execute(
+        "SELECT 1 FROM project_context_versions WHERE project_id = %s LIMIT 1", (project["id"],)
+    ).fetchone()
+    if published is None:
+        return {"code": "preparation", "label": STATES["preparation"],
+                "detail": "fiche de cadrage pas encore publiée ; les demandes restent possibles"}
+    return {"code": "active", "label": STATES["active"], "detail": "fiche de cadrage publiée"}
+
+
+def open_changes(conn: Conn, project_id: UUID) -> int:
+    row = conn.execute(
+        "SELECT count(*) AS n FROM changes WHERE project_id = %s AND NOT (state = ANY(%s))",
+        (project_id, list(FINISHED)),
+    ).fetchone()
+    return int(row["n"]) if row else 0
+
+
+def new_request(conn: Conn, principal: Principal, project: dict[str, Any]) -> dict[str, Any]:
+    """Action « Nouvelle demande » calculée par le serveur (revérifiée à la création)."""
+    if project.get("closed_at") is not None:
+        return {"available": False, "reason": "projet clos : il n'accepte plus de nouvelle demande"}
+    if not principal.has_role("operator", project["id"]):
+        return {"available": False, "reason": "rôle opérateur requis"}
+    return {"available": True, "reason": None}
+
+
+def preview_close(conn: Conn, principal: Principal, slug: str) -> dict[str, Any]:
+    require_admin(principal)
+    project = _project(conn, slug)
+    before = state_of(conn, project)
+    cur = current_version(conn, project["id"])
+    pending = open_changes(conn, project["id"])
+    blocker = None
+    if before["closed"]:
+        blocker = "projet déjà clos"
+    elif pending:
+        blocker = f"{pending} demande(s) en cours : elles doivent être terminées ou annulées avant la clôture"
+    return {
+        "snapshot": {"version": cur["version"] if cur else 0, "digest": digest(before),
+                     "created_at": cur["created_at"].isoformat(timespec="seconds") if cur else None},
+        "state": state(conn, project),
+        "rows": [{"field": "state", "label": "État", "before": state(conn, project)["label"],
+                  "after": STATES["closed"], "change": "unchanged" if before["closed"] else "modified"}],
+        "open_changes": pending,
+        "blocker": blocker,
+        "effects": [
+            "Le projet, ses demandes, services et versions restent consultables par les personnes qui ont un rôle.",
+            "Aucune nouvelle demande n'est acceptée, quel qu'en soit le chemin (écran, API, intégration continue).",
+            "Sa déclaration ne se modifie plus. Rien n'est supprimé.",
+        ],
+    }
+
+
+def close(conn: Conn, principal: Principal, slug: str, *, reason: Any, expected_version: Any,
+          request_id: str | None = None) -> dict[str, Any]:
+    require_admin(principal)
+    reason_s = _reason(reason)
+    project = _project(conn, slug)
+    conn.execute("SELECT pg_advisory_xact_lock(hashtext('project:' || %s))", (str(project["id"]),))
+    project = _project(conn, slug)
+    cur = current_version(conn, project["id"])
+    cur_no = cur["version"] if cur else 0
+    if expected_version != cur_no:
+        raise ApiError(409, "stale_snapshot",
+                       f"la déclaration du projet a changé depuis l'aperçu (version {cur_no}) : relisez-la",
+                       details={"current_version": cur_no})
+    before = state_of(conn, project)
+    if before["closed"]:
+        raise ApiError(409, "project_closed", "projet déjà clos")
+    pending = open_changes(conn, project["id"])
+    if pending:
+        raise ApiError(409, "changes_in_progress",
+                       f"{pending} demande(s) en cours : terminez-les ou annulez-les avant de clore le projet",
+                       details={"open_changes": pending})
+    conn.execute("UPDATE projects SET closed_at = now(), closed_by = %s, close_reason = %s WHERE id = %s",
+                 (principal.user_id, reason_s, project["id"]))
+    decl = {**before, "closed": True}
+    row = _insert_version(conn, principal, project["id"], decl, reason_s, before, cur_no)
+    audit.record(
+        conn, actor_type="user", actor_id=str(principal.user_id), action="project.close", outcome="ok",
+        project_id=project["id"],
+        targets={"project": project["slug"], "version": row["version"], "previous_digest": row["previous_digest"]},
+        versions={"project": row["version"], "digest": row["digest"]},
+        policy_decision={"reason": reason_s},
+        request_id=request_id,
+    )
+    return registry_view(conn, principal, _project(conn, slug))

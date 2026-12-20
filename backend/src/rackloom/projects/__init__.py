@@ -8,7 +8,7 @@ from uuid import UUID
 from .. import audit
 from ..canonical import digest
 from ..db import Conn, Jsonb
-from ..errors import not_found
+from ..errors import ApiError, not_found
 from ..identity.authz import Principal, require_project
 from ..ids import uuid7
 
@@ -111,3 +111,15 @@ def referent_name(conn: Conn, project: dict[str, Any]) -> str:
         return "désigné du projet"
     row = conn.execute("SELECT display_name FROM users WHERE id = %s", (project["referent_user_id"],)).fetchone()
     return row["display_name"].split(" (")[0] if row else "désigné du projet"
+
+
+def require_open(conn: Conn, project_id: UUID) -> None:
+    """T12 : un projet clos reste consultable mais n'accepte plus aucune nouvelle demande.
+
+    Appelé juste avant chaque création de demande, quel qu'en soit le chemin (WebUI, API, CI, chat,
+    duplication, récurrence, faucheuse).
+    """
+    row = conn.execute("SELECT closed_at FROM projects WHERE id = %s", (project_id,)).fetchone()
+    if row is not None and row["closed_at"] is not None:
+        raise ApiError(409, "project_closed",
+                       "projet clos : il reste consultable mais n'accepte plus de nouvelle demande")

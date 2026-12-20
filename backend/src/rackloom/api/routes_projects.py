@@ -40,6 +40,8 @@ def list_projects(request: Request) -> list[dict[str, Any]]:
                 "code": p["code"],
                 "roles": p["roles"],
                 "referent": projects.referent_name(u.conn, p),
+                "state": declaration.state(u.conn, p),
+                "new_request": declaration.new_request(u.conn, u.p, p),
             }
             for p in projects.list_projects(u.conn, u.p)
         ]
@@ -102,6 +104,28 @@ def update_project(project: str, request: Request, body: dict[str, Any] = Body(.
         def act() -> dict[str, Any]:
             return declaration.update(u.conn, u.p, project, body.get("declaration"), reason=body.get("reason"),
                                       expected_version=body.get("expected_version"), request_id=u.request_id)
+
+        return idempotent(u, request, body, act)
+
+
+@router.post("/admin/projects/{project}/close/preview")
+def preview_close_project(project: str, request: Request) -> dict[str, Any]:
+    """T12 : ce que la clôture change, et ce qui l'empêche (demandes en cours)."""
+    with unit_of_work(request) as u:
+        return declaration.preview_close(u.conn, u.p, project)
+
+
+@router.post("/admin/projects/{project}/close")
+def close_project(project: str, request: Request, body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    """T12 : clore un projet. Il reste consultable et n'accepte plus de nouvelle demande. Rien n'est supprimé."""
+    _only(body, {"reason", "expected_version"})
+    with unit_of_work(request, write=True) as u:
+        require_admin(u.p)
+        reauth.require_fresh(u.p, action="clore un projet")
+
+        def act() -> dict[str, Any]:
+            return declaration.close(u.conn, u.p, project, reason=body.get("reason"),
+                                     expected_version=body.get("expected_version"), request_id=u.request_id)
 
         return idempotent(u, request, body, act)
 
