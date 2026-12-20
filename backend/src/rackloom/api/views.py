@@ -8,6 +8,7 @@ from typing import Any
 
 from .. import hosts as hosts_mod
 from .. import registry, resolver, workflow
+from ..changes import presentation
 from ..changes.service import change_ref
 from ..changes.transitions import STATES
 from ..db import Conn
@@ -334,13 +335,92 @@ def change_summary(conn: Conn, change: dict[str, Any]) -> dict[str, Any]:
     env = conn.execute("SELECT slug, name, is_production FROM environments WHERE id = %s",
                        (change["environment_id"],)).fetchone() if change["environment_id"] else None
     last = _last_transition(conn, change["id"])
-    return {"id": str(change["id"]), "ref": change_ref(change), "kind": change["kind"], "title": change["title"],
+    detail = (last["detail"] or {}) if last else {}
+    reason = detail.get("message")
+    if reason is None and change["state"] == "rejected" and detail.get("comment"):
+        # Un refus n'a pas de message système : son motif est le commentaire obligatoire de l'approbateur.
+        reason = f"Demande refusée : {detail['comment']}"
+    return {"id": str(change["id"]), "ref": change_ref(change), "kind": change["kind"],
+            "kind_label": presentation.kind_label(change["kind"]), "title": change["title"],
             "state": change["state"], "state_label": STATES[change["state"]],
-            "reason": (last["detail"] or {}).get("message") if last else None,
+            "reason": reason,
+            "reason_tone": presentation.reason_tone(change["state"]),
             "environment": dict(env) if env else None,
             "deployment_id": str(change["deployment_id"]) if change["deployment_id"] else None,
             "current_version_no": change["current_version_no"], "current_revision_no": change["current_revision_no"],
             "created_at": iso(change["created_at"]), "updated_at": iso(change["updated_at"])}
+
+
+def _delivery_row(conn: Conn, change: dict[str, Any]) -> dict[str, Any] | None:
+    """Livraison d'application ou pose d'accès portée par la demande, si c'en est une."""
+    if change["kind"] == "app_deploy":
+        from ..apps import releases as app_releases
+
+        return app_releases.for_change(conn, change["id"])
+    if change["kind"] == "access_apply":
+        from ..accounts import applies as access_applies
+
+        return access_applies.for_change(conn, change["id"])
+    return None
+
+
+def _change_subject(conn: Conn, change: dict[str, Any], version: dict[str, Any] | None,
+                    revision: dict[str, Any] | None, deployment: dict[str, Any] | None,
+                    delivery: dict[str, Any] | None) -> dict[str, Any] | None:
+    """Ce que la demande concerne réellement : jamais le service hôte d'une livraison ou d'un accès."""
+    kind = change["kind"]
+    host = ((delivery or {}).get("rendered") or {}).get("host") or {}
+    if kind == "app_deploy" and delivery:
+        app = conn.execute("SELECT slug FROM project_apps WHERE id = %s", (delivery["app_id"],)).fetchone()
+        slug = app["slug"] if app else None
+        return {"type": "application", "type_label": "Application",
+                "label": f"{slug or 'application'} version {delivery['app_version']}",
+                "app": slug, "host_label": host.get("label")}
+    if kind == "access_apply" and delivery:
+        return {"type": "access", "type_label": "Accès Linux",
+                "label": f"Déclaration d'accès version {delivery['access_version']}",
+                "host_label": host.get("label")}
+    if kind != "create" and deployment:
+        summary = deployment_summary(conn, deployment)
+        return {"type": "deployment", "type_label": "Service déployé",
+                "label": f"{summary['template']['title']} {summary['template']['version']}",
+                "deployment_id": str(deployment["id"])}
+    template = None
+    if revision and revision.get("template_version_id"):
+        template = registry.template_by_id(conn, revision["template_version_id"])
+    elif deployment:
+        template = registry.template_by_id(conn, deployment["template_version_id"])
+    if template:
+        return {"type": "service", "type_label": "Service du catalogue",
+                "label": f"{template['contract']['title']} {template['version']}"}
+    slug = (((version or {}).get("need") or {}).get("service") or {}).get("template")
+    return {"type": "service", "type_label": "Service du catalogue", "label": slug} if slug else None
+
+
+def _change_result(change: dict[str, Any], deployment: dict[str, Any] | None,
+                   delivery: dict[str, Any] | None) -> dict[str, Any] | None:
+    """Résultat de la demande, seulement une fois l'exécution terminée. Le service déployé n'est le
+    résultat que s'il est l'objet de la demande ; sinon le résultat est la livraison ou la pose d'accès."""
+    if not presentation.execution_finished(change["state"]):
+        return None
+    if presentation.service_is_subject(change["kind"]):
+        return {"object": "service", "deployment_id": str(deployment["id"]) if deployment else None}
+    if delivery is None:
+        return {"object": "none", "title": presentation.kind_label(change["kind"]), "label": STATES[change["state"]],
+                "tone": "bad" if change["state"] == "failed" else "neutral", "simulated": False}
+    if change["kind"] == "app_deploy":
+        from ..apps import releases as app_releases
+
+        title, labels = "Livraison", app_releases.STATE_LABELS
+    else:
+        from ..accounts import applies as access_applies
+
+        title, labels = "Pose des accès", access_applies.STATE_LABELS
+    simulated = bool(delivery["simulated"])
+    tone = "bad" if delivery["state"] == "failed" or change["state"] == "failed" else (
+        "neutral" if simulated else "ok")
+    return {"object": change["kind"], "title": title, "label": labels.get(delivery["state"], delivery["state"]),
+            "tone": tone, "simulated": simulated}
 
 
 def change_view(conn: Conn, principal: Principal, change: dict[str, Any]) -> dict[str, Any]:
@@ -367,8 +447,14 @@ def change_view(conn: Conn, principal: Principal, change: dict[str, Any]) -> dic
     from .. import itsm as itsm_mod
 
     itsm_tickets = itsm_mod.list_tickets_for_change(conn, change["id"])
+    delivery = _delivery_row(conn, change)
+    last = _last_transition(conn, change["id"])
     return {
         **change_summary(conn, change),
+        "subject": _change_subject(conn, change, version, revision, deployment, delivery),
+        "stage": presentation.stage(change["state"], has_version=bool(change["current_version_no"]),
+                                    previous_state=last["from_state"] if last else None),
+        "result": _change_result(change, deployment, delivery),
         "project": {"id": str(project["id"]), "slug": project["slug"], "name": project["name"]},
         "created_by": creator["display_name"] if creator else None,
         "need": version["need"] if version else None,
@@ -380,6 +466,8 @@ def change_view(conn: Conn, principal: Principal, change: dict[str, Any]) -> dic
         "deployment": (
             {
                 **deployment_summary(conn, deployment),
+                # « subject » : le service est l'objet de la demande ; « host » : il ne fait que l'héberger.
+                "role": "subject" if presentation.service_is_subject(change["kind"]) else "host",
                 "service_card": _service_card(conn, deployment, principal),
             }
             if deployment

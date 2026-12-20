@@ -12923,6 +12923,30 @@
         ]
       }
     },
+    "/api/v1/platform/readiness": {
+      "get": {
+        "description": "T05 : un projet existe-t-il, et qui peut en créer un. Sans nom ni contenu de projet.",
+        "operationId": "platform_readiness_api_v1_platform_readiness_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Platform Readiness Api V1 Platform Readiness Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Platform Readiness",
+        "tags": [
+          "administration"
+        ]
+      }
+    },
     "/api/v1/platform/status": {
       "get": {
         "operationId": "platform_status_api_v1_platform_status_get",
