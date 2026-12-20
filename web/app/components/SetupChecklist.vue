@@ -19,7 +19,13 @@ onMounted(async () => {
 })
 
 type State = 'done' | 'todo' | 'sim'
-interface Step { id: string; title: string; detail: string; to: string; action: string; state: State; optional?: boolean }
+interface Step {
+  id: string; title: string; detail: string; to?: string; action?: string; state: State; optional?: boolean
+  actor?: string; unavailable?: string
+}
+// Niveaux calculés par le serveur (T05) : l'étape projet reprend son état, son texte et son action.
+const readiness = computed<any>(() => status.value?.readiness || null)
+const level = (id: string) => (readiness.value?.levels || []).find((l: any) => l.id === id) || null
 
 const steps = computed<Step[]>(() => {
   const s = status.value
@@ -57,6 +63,28 @@ const steps = computed<Step[]>(() => {
     to: '/admin/vcenter#inventaire',
     action: inv.observed_at ? 'Relancer la collecte' : 'Collecter',
     state: simulated && inv.observed_at ? 'sim' : inv.observed_at && !inv.stale ? 'done' : 'todo',
+  })
+  // T05 : tant qu'aucun projet n'existe, l'étape « Créer un premier projet » reste affichée.
+  const proj = level('project')
+  if (proj) list.push({
+    id: 'projet',
+    title: 'Créer un premier projet',
+    detail: proj.detail,
+    to: proj.action?.to,
+    action: proj.action?.label,
+    state: proj.state === 'ok' ? 'done' : 'todo',
+    actor: proj.state === 'ok' ? undefined : proj.actor,
+    unavailable: proj.unavailable || undefined,
+  })
+  const ready = level('project_ready')
+  if (ready) list.push({
+    id: 'projet-pret',
+    title: 'Préparer un projet à recevoir une demande',
+    detail: ready.detail,
+    to: ready.action?.to,
+    action: ready.action?.label,
+    state: ready.state === 'ok' ? 'done' : 'todo',
+    actor: ready.state === 'ok' ? undefined : ready.actor,
   })
   const adapter = s.assistant?.adapter
   const ollamaReady = Boolean(s.assistant?.ollama_configured)
@@ -127,8 +155,9 @@ const STATE_LABEL: Record<State, string> = { done: 'Fait', todo: 'À faire', sim
     <div class="setup-head">
       <div>
         <h2 id="setup-title">Premiers pas</h2>
-        <p class="small muted">
-          {{ allDone ? 'L’appliance est prête : les étapes obligatoires sont faites.' : 'Rendez l’appliance utilisable, dans cet ordre.' }}
+        <p class="small muted" data-testid="setup-summary">
+          <template v-if="readiness">{{ readiness.headline }}</template>
+          <template v-if="!allDone"> Suivez les étapes dans cet ordre.</template>
         </p>
       </div>
       <span class="badge" :class="allDone ? 'ok' : 'warn'" data-testid="setup-progress">{{ doneCount }} / {{ required.length }} étapes obligatoires</span>
@@ -146,17 +175,24 @@ const STATE_LABEL: Record<State, string> = { done: 'Fait', todo: 'À faire', sim
             <span class="badge" :class="s.state === 'done' ? 'ok' : s.state === 'sim' ? 'sim' : 'warn'">{{ STATE_LABEL[s.state] }}</span>
           </p>
           <p class="small muted">{{ s.detail }}</p>
+          <p v-if="s.unavailable" class="small muted" :data-testid="`setup-unavailable-${s.id}`">
+            <span class="badge neutral">Non disponible</span> {{ s.unavailable }}
+          </p>
+          <p v-if="s.actor" class="small muted">Qui peut agir : {{ s.actor }}</p>
         </div>
         <NuxtLink
+          v-if="s.to"
           :to="s.to"
           class="button"
           :class="{ primary: next?.id === s.id }"
           :data-testid="`setup-go-${s.id}`"
         >{{ s.action }}<span class="sr-only"> : {{ s.title }}</span></NuxtLink>
+        <span v-else aria-hidden="true" />
       </li>
     </ol>
   </section>
   <p v-else-if="failed && !props.compact" class="banner bad" role="alert">État de la configuration indisponible.</p>
+  <ReadinessLevels v-if="!props.compact && readiness" :readiness="readiness" />
 </template>
 
 <style scoped>

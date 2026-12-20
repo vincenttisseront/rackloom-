@@ -16,7 +16,19 @@ from uuid import UUID
 from fastapi import APIRouter, Body, Depends, Request
 from pydantic import ValidationError
 
-from .. import audit, egress, factory, inventory, offline_bundles, projects, recovery, registry, secrets, studio
+from .. import (
+    audit,
+    egress,
+    factory,
+    inventory,
+    offline_bundles,
+    projects,
+    readiness,
+    recovery,
+    registry,
+    secrets,
+    studio,
+)
 from ..config import get_settings
 from ..connectors import MATRIX, circuit, ipnoria, rudder, vsphere
 from ..connectors import packages as adapter_packages
@@ -1210,7 +1222,7 @@ def platform_status(request: Request) -> dict[str, Any]:
         latest_exercise = u.conn.execute(
             "SELECT id, status, duration_ms, finished_at FROM restore_exercises ORDER BY started_at DESC LIMIT 1"
         ).fetchone()
-        return {
+        out: dict[str, Any] = {
             "profile": settings.profile,
             "version": os.environ.get("RACKLOOM_VERSION", "dev"),
             "workers": [{**w, "heartbeat_at": iso(w["heartbeat_at"])} for w in workers],
@@ -1246,6 +1258,15 @@ def platform_status(request: Request) -> dict[str, Any]:
                 else None
             ),
         }
+        out["readiness"] = readiness.assess(readiness.gather(u.conn, status=out))
+        return out
+
+
+@router.get("/platform/readiness")
+def platform_readiness(request: Request) -> dict[str, Any]:
+    """T05 : un projet existe-t-il, et qui peut en créer un. Sans nom ni contenu de projet."""
+    with unit_of_work(request) as u:
+        return readiness.public_view({"projects": readiness.projects_count(u.conn)})
 
 
 @router.get("/admin/probe-segments")
