@@ -41,24 +41,28 @@ OUTCOME_LABELS = {
 }
 
 
-def _fake_context(conn: Conn, project: dict[str, Any], env: dict[str, Any]) -> admission.Context:
+def _fake_context(conn: Conn, project: dict[str, Any], env: dict[str, Any],
+                  job_kind: str = "tf_apply") -> admission.Context:
     """Contexte d'admission sans job ni demande : seules les règles sans écriture s'y évaluent."""
-    job = {"id": None, "kind": "tf_apply", "class": "write", "cancel_requested_at": None, "stack_id": None,
+    job = {"id": None, "kind": job_kind, "class": "write", "cancel_requested_at": None, "stack_id": None,
            "payload": {}, "project_id": project["id"], "change_id": None}
     change = {"id": None, "project_id": project["id"], "environment_id": env["id"]}
     return admission.Context(conn=conn, job=job, change=change, environment=env, execution=None, approval=None,
                              plan=None, dry_run=True)
 
 
-def _checks_now(conn: Conn, principal: Principal, project: dict[str, Any], env: dict[str, Any]) -> list[dict]:
-    """Contrôles d'exécution évaluables aujourd'hui, en lecture seule (aucun verrou)."""
+def _checks_now(conn: Conn, principal: Principal, project: dict[str, Any], env: dict[str, Any],
+                job_kind: str = "tf_apply") -> list[dict]:
+    """Contrôles d'exécution évaluables aujourd'hui, en lecture seule (aucun verrou).
+
+    `job_kind` : l'étape d'écriture simulée (T10 : une livraison n'est pas un parcours de machines)."""
     out: list[dict[str, Any]] = []
 
     def add(rule_id: str, label: str, ok: bool, reason: str | None = None, code: str | None = None,
             **extra: Any) -> None:
         out.append({"id": rule_id, "label": label, "ok": ok, "reason": reason, "code": code, **extra})
 
-    ctx = _fake_context(conn, project, env)
+    ctx = _fake_context(conn, project, env, job_kind)
     v = admission.simulated_connector_in_production(ctx)
     add("R010", "Aucun connecteur simulé en production", v.ok, v.reason or None, v.code or None)
     allowed = principal.is_platform_admin or principal.has_role("operator", project["id"], env["id"])
@@ -73,7 +77,7 @@ def _checks_now(conn: Conn, principal: Principal, project: dict[str, Any], env: 
     add("R090", "Fenêtre de changement ouverte", bool(cal["ok"]), None if cal["ok"] else cal["reason"],
         None if cal["ok"] else cal["code"], detail=cal["reason"],
         next_open=nxt.isoformat() if nxt is not None else None)
-    opened = circuit.open_connectors(conn, circuit.required_kinds("tf_apply"))
+    opened = circuit.open_connectors(conn, circuit.required_kinds(job_kind))
     add("R095", "Connecteurs disponibles (disjoncteurs fermés)", not opened,
         circuit.refusal(opened[0]) if opened else None, "connector_circuit_open" if opened else None)
     v = admission.organization_policy(ctx)
@@ -242,6 +246,11 @@ def run(conn: Conn, principal: Principal, project: dict[str, Any], need: Any, *,
 def for_change(conn: Conn, principal: Principal, change_id: UUID) -> dict[str, Any]:
     """Simule la version courante d'une demande, sans la soumettre."""
     change = service.get_change(conn, principal, change_id)
+    if change["kind"] == "app_deploy":
+        # T10 : une livraison se simule pour elle-même, jamais comme une création de machines.
+        from . import delivery
+
+        return delivery.run(conn, principal, change)
     version = service.current_version(conn, change)
     if version is None:
         raise ApiError(409, "no_version", "aucun besoin enregistré à simuler")

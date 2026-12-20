@@ -124,6 +124,12 @@ async function openDuplicateTo() {
 }
 // Simulation à blanc de la version courante, sans la soumettre (ADR-0023).
 const dryRun = ref<any | null>(null)
+const canSimulate = computed(() => {
+  const c = change.value
+  if (!c) return false
+  if (c.simulation) return Boolean(c.simulation.available)
+  return (can('edit') || can('submit')) && Boolean(c.current_version_no)
+})
 async function simulate() {
   const res = await run(() => api.post(`/changes/${id.value}/dry-run`, {}))
   if (res) dryRun.value = res
@@ -293,7 +299,8 @@ async function syncItsm() {
       <div class="actions">
         <NuxtLink v-if="can('edit')" class="button" :to="`/projets/${change.project.slug}/nouvelle?change=${change.id}`">{{ label('edit') }}</NuxtLink>
         <NuxtLink v-if="can('submit')" class="button primary" :to="`/projets/${change.project.slug}/nouvelle?change=${change.id}&etape=2`">{{ label('submit') }}</NuxtLink>
-        <button v-if="(can('edit') || can('submit')) && change.current_version_no" type="button" :disabled="busy" data-testid="dryrun-run" @click="simulate">Simuler à blanc</button>
+        <!-- T10 : pour une livraison, le serveur dit si sa propre simulation est offerte ; jamais celle d'une autre nature. -->
+        <button v-if="canSimulate" type="button" :disabled="busy" data-testid="dryrun-run" @click="simulate">{{ change.simulation?.label || 'Simuler à blanc' }}</button>
         <button v-if="can('replan')" type="button" :disabled="busy" @click="replan">{{ label('replan') }}</button>
         <button v-if="can('duplicate')" type="button" :disabled="busy" @click="duplicate">{{ label('duplicate') }}</button>
         <button v-if="can('duplicate')" type="button" :disabled="busy" :aria-expanded="dupOpen" data-testid="duplicate-to" @click="openDuplicateTo">Dupliquer vers…</button>
@@ -393,6 +400,7 @@ async function syncItsm() {
       </div>
     </form>
 
+    <p v-if="change.simulation && !change.simulation.available && change.simulation.reason" class="small muted" data-testid="dryrun-unavailable">{{ change.simulation.reason }}</p>
     <DryRunReport v-if="dryRun" :result="dryRun" :project="change.project.slug" />
 
     <StepIndicator :current="stageStep" />
