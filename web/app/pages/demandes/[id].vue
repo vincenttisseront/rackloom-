@@ -456,7 +456,7 @@ async function syncItsm() {
       <ul v-else class="small" data-testid="itsm-tickets">
         <li v-for="t in itsmTickets" :key="t.id">
           <strong>{{ t.external_key }}</strong>
-          <span class="badge">{{ t.status }}</span>
+          <span class="badge">{{ t.status_label || 'État inconnu' }}</span>
           · {{ t.title }}
           <span class="muted"> · {{ t.external_ticket_id }}</span>
         </li>
@@ -537,7 +537,7 @@ async function syncItsm() {
             <ul class="small">
               <template v-for="hc in deployment.service_checks" :key="hc.host">
                 <li v-for="c in hc.checks" :key="`${hc.host}-${c.type}`">
-                  <span class="badge" :class="c.ok ? 'ok' : 'bad'">{{ c.ok ? 'OK' : 'KO' }}</span> {{ hc.host }} · {{ c.type }} : {{ c.evidence }}
+                  <span class="badge" :class="c.ok ? 'ok' : 'bad'">{{ c.ok ? 'OK' : 'KO' }}</span> {{ hc.host }} · {{ c.label || 'Contrôle de santé' }} : {{ c.evidence }}
                 </li>
                 <li v-if="hc.reason && !hc.checks.length">{{ hc.host }} : {{ hc.reason }}</li>
               </template>

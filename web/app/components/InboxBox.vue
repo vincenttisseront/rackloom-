@@ -17,6 +17,7 @@ defineProps<{ inbox: { mine: any[]; waiting: any[]; notice?: string } | null }>(
             <NuxtLink :to="`/demandes/${item.change_id}`" data-testid="inbox-open">
               <span class="mono ref">{{ item.ref }}</span> {{ item.title }}
             </NuxtLink>
+            <span v-if="item.kind_label" class="small muted kind" data-testid="inbox-kind">{{ item.kind_label }}</span>
             <StatePill :state="item.state" :label="item.state_label" />
           </div>
           <p class="small" data-testid="inbox-blocker">{{ item.blocker }}</p>
@@ -49,6 +50,7 @@ defineProps<{ inbox: { mine: any[]; waiting: any[]; notice?: string } | null }>(
             <NuxtLink :to="`/demandes/${item.change_id}`" data-testid="inbox-waiting-open">
               <span class="mono ref">{{ item.ref }}</span> {{ item.title }}
             </NuxtLink>
+            <span v-if="item.kind_label" class="small muted kind" data-testid="inbox-kind">{{ item.kind_label }}</span>
             <StatePill :state="item.state" :label="item.state_label" />
           </div>
           <p class="small" data-testid="inbox-waiting-blocker">{{ item.blocker }}</p>
@@ -64,6 +66,8 @@ defineProps<{ inbox: { mine: any[]; waiting: any[]; notice?: string } | null }>(
 </template>
 
 <style scoped>
+.inbox-item .field-head a { flex: 1; min-width: 0; }
+.inbox-item .kind { white-space: nowrap; }
 .inbox-notice { margin: 0 0 0.75rem; }
 .inbox-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; }
 @media (max-width: 900px) { .inbox-cols { grid-template-columns: minmax(0, 1fr); } }

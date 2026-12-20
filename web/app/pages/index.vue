@@ -21,7 +21,7 @@ const RESTORE_TONE: Record<string, string> = { passed: 'ok', failed: 'bad' }
 
 const jobTotal = computed(() => Object.values(status.value?.jobs || {}).reduce((a: number, b: any) => a + Number(b), 0))
 const jobSummary = computed(() =>
-  Object.entries(status.value?.jobs || {}).map(([k, v]) => `${JOB_STATES[k] || k} ${v}`).join(', '),
+  Object.entries(status.value?.jobs || {}).map(([k, v]) => `${JOB_STATES[k] || 'Autre état'} ${v}`).join(', '),
 )
 const healthIssues = computed(() => {
   const s = status.value
@@ -271,6 +271,7 @@ onMounted(async () => {
           <ul v-if="recent[p.slug]?.length" class="change-list">
             <li v-for="c in recent[p.slug]" :key="c.id">
               <NuxtLink :to="`/demandes/${c.id}`"><span class="mono ref">{{ c.ref }}</span> {{ c.title }}</NuxtLink>
+              <span v-if="c.kind_label" class="small muted kind" data-testid="change-kind-label">{{ c.kind_label }}</span>
               <StatePill :state="c.state" :label="c.state_label" :simulated="c.simulated" />
             </li>
           </ul>
@@ -312,7 +313,8 @@ onMounted(async () => {
 .roles { display: flex; gap: 0.3rem; flex-wrap: wrap; }
 .change-list { list-style: none; padding: 0; margin: 0.5rem 0 1rem; }
 .change-list li { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; padding: 0.5rem 0; border-top: 1px solid var(--border); font-size: 0.72rem; }
-.change-list a { color: var(--text); text-decoration: none; min-width: 0; }
+.change-list a { color: var(--text); text-decoration: none; min-width: 0; flex: 1; }
+.change-list .kind { white-space: nowrap; }
 .change-list a:hover { color: var(--primary-text); }
 .ref { color: var(--faint); margin-right: 0.35rem; }
 </style>

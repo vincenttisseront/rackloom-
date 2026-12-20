@@ -12,7 +12,7 @@ import re
 from typing import Any
 from uuid import UUID
 
-from .. import outcome
+from .. import outcome, wording
 from ..changes.transitions import STATES
 from ..db import Conn
 from ..errors import ApiError
@@ -66,7 +66,7 @@ def query(conn: Conn, principal: Principal, raw: Any) -> dict[str, Any]:
         ref = REF_RE.match(q.replace(" ", ""))
         rows = conn.execute(
             """
-            SELECT c.id, c.seq, c.title, c.state, c.project_id, e.name AS env_name FROM changes c
+            SELECT c.id, c.seq, c.title, c.kind, c.state, c.project_id, e.name AS env_name FROM changes c
             LEFT JOIN environments e ON e.id = c.environment_id
             WHERE c.project_id = ANY(%s) AND (c.title ILIKE %s OR c.seq = %s)
             ORDER BY (c.seq = %s) DESC, c.created_at DESC LIMIT 40
@@ -79,7 +79,7 @@ def query(conn: Conn, principal: Principal, raw: Any) -> dict[str, Any]:
             simulated = outcome.simulated_ids(conn, [r["id"] for r in rows[:PER_GROUP]])
             groups.append({"key": "changes", "label": "Demandes", "items": [
                 {"label": f"CHG-{r['seq']:04d} {r['title']}", "detail": " · ".join(
-                    x for x in (names[r["project_id"]]["name"], r["env_name"],
+                    x for x in (wording.kind_label(r["kind"]), names[r["project_id"]]["name"], r["env_name"],
                                 outcome.state_label(r["state"], STATES.get(r["state"], r["state"]),
                                                     r["id"] in simulated))
                     if x),

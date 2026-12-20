@@ -10,7 +10,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Any
 
-from .. import workflow
+from .. import wording, workflow
 from ..changes.service import change_ref
 from ..changes.transitions import STATES
 from ..db import Conn
@@ -119,6 +119,8 @@ def _entry(
         "change_id": str(change["id"]),
         "ref": change_ref(change),
         "title": change["title"],
+        "kind": change["kind"],
+        "kind_label": wording.kind_label(change["kind"]),
         "state": change["state"],
         "state_label": STATES[change["state"]],
         "project": {"slug": project["slug"], "name": project["name"]},

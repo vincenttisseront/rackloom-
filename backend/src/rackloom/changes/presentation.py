@@ -7,16 +7,10 @@ from __future__ import annotations
 
 from typing import Any
 
-KIND_LABELS = {
-    "create": "Création",
-    "modify": "Modification de déploiement",
-    "restore": "Restauration",
-    "restart": "Redémarrage",
-    "retire": "Retrait",
-    "patch": "Correctifs",
-    "app_deploy": "Livraison d'application",
-    "access_apply": "Accès Linux",
-}
+from .. import wording
+
+# T06 : une seule table des natures, partagée avec les notifications et la recherche.
+KIND_LABELS = wording.KIND_LABELS
 
 
 # Natures dont le service déployé rattaché est l'objet de la demande. Pour les autres (livraison
@@ -77,7 +71,7 @@ _REASON_TONES = {
 
 
 def kind_label(kind: str) -> str:
-    return KIND_LABELS.get(kind, "Demande")
+    return wording.kind_label(kind)
 
 
 def service_is_subject(kind: str) -> bool:
