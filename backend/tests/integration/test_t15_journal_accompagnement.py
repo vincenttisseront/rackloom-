@@ -37,8 +37,9 @@ def test_conseil_retenu_puis_appliquer_et_ecarter_donnent_deux_entrees(api, conn
     _fiche(alice)
     out = _turn(alice)
     turn = out["turn_id"]
-    assert alice.post(f"{API}/coach/turns/{turn}/feedback", json={"index": 0, "decision": "applied"}).status_code == 200
-    assert alice.post(f"{API}/coach/turns/{turn}/feedback", json={"index": 1, "decision": "dismissed"}).status_code == 200
+    for index, decision in ((0, "applied"), (1, "dismissed")):
+        r = alice.post(f"{API}/coach/turns/{turn}/feedback", json={"index": index, "decision": decision})
+        assert r.status_code == 200, r.text
 
     david = api("david")
     fam = david.get(f"{API}/audit?family=coach").json()["entries"]
