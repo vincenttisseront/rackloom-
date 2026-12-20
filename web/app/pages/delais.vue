@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Délais de bout en bout (ADR-0023, vague 5a, évolution 16) : demandes abouties de la période, par étape,
-// calculés sur l'historique des états. Lecture seule.
+// calculés sur l'historique des états. Lecture seule. T03 : réussites réelles et demandes terminées en simulation
+// ont chacune leurs chiffres ; rien n'est mélangé.
 const route = useRoute()
 const router = useRouter()
 const api = useApi()
@@ -59,11 +60,9 @@ const observed = computed(() => (data.value?.summary.bottleneck_key ? [`bottlene
           </select>
         </div>
         <template v-if="data">
+          <h3 class="cat" data-testid="lt-real-title">Réussites réelles</h3>
           <div class="sum" data-testid="lt-summary">
-            <div class="sum-item"><span class="n">{{ data.summary.count }}</span><span class="l">demande(s) abouties</span></div>
-            <div v-if="data.summary.simulated_count" class="sum-item" data-testid="lt-simulated">
-              <span class="n">{{ data.summary.simulated_count }}</span><span class="l">dont terminée(s) en simulation</span>
-            </div>
+            <div class="sum-item" data-testid="lt-real"><span class="n">{{ data.summary.count }}</span><span class="l">demande(s) réellement réussie(s)</span></div>
             <div class="sum-item"><span class="n">{{ data.summary.median_label }}</span><span class="l">médiane</span></div>
             <div class="sum-item"><span class="n">{{ data.summary.p90_label }}</span><span class="l">9 demandes sur 10 en moins de</span></div>
             <div v-if="data.trend" class="sum-item" :class="data.trend.delta_percent > 0 ? 'warn' : 'ok'">
@@ -82,7 +81,25 @@ const observed = computed(() => (data.value?.summary.bottleneck_key ? [`bottlene
             </ul>
             <p v-if="data.summary.bottleneck" class="small">Étape la plus longue : <strong>{{ data.summary.bottleneck }}</strong>.</p>
           </template>
-          <p v-else class="empty">Aucune demande aboutie sur la période.</p>
+          <p v-else class="empty">Aucune demande réellement réussie sur la période.</p>
+
+          <template v-if="data.summary.simulated_count">
+            <h3 class="cat" data-testid="lt-simulated-title">Terminées en simulation <span class="badge sim">Simulé</span></h3>
+            <div class="sum" data-testid="lt-simulated-summary">
+              <div class="sum-item" data-testid="lt-simulated"><span class="n">{{ data.summary.simulated_count }}</span><span class="l">demande(s) terminée(s) en simulation</span></div>
+              <div class="sum-item"><span class="n">{{ data.summary.simulated.median_label }}</span><span class="l">médiane</span></div>
+              <div class="sum-item"><span class="n">{{ data.summary.simulated.p90_label }}</span><span class="l">9 demandes sur 10 en moins de</span></div>
+            </div>
+            <div class="stage-bar" role="img" :aria-label="data.summary.simulated.stages.map((s: any) => `${s.label} ${s.median_label}`).join(', ')" data-testid="lt-simulated-stages">
+              <span v-for="s in data.summary.simulated.stages" :key="s.key" :class="`stage-${s.key}`" :style="{ width: `${s.share}%` }" />
+            </div>
+            <ul class="legend">
+              <li v-for="s in data.summary.simulated.stages" :key="s.key">
+                <span class="stage-dot" :class="`stage-${s.key}`" />{{ s.label }} : {{ s.median_label }} <span class="muted">({{ s.share }} %)</span>
+              </li>
+            </ul>
+            <p class="small muted" data-testid="lt-simulated-note">{{ data.simulated_note }}</p>
+          </template>
         </template>
       </div>
       <StepCoach wizard="delais" step="lecture" title="Lire les délais" :values="{}" :observed="observed" />
@@ -92,13 +109,13 @@ const observed = computed(() => (data.value?.summary.bottleneck_key ? [`bottlene
       <h2 id="lt-scopes-title">Par projet et environnement</h2>
       <div class="table-scroll">
         <table>
-          <thead><tr><th scope="col">Projet</th><th scope="col">Demandes</th><th scope="col">Médiane</th><th scope="col">9 sur 10</th><th scope="col">Répartition</th><th scope="col">Étape la plus longue</th></tr></thead>
+          <thead><tr><th scope="col">Projet</th><th scope="col">Réussites réelles</th><th scope="col">Médiane</th><th scope="col">9 sur 10</th><th scope="col">Répartition</th><th scope="col">Étape la plus longue</th></tr></thead>
           <tbody>
             <tr v-for="s in data.scopes" :key="`${s.project}-${s.environment}`">
               <th scope="row">{{ s.project_name }}<div class="small muted">{{ s.environment_name || '—' }}<span v-if="s.is_production" class="badge warn prod-badge">Production</span></div></th>
               <td>{{ s.count }}<span v-if="s.simulated_count" class="badge sim" style="margin-left: 0.35rem">{{ s.simulated_count }} simulée(s)</span></td>
-              <td>{{ s.median_label }}</td>
-              <td>{{ s.p90_label }}</td>
+              <td>{{ s.median_label }}<div v-if="s.simulated_count" class="small muted">simulées : {{ s.simulated.median_label }}</div></td>
+              <td>{{ s.p90_label }}<div v-if="s.simulated_count" class="small muted">simulées : {{ s.simulated.p90_label }}</div></td>
               <td class="bar-cell"><div class="stage-bar"><span v-for="x in s.stages" :key="x.key" :class="`stage-${x.key}`" :style="{ width: `${x.share}%` }" /></div></td>
               <td class="small">{{ s.bottleneck || '—' }}</td>
             </tr>
@@ -128,10 +145,12 @@ const observed = computed(() => (data.value?.summary.bottleneck_key ? [`bottlene
 .periods label:focus-within { outline: 2px solid var(--primary-hover); outline-offset: -2px; }
 .legend { list-style: none; padding: 0; margin: 0.6rem 0; display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; font-size: 0.72rem; }
 .legend .strong { font-weight: 600; }
+.cat { font-size: 0.8rem; margin: 0.9rem 0 0.4rem; display: flex; align-items: center; gap: 0.4rem; }
 .bar-cell { min-width: 8rem; }
 .badge.warn { margin-left: 0.35rem; }
 .slow { list-style: none; margin: 0; padding: 0; }
 .slow li { display: flex; flex-direction: column; gap: 0.15rem; padding: 0.5rem 0; border-top: 1px solid var(--border); }
+.slow li .badge { align-self: flex-start; }
 .slow a { color: var(--text); text-decoration: none; }
 .slow a:hover { color: var(--primary-text); }
 </style>

@@ -57,6 +57,53 @@ def _changes(conn: Conn, project_id: UUID, since: datetime, until: datetime) -> 
     ).fetchall()
 
 
+def _outcomes(conn: Conn, done: list[dict[str, Any]]) -> dict[str, Any]:
+    """Classement des demandes terminées de la semaine : réussites réelles, terminées en simulation, échecs.
+
+    Une demande dont une étape a été simulée n'est jamais comptée comme une réussite réelle (T02, T03)."""
+    with_simulated_step = outcome.simulated_ids(conn, [c["id"] for c in done])
+    sim_ids = {c["id"] for c in done if c["to_state"] != "failed" and c["id"] in with_simulated_step}
+    failed = sum(1 for c in done if c["to_state"] == "failed")
+    real = len(done) - failed - len(sim_ids)
+    return {
+        "succeeded": real,
+        "simulated": len(sim_ids),
+        "failed": failed,
+        "success_rate": outcome.success_rate(real, failed),
+        "list": [{"change_id": str(c["id"]), "ref": f"CHG-{c['seq']:04d}", "title": c["title"],
+                  "environment": c["env_name"], "is_production": c["is_production"],
+                  "simulated": c["id"] in sim_ids,
+                  "outcome": "Échec" if c["to_state"] == "failed" else (
+                      "Terminée (simulé)" if c["id"] in sim_ids else "Réussie")}
+                 for c in sorted(done, key=lambda x: x["at"])][:20],
+    }
+
+
+def reread(conn: Conn, row: dict[str, Any]) -> dict[str, Any]:
+    """Corps d'un rapport enregistré, relu avec le classement en vigueur.
+
+    Un rapport ancien a pu compter une demande terminée en simulation parmi les réussies : les compteurs, la
+    liste et le délai sont recalculés à la lecture, sur la même semaine ; le reste du rapport est celui enregistré."""
+    body: dict[str, Any] = dict(row["body"])
+    week_start = date.fromisoformat(str(body["week_start"]))
+    since, until = bounds(week_start, ZoneInfo(str(body.get("timezone") or calendars.DEFAULT_TZ)))
+    outcomes = _outcomes(conn, _changes(conn, row["project_id"], since, until))
+    stored = body.get("changes") or {}
+    reclassified = any(stored.get(k, 0) != outcomes[k] for k in ("succeeded", "simulated", "failed"))
+    lt = leadtime._summary(leadtime._items(conn, [row["project_id"]], since, until))
+    body["changes"] = {**stored, **outcomes}
+    body["lead_time"] = {**(body.get("lead_time") or {}), "count": lt["count"], "median_label": lt["median_label"],
+                         "p90_label": lt["p90_label"], "bottleneck": lt["bottleneck"],
+                         "simulated": {"count": lt["simulated"]["count"],
+                                       "median_label": lt["simulated"]["median_label"],
+                                       "p90_label": lt["simulated"]["p90_label"]}}
+    body["reclassified"] = reclassified
+    body["reclassified_note"] = (
+        "Ce rapport a été relu avec le classement en vigueur : une demande dont une étape a été simulée n'est "
+        "plus comptée parmi les réussites." if reclassified else None)
+    return body
+
+
 def compose(conn: Conn, project: dict[str, Any], week_start: date, *, until: datetime | None = None) -> dict[str, Any]:
     tz = project_tz(conn, project)
     since, end = bounds(week_start, tz)
@@ -104,22 +151,19 @@ def compose(conn: Conn, project: dict[str, Any], week_start: date, *, until: dat
         "SELECT count(*) AS n FROM changes WHERE project_id = %s AND state IN ('plan_ready', 'approved')",
         (project["id"],),
     ).fetchone()
-    # T02 : une demande dont une étape a été simulée n'est pas une réussite ; elle est comptée à part.
-    with_simulated_step = outcome.simulated_ids(conn, [c["id"] for c in done])
-    sim_ids = {c["id"] for c in done if c["to_state"] == "succeeded" and c["id"] in with_simulated_step}
-    simulated = [c for c in done if c["id"] in sim_ids]
-    succeeded = [c for c in done if c["to_state"] != "failed" and c["id"] not in sim_ids]
-    failed = [c for c in done if c["to_state"] == "failed"]
+    outcomes = _outcomes(conn, done)
+    simulated, failed = outcomes["simulated"], outcomes["failed"]
     updates = _updates(conn, project, deps)
     decided = int(coach["applied"] if coach else 0) + int(coach["dismissed"] if coach else 0)
     highlights = []
     if failed:
-        highlights.append(f"{len(failed)} demande(s) en échec : à examiner.")
+        highlights.append(f"{failed} demande(s) en échec : à examiner.")
     if simulated:
-        highlights.append(f"{len(simulated)} demande(s) terminée(s) en simulation : rien de réel n'a été modifié "
+        highlights.append(f"{simulated} demande(s) terminée(s) en simulation : rien de réel n'a été modifié "
                           "pour les étapes simulées.")
     if lt["bottleneck"]:
-        highlights.append(f"Étape la plus longue : {lt['bottleneck'].lower()} ({lt['median_label']} en médiane).")
+        highlights.append(f"Étape la plus longue des réussites réelles : {lt['bottleneck'].lower()} "
+                          f"({lt['median_label']} en médiane).")
     if drift and drift["n"]:
         highlights.append(f"{drift['n']} écart(s) de configuration ouverts.")
     if updates:
@@ -134,19 +178,15 @@ def compose(conn: Conn, project: dict[str, Any], week_start: date, *, until: dat
         "partial": until < end,
         "changes": {
             "created": int(created["n"]) if created else 0,
-            "succeeded": len(succeeded),
-            "simulated": len(simulated),
-            "failed": len(failed),
-            "list": [{"change_id": str(c["id"]), "ref": f"CHG-{c['seq']:04d}", "title": c["title"],
-                      "environment": c["env_name"], "is_production": c["is_production"],
-                      "simulated": c["id"] in sim_ids,
-                      "outcome": "Échec" if c["to_state"] == "failed" else (
-                          "Terminée (simulé)" if c["id"] in sim_ids else "Réussie")}
-                     for c in sorted(done, key=lambda x: x["at"])][:20],
+            **outcomes,
             "waiting_now": int(waiting["n"]) if waiting else 0,
         },
+        # T03 : délai des réussites réelles ; les demandes terminées en simulation ont le leur, à part.
         "lead_time": {"count": lt["count"], "median_label": lt["median_label"], "p90_label": lt["p90_label"],
-                      "bottleneck": lt["bottleneck"]},
+                      "bottleneck": lt["bottleneck"],
+                      "simulated": {"count": lt["simulated"]["count"],
+                                    "median_label": lt["simulated"]["median_label"],
+                                    "p90_label": lt["simulated"]["p90_label"]}},
         "fleet": {"deployments": len(deps), "failed_services": sum(1 for d in deps if d["service_status"] == "failed"),
                   "drift": int(drift["n"]) if drift else 0, "updates": updates},
         "assistant": {"turns": int(coach["turns"]) if coach else 0, "applied": int(coach["applied"]) if coach else 0,
@@ -238,8 +278,8 @@ def _subscribers(conn: Conn, project_id: UUID) -> list[UUID]:
 # --- Génération --------------------------------------------------------------------------------------
 
 
-def view(row: dict[str, Any]) -> dict[str, Any]:
-    return {**row["body"], "id": str(row["id"]), "generated_at": row["generated_at"].isoformat(),
+def view(conn: Conn, row: dict[str, Any]) -> dict[str, Any]:
+    return {**reread(conn, row), "id": str(row["id"]), "generated_at": row["generated_at"].isoformat(),
             "source": row["source"]}
 
 
@@ -295,16 +335,20 @@ def sweep(conn: Conn) -> dict[str, int]:
 def list_for_project(conn: Conn, principal: Principal, project: dict[str, Any]) -> dict[str, Any]:
     require_project(principal, project["id"])
     rows = conn.execute(
-        "SELECT id, week_start, generated_at, body->'highlights' AS highlights, body->'changes' AS changes "
-        "FROM weekly_reports WHERE project_id = %s ORDER BY week_start DESC LIMIT 26",
+        "SELECT * FROM weekly_reports WHERE project_id = %s ORDER BY week_start DESC LIMIT 26",
         (project["id"],),
     ).fetchall()
+    # Les compteurs de la liste sont relus avec le classement en vigueur, comme la page du rapport.
+    items = []
+    for r in rows:
+        counts = reread(conn, r)["changes"]
+        items.append({"week_start": r["week_start"].isoformat(), "generated_at": r["generated_at"].isoformat(),
+                      "highlights": r["body"].get("highlights"), "succeeded": counts["succeeded"],
+                      "simulated": counts["simulated"], "failed": counts["failed"],
+                      "success_rate": counts["success_rate"]})
     return {
         "project": {"slug": project["slug"], "name": project["name"]},
-        "items": [{"week_start": r["week_start"].isoformat(), "generated_at": r["generated_at"].isoformat(),
-                   "highlights": r["highlights"], "succeeded": (r["changes"] or {}).get("succeeded", 0),
-                   "simulated": (r["changes"] or {}).get("simulated", 0),
-                   "failed": (r["changes"] or {}).get("failed", 0)} for r in rows],
+        "items": items,
         "subscription": subscription(conn, principal.user_id, project["id"]),
         "schedule": f"chaque lundi à partir de {SEND_HOUR} h ({project_tz(conn, project).key})",
     }
@@ -320,7 +364,7 @@ def get(conn: Conn, principal: Principal, project: dict[str, Any], week: str) ->
                        (project["id"], week_start)).fetchone()
     if row is None:
         raise not_found("rapport")
-    return view(row)
+    return view(conn, row)
 
 
 def preview(conn: Conn, principal: Principal, project: dict[str, Any]) -> dict[str, Any]:

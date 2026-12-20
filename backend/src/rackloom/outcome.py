@@ -103,3 +103,11 @@ def steps(conn: Conn, change_id: UUID) -> dict[str, list[dict[str, Any]]]:
             }
         )
     return out
+
+
+def success_rate(real: int, failed: int) -> int | None:
+    """Taux de réussite réelle, en pourcentage : réussites réelles sur réussites réelles plus échecs.
+
+    Les demandes terminées en simulation n'entrent ni au numérateur ni au dénominateur ; None quand rien de
+    réel ne s'est terminé (aucun taux n'est affiché plutôt qu'un 0 % ou un 100 % trompeur)."""
+    return round(100 * real / (real + failed)) if real + failed else None
