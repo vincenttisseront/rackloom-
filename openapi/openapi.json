@@ -4934,6 +4934,108 @@
         ]
       }
     },
+    "/api/v1/admin/projects/{project}/close": {
+      "post": {
+        "description": "T12 : clore un projet. Il reste consultable et n'accepte plus de nouvelle demande. Rien n'est supprimé.",
+        "operationId": "close_project_api_v1_admin_projects__project__close_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Body",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Close Project Api V1 Admin Projects  Project  Close Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Close Project",
+        "tags": [
+          "projets"
+        ]
+      }
+    },
+    "/api/v1/admin/projects/{project}/close/preview": {
+      "post": {
+        "description": "T12 : ce que la clôture change, et ce qui l'empêche (demandes en cours).",
+        "operationId": "preview_close_project_api_v1_admin_projects__project__close_preview_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Preview Close Project Api V1 Admin Projects  Project  Close Preview Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Close Project",
+        "tags": [
+          "projets"
+        ]
+      }
+    },
     "/api/v1/admin/projects/{project}/versions": {
       "get": {
         "operationId": "project_versions_api_v1_admin_projects__project__versions_get",

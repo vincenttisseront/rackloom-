@@ -14,6 +14,7 @@ from uuid import UUID
 import psycopg
 
 from .. import audit, events, outcome, projects, registry, resolver
+from .. import projects as projects_mod
 from ..canonical import digest
 from ..db import Conn, Jsonb
 from ..errors import ApiError, not_found
@@ -75,6 +76,7 @@ def _created(conn: Conn, principal: Principal, row: dict[str, Any], request_id: 
 def create_change(conn: Conn, principal: Principal, project: dict[str, Any], title: str = "",
                   request_id: str | None = None) -> dict[str, Any]:
     require_role(principal, "operator", project["id"])
+    projects_mod.require_open(conn, project["id"])
     row = conn.execute(
         "INSERT INTO changes (id, kind, project_id, title, state, created_by) "
         "VALUES (%s, 'create', %s, %s, 'draft', %s) RETURNING *",
@@ -96,6 +98,7 @@ def create_modify_change(conn: Conn, principal: Principal, deployment_id: UUID,
         raise ApiError(409, "change_in_progress", "un changement est déjà en cours sur ce déploiement",
                        details={"change_id": str(busy["id"])})
     names = ", ".join(i["name"] for i in dep["instances"])
+    projects_mod.require_open(conn, dep["project_id"])
     row = conn.execute(
         "INSERT INTO changes (id, kind, deployment_id, project_id, environment_id, title, state, created_by) "
         "VALUES (%s, 'modify', %s, %s, %s, %s, 'draft', %s) RETURNING *",
@@ -122,6 +125,7 @@ def create_upgrade_change(conn: Conn, principal: Principal, deployment_id: UUID,
                        details={"change_id": str(busy["id"])})
     names = ", ".join(i["name"] for i in dep["instances"])
     title = f"Mettre à jour {names} vers {target['slug']} {target['version']}"[:120]
+    projects_mod.require_open(conn, dep["project_id"])
     row = conn.execute(
         "INSERT INTO changes (id, kind, deployment_id, project_id, environment_id, title, state, created_by, "
         "target_template_version_id) VALUES (%s, 'modify', %s, %s, %s, %s, 'draft', %s, %s) RETURNING *",
