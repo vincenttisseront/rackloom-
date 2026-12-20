@@ -14,6 +14,7 @@ from typing import Any
 from uuid import UUID
 
 from .. import audit, events, projects
+from .. import projects as projects_mod
 from .. import secrets as secrets_mod
 from ..canonical import canonical_json
 from ..changes import service
@@ -252,6 +253,7 @@ def create(
         )
     dep = service.get_deployment(conn, principal, host_id, for_update=True)
     title = f"Accès Linux v{version_row['version']} sur {host.get('label')}"[:120]
+    projects_mod.require_open(conn, project["id"])
     change = conn.execute(
         "INSERT INTO changes (id, kind, deployment_id, project_id, environment_id, title, state, created_by) "
         "VALUES (%s, 'access_apply', %s, %s, %s, %s, 'draft', %s) RETURNING *",

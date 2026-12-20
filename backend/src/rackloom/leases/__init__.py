@@ -13,6 +13,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from .. import audit, clock, events
+from .. import projects as projects_mod
 from ..db import Conn, Jsonb
 from ..errors import ApiError, not_found
 from ..identity.authz import Principal, load_bindings, require_project, require_role
@@ -409,6 +410,7 @@ def propose_retirement(
     env = conn.execute("SELECT * FROM environments WHERE id = %s", (dep["environment_id"],)).fetchone()
     assert env is not None
     title = f"Retrait du labo {dep['template_slug']} (bail expiré)"[:120]
+    projects_mod.require_open(conn, dep["project_id"])
     row = conn.execute(
         "INSERT INTO changes (id, kind, deployment_id, project_id, environment_id, title, state, created_by) "
         "VALUES (%s, 'retire', %s, %s, %s, %s, 'draft', %s) RETURNING *",
@@ -809,8 +811,8 @@ def sweep(conn: Conn, *, at: date | None = None) -> dict[str, int]:
             )
             proposed += 1
         except ApiError as exc:
-            # Un autre changement bloque : le labo reste signalé expiré, intact.
-            if exc.code != "change_in_progress":
+            # Un autre changement bloque, ou le projet est clos (T12) : le labo reste signalé expiré, intact.
+            if exc.code not in ("change_in_progress", "project_closed"):
                 raise
 
     return {"reminded": reminded, "expired": expired, "retirement_proposed": proposed}

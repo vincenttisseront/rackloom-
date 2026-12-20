@@ -17,6 +17,7 @@ from uuid import UUID
 
 from .. import audit, events, registry
 from .. import hosts as hosts_mod
+from .. import projects as projects_mod
 from ..changes import service
 from ..changes.transitions import EDITABLE
 from ..db import Conn, Jsonb
@@ -270,6 +271,7 @@ def create_campaign(
     dep = service.get_deployment(conn, principal, deployment_id, for_update=True)
     change_id = uuid7()
     campaign_id = uuid7()
+    projects_mod.require_open(conn, project["id"])
     row = conn.execute(
         "INSERT INTO changes (id, kind, deployment_id, project_id, environment_id, title, state, created_by) "
         "VALUES (%s, 'patch', %s, %s, %s, %s, 'draft', %s) RETURNING *",
