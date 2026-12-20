@@ -296,6 +296,9 @@ const inputs = computed(() => service.value?.inputs || {})
       </div>
     </div>
     <StepIndicator :current="step" />
+    <div v-if="project?.state?.code === 'closed' && !change" class="banner warn" role="status" data-testid="project-closed-banner">
+      Projet clos : il reste consultable mais n’accepte plus de nouvelle demande.
+    </div>
     <div v-if="error" class="banner bad" role="alert" data-testid="error">{{ error }}</div>
     <DraftBanner :draft="draft" />
     <p v-if="loading" class="empty">Chargement…</p>

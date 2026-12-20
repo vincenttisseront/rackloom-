@@ -159,6 +159,8 @@ async function publishPreferences() {
   }
 }
 
+const stateTone: Record<string, string> = { preparation: 'warn', active: 'ok', closed: 'neutral' }
+
 function envChanged(updated: any) {
   environments.value = environments.value.map(e => (e.id === updated.id ? { ...e, ...updated } : e))
 }
@@ -170,11 +172,22 @@ function envChanged(updated: any) {
       <div>
         <div class="crumbs"><NuxtLink to="/">Accueil</NuxtLink> › Projet</div>
         <h1>{{ project?.name || slug }}</h1>
-        <p v-if="project" class="small muted">Code {{ project.code }} · référent {{ project.referent }}</p>
+        <p v-if="project" class="small muted">
+          Code {{ project.code }} · référent {{ project.referent }} ·
+          <span class="badge" :class="stateTone[project.state?.code] || 'neutral'" :title="project.state?.detail" data-testid="project-state">{{ project.state?.label }}</span>
+        </p>
       </div>
-      <div v-if="project?.roles.includes('operator')" class="actions">
+      <div v-if="project?.new_request?.available" class="actions">
         <NuxtLink class="button primary" :to="`/projets/${slug}/nouvelle`" data-testid="new-request">Nouvelle demande</NuxtLink>
       </div>
+    </div>
+    <div v-if="project?.state?.code === 'closed'" class="banner info" role="status" data-testid="project-closed-banner">
+      Projet clos le {{ dateTime(project.state.closed_at) }}<template v-if="project.state.reason"> ({{ project.state.reason }})</template> :
+      il reste consultable mais n’accepte plus de nouvelle demande.
+    </div>
+    <div v-else-if="project?.state?.code === 'preparation'" class="banner info" role="status" data-testid="project-preparation-banner">
+      Projet en préparation : sa fiche de cadrage n’est pas encore publiée.
+      <NuxtLink :to="`/projets/${slug}/cadrage`">Cadrer le projet</NuxtLink>
     </div>
     <div v-if="error" class="banner bad" role="alert" data-testid="error">{{ error }}</div>
     <div v-for="e in environments.filter(x => x.frozen)" :key="`frozen-${e.id}`" class="banner warn" role="status" data-testid="project-freeze-banner">
