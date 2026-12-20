@@ -65,7 +65,11 @@ function text(e: RackloomEvent): string {
     <p v-if="!props.events.length" class="empty">Aucun événement pour l'instant.</p>
     <ol class="timeline" aria-live="polite" data-testid="timeline">
       <li v-for="e in props.events" :key="e.id" :data-event-id="e.id" :data-source="e.source" data-testid="timeline-item">
-        <time :datetime="e.occurred_at">{{ time(e.occurred_at) }}</time>
+        <!-- T08 : la date complète, pas seulement l'heure (une demande peut durer plusieurs jours). -->
+        <time :datetime="e.occurred_at" :title="dateTimeLong(e.occurred_at)" data-testid="timeline-time">
+          <span data-testid="timeline-date">{{ dateShort(e.occurred_at) }}</span>
+          <span>{{ time(e.occurred_at) }}</span>
+        </time>
         <div>
           <span :class="{ 'field-error': e.severity === 'error' }">{{ text(e) }}</span>
           <SimBadge v-if="e.data?.simulated" />
@@ -73,6 +77,6 @@ function text(e: RackloomEvent): string {
         </div>
       </li>
     </ol>
-    <p class="small muted">Heures de Paris. Sources corrélées sous le même changement.</p>
+    <p class="small muted">Dates et heures de Paris. Sources corrélées sous le même changement.</p>
   </section>
 </template>

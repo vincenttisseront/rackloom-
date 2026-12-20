@@ -331,6 +331,56 @@ async function syncItsm() {
       </dl>
     </section>
 
+    <!-- T08 : la décision d'approbation, visible en permanence. Lecture seule : décider reste « Votre décision ». -->
+    <section v-if="change.decisions" class="decisions" aria-labelledby="decisions-title" data-testid="decisions">
+      <h2 id="decisions-title">Décision d'approbation</h2>
+      <p v-if="change.decisions.empty" class="small muted" data-testid="decision-empty">{{ change.decisions.empty }}</p>
+      <article
+        v-for="(d, i) in change.decisions.items" :key="d.id" class="decision" :class="{ past: Number(i) > 0 }"
+        :aria-label="`${d.subject_label} ${d.decision_label.toLowerCase()} par ${d.by}`" data-testid="decision-item"
+      >
+        <p v-if="Number(i) === 1" class="small muted decision-past-title">Décisions précédentes</p>
+        <dl>
+          <div>
+            <dt>Décision</dt>
+            <dd>
+              <span class="badge" :class="d.decision === 'approved' ? 'ok' : 'bad'" data-testid="decision-verdict">{{ d.decision_label }}</span>
+              <span class="small"> {{ d.subject_label }}</span>
+            </dd>
+          </div>
+          <div>
+            <dt>Par</dt>
+            <dd data-testid="decision-by">{{ d.by }}</dd>
+          </div>
+          <div>
+            <dt>Date et heure</dt>
+            <dd><time :datetime="d.at" data-testid="decision-at">{{ dateTimeLong(d.at) }}</time></dd>
+          </div>
+          <div>
+            <dt>Commentaire</dt>
+            <dd data-testid="decision-comment">
+              <template v-if="d.comment">« {{ d.comment }} »</template>
+              <span v-else class="muted">Aucun commentaire</span>
+            </dd>
+          </div>
+          <div class="two">
+            <dt>Contenu concerné</dt>
+            <dd data-testid="decision-about">
+              {{ d.about }} · empreinte du dossier d'exécution
+              <span class="mono" :title="d.digest" data-testid="decision-digest">{{ d.digest.slice(0, 16) }}</span>
+            </dd>
+          </div>
+          <div class="wide">
+            <dt>Validité</dt>
+            <dd data-testid="decision-validity">
+              <span class="badge" :class="d.validity.tone" data-testid="decision-validity-label">{{ d.validity.label }}</span>
+              <span class="small"> {{ d.validity.detail }}</span>
+            </dd>
+          </div>
+        </dl>
+      </article>
+    </section>
+
     <form v-if="dupOpen" class="card dup-to" data-testid="duplicate-to-form" @submit.prevent="duplicateTo">
       <p class="small muted">Même besoin pour un autre environnement du projet : Rackloom recalcule toute la technique pour lui.</p>
       <div class="actions">
