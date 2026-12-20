@@ -1,4 +1,4 @@
-"""Sources des observations de conteneurs : lecture par la découverte SSH (T04).
+"""États du projet : en préparation, actif, clos (T12).
 
 Revision ID: 0060
 Revises: 0059
@@ -15,7 +15,7 @@ depends_on = None
 
 
 def upgrade() -> None:
-    sql = (Path(__file__).resolve().parents[1] / "sql" / "0060_observation_sources.sql").read_text(encoding="utf-8")
+    sql = (Path(__file__).resolve().parents[1] / "sql" / "0060_project_status.sql").read_text(encoding="utf-8")
     op.execute(sql)
 
 
