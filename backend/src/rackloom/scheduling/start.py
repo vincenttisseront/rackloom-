@@ -13,7 +13,7 @@ from datetime import datetime, timedelta
 from typing import Any
 from uuid import UUID
 
-from .. import audit, clock, notifications
+from .. import audit, clock, notifications, outcome
 from ..changes import service
 from ..changes.transitions import STATES
 from ..db import Conn
@@ -28,6 +28,11 @@ SCHEDULABLE = ("draft", "needs_info", "resolution_blocked", "validated", "planni
 REMIND_CHOICES = (0, 15, 60, 240, 1440)
 MIN_AHEAD = timedelta(minutes=5)
 MAX_AHEAD = timedelta(days=90)
+
+
+def _state_label(conn: Conn, change: dict[str, Any]) -> str:
+    """Libellé d'état cité dans un message : jamais « Succès » si une étape a été simulée (T02)."""
+    return outcome.change_label(conn, change, STATES.get(change["state"], change["state"]))
 
 
 def current(conn: Conn, change_id: UUID) -> dict[str, Any] | None:
@@ -82,8 +87,7 @@ def view(conn: Conn, principal: Principal, change: dict[str, Any]) -> dict[str, 
         "editable": editable,
         "locked_reason": None
         if change["state"] in SCHEDULABLE
-        else f"demande « {STATES.get(change['state'], change['state'])} » : l'heure fait partie de ce qui a été "
-        "approuvé",
+        else f"demande « {_state_label(conn, change)} » : l'heure fait partie de ce qui a été approuvé",
         "remind_choices": list(REMIND_CHOICES),
         "history": [
             {
@@ -132,7 +136,7 @@ def set_schedule(
         raise ApiError(
             409,
             "schedule_locked",
-            f"demande « {STATES.get(change['state'], change['state'])} » : l'heure fait partie de ce qui a été "
+            f"demande « {_state_label(conn, change)} » : l'heure fait partie de ce qui a été "
             "approuvé ; enregistrez une nouvelle version pour en demander une autre",
         )
     not_before = _parse(body.get("not_before"))

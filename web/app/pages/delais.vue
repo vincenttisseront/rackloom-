@@ -61,6 +61,9 @@ const observed = computed(() => (data.value?.summary.bottleneck_key ? [`bottlene
         <template v-if="data">
           <div class="sum" data-testid="lt-summary">
             <div class="sum-item"><span class="n">{{ data.summary.count }}</span><span class="l">demande(s) abouties</span></div>
+            <div v-if="data.summary.simulated_count" class="sum-item" data-testid="lt-simulated">
+              <span class="n">{{ data.summary.simulated_count }}</span><span class="l">dont terminée(s) en simulation</span>
+            </div>
             <div class="sum-item"><span class="n">{{ data.summary.median_label }}</span><span class="l">médiane</span></div>
             <div class="sum-item"><span class="n">{{ data.summary.p90_label }}</span><span class="l">9 demandes sur 10 en moins de</span></div>
             <div v-if="data.trend" class="sum-item" :class="data.trend.delta_percent > 0 ? 'warn' : 'ok'">
@@ -93,7 +96,7 @@ const observed = computed(() => (data.value?.summary.bottleneck_key ? [`bottlene
           <tbody>
             <tr v-for="s in data.scopes" :key="`${s.project}-${s.environment}`">
               <th scope="row">{{ s.project_name }}<div class="small muted">{{ s.environment_name || '—' }}<span v-if="s.is_production" class="badge warn prod-badge">Production</span></div></th>
-              <td>{{ s.count }}</td>
+              <td>{{ s.count }}<span v-if="s.simulated_count" class="badge sim" style="margin-left: 0.35rem">{{ s.simulated_count }} simulée(s)</span></td>
               <td>{{ s.median_label }}</td>
               <td>{{ s.p90_label }}</td>
               <td class="bar-cell"><div class="stage-bar"><span v-for="x in s.stages" :key="x.key" :class="`stage-${x.key}`" :style="{ width: `${x.share}%` }" /></div></td>
@@ -109,6 +112,7 @@ const observed = computed(() => (data.value?.summary.bottleneck_key ? [`bottlene
       <ul class="slow">
         <li v-for="c in data.slowest" :key="c.change_id">
           <NuxtLink :to="`/demandes/${c.change_id}`"><span class="muted">{{ c.ref }}</span> {{ c.title }}</NuxtLink>
+          <span v-if="c.simulated" class="badge sim">{{ c.outcome_label }}</span>
           <span class="small muted">{{ c.project }} · {{ c.environment_name }} · {{ c.total_label }} · surtout « {{ c.longest.toLowerCase() }} »</span>
         </li>
       </ul>

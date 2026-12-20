@@ -12,6 +12,7 @@ import re
 from typing import Any
 from uuid import UUID
 
+from .. import outcome
 from ..changes.transitions import STATES
 from ..db import Conn
 from ..errors import ApiError
@@ -75,9 +76,12 @@ def query(conn: Conn, principal: Principal, raw: Any) -> dict[str, Any]:
         if rows:
             seq = int(ref.group(1)) if ref else None
             rows = sorted(rows, key=lambda r: (r["seq"] != seq, _rank(r["title"], q)))
+            simulated = outcome.simulated_ids(conn, [r["id"] for r in rows[:PER_GROUP]])
             groups.append({"key": "changes", "label": "Demandes", "items": [
                 {"label": f"CHG-{r['seq']:04d} {r['title']}", "detail": " · ".join(
-                    x for x in (names[r["project_id"]]["name"], r["env_name"], STATES.get(r["state"], r["state"]))
+                    x for x in (names[r["project_id"]]["name"], r["env_name"],
+                                outcome.state_label(r["state"], STATES.get(r["state"], r["state"]),
+                                                    r["id"] in simulated))
                     if x),
                  "href": f"/demandes/{r['id']}"} for r in rows[:PER_GROUP]]})
 

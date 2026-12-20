@@ -9,7 +9,7 @@ from __future__ import annotations
 from datetime import timedelta
 from typing import Any
 
-from .. import apps, clock, fleet, inbox, projects, scheduling
+from .. import apps, clock, fleet, inbox, outcome, projects, scheduling
 from ..apps import releases
 from ..config import get_settings
 from ..db import Conn
@@ -27,6 +27,10 @@ GROUPS = {
 }
 LEASE_DAYS = 14
 ACTIVITY_DAYS = 14
+# T02 : « succeeded » ne compte que les réussites réelles ; une demande dont une étape a été simulée est à part.
+_OUTCOME_SQL = (
+    f"CASE WHEN t.to_state = 'succeeded' AND {outcome.simulated_sql('c.id')} THEN 'simulated' ELSE t.to_state END"
+)
 
 
 def _updates(conn: Conn, project: dict[str, Any], deps: list[dict[str, Any]]) -> int:
@@ -61,12 +65,12 @@ def _project_card(conn: Conn, principal: Principal, p: dict[str, Any]) -> dict[s
     groups = [{"key": k, "label": label, "count": sum(states.get(s, 0) for s in sts)}
               for k, (label, sts) in GROUPS.items()]
     week = conn.execute(
-        "SELECT t.to_state, count(DISTINCT t.change_id) AS n FROM state_transitions t JOIN changes c "
-        "ON c.id = t.change_id WHERE c.project_id = %s AND t.to_state IN ('succeeded', 'failed') AND t.at >= %s "
-        "GROUP BY t.to_state",
+        f"SELECT {_OUTCOME_SQL} AS outcome, count(DISTINCT t.change_id) AS n FROM state_transitions t "
+        "JOIN changes c ON c.id = t.change_id WHERE c.project_id = %s AND t.to_state IN ('succeeded', 'failed') "
+        "AND t.at >= %s GROUP BY 1",
         (p["id"], now - timedelta(days=7)),
     ).fetchall()
-    done = {r["to_state"]: r["n"] for r in week}
+    done = {r["outcome"]: r["n"] for r in week}
     drift_row = conn.execute(
         """
         SELECT count(*) AS n FROM deployments d JOIN LATERAL (
@@ -117,7 +121,8 @@ def _project_card(conn: Conn, principal: Principal, p: dict[str, Any]) -> dict[s
         "deployments": len(deps),
         "service": service,
         "groups": groups,
-        "week": {"succeeded": done.get("succeeded", 0), "failed": done.get("failed", 0)},
+        "week": {"succeeded": done.get("succeeded", 0), "simulated": done.get("simulated", 0),
+                 "failed": done.get("failed", 0)},
         "drift": drift,
         "updates": updates,
         "leases_expiring": leases,
@@ -128,20 +133,22 @@ def _project_card(conn: Conn, principal: Principal, p: dict[str, Any]) -> dict[s
 
 
 def _activity(conn: Conn, project_ids: list[Any]) -> list[dict[str, Any]]:
-    """Demandes terminées par jour (réussies, en échec) sur les 14 derniers jours, jours vides compris."""
+    """Demandes terminées par jour (réussies, terminées en simulation, en échec) sur les 14 derniers jours,
+    jours vides compris."""
     today = clock.now().date()
     start = today - timedelta(days=ACTIVITY_DAYS - 1)
-    days = {start + timedelta(days=i): {"succeeded": 0, "failed": 0} for i in range(ACTIVITY_DAYS)}
+    days = {start + timedelta(days=i): {"succeeded": 0, "simulated": 0, "failed": 0} for i in range(ACTIVITY_DAYS)}
     if project_ids:
         rows = conn.execute(
-            "SELECT (t.at AT TIME ZONE 'UTC')::date AS day, t.to_state, count(DISTINCT t.change_id) AS n "
+            f"SELECT (t.at AT TIME ZONE 'UTC')::date AS day, {_OUTCOME_SQL} AS outcome, "
+            "count(DISTINCT t.change_id) AS n "
             "FROM state_transitions t JOIN changes c ON c.id = t.change_id WHERE c.project_id = ANY(%s) "
             "AND t.to_state IN ('succeeded', 'failed') AND t.at >= %s GROUP BY 1, 2",
             (project_ids, clock.now() - timedelta(days=ACTIVITY_DAYS)),
         ).fetchall()
         for r in rows:
             if r["day"] in days:
-                days[r["day"]][r["to_state"]] = int(r["n"])
+                days[r["day"]][r["outcome"]] = int(r["n"])
     return [{"day": d.isoformat(), **v} for d, v in sorted(days.items())]
 
 
@@ -161,6 +168,7 @@ def dashboard(conn: Conn, principal: Principal) -> dict[str, Any]:
     totals["failed_services"] = sum(c["service"].get("failed", 0) for c in cards)
     totals["to_approve"] = sum(g["count"] for c in cards for g in c["groups"] if g["key"] == "to_approve")
     totals["week_succeeded"] = sum(c["week"]["succeeded"] for c in cards)
+    totals["week_simulated"] = sum(c["week"]["simulated"] for c in cards)
     totals["week_failed"] = sum(c["week"]["failed"] for c in cards)
     pipeline = [
         {"key": k, "label": label, "count": sum(g["count"] for c in cards for g in c["groups"] if g["key"] == k)}

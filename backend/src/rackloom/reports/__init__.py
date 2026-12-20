@@ -13,7 +13,7 @@ from typing import Any
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from .. import audit, channels, clock, events, notifications, projects
+from .. import audit, channels, clock, events, notifications, outcome, projects
 from ..db import Conn, Jsonb
 from ..errors import ApiError, not_found
 from ..identity.authz import Principal, load_bindings, require_project
@@ -104,13 +104,20 @@ def compose(conn: Conn, project: dict[str, Any], week_start: date, *, until: dat
         "SELECT count(*) AS n FROM changes WHERE project_id = %s AND state IN ('plan_ready', 'approved')",
         (project["id"],),
     ).fetchone()
-    succeeded = [c for c in done if c["to_state"] != "failed"]
+    # T02 : une demande dont une étape a été simulée n'est pas une réussite ; elle est comptée à part.
+    with_simulated_step = outcome.simulated_ids(conn, [c["id"] for c in done])
+    sim_ids = {c["id"] for c in done if c["to_state"] == "succeeded" and c["id"] in with_simulated_step}
+    simulated = [c for c in done if c["id"] in sim_ids]
+    succeeded = [c for c in done if c["to_state"] != "failed" and c["id"] not in sim_ids]
     failed = [c for c in done if c["to_state"] == "failed"]
     updates = _updates(conn, project, deps)
     decided = int(coach["applied"] if coach else 0) + int(coach["dismissed"] if coach else 0)
     highlights = []
     if failed:
         highlights.append(f"{len(failed)} demande(s) en échec : à examiner.")
+    if simulated:
+        highlights.append(f"{len(simulated)} demande(s) terminée(s) en simulation : rien de réel n'a été modifié "
+                          "pour les étapes simulées.")
     if lt["bottleneck"]:
         highlights.append(f"Étape la plus longue : {lt['bottleneck'].lower()} ({lt['median_label']} en médiane).")
     if drift and drift["n"]:
@@ -128,10 +135,13 @@ def compose(conn: Conn, project: dict[str, Any], week_start: date, *, until: dat
         "changes": {
             "created": int(created["n"]) if created else 0,
             "succeeded": len(succeeded),
+            "simulated": len(simulated),
             "failed": len(failed),
             "list": [{"change_id": str(c["id"]), "ref": f"CHG-{c['seq']:04d}", "title": c["title"],
                       "environment": c["env_name"], "is_production": c["is_production"],
-                      "outcome": "Échec" if c["to_state"] == "failed" else "Réussie"}
+                      "simulated": c["id"] in sim_ids,
+                      "outcome": "Échec" if c["to_state"] == "failed" else (
+                          "Terminée (simulé)" if c["id"] in sim_ids else "Réussie")}
                      for c in sorted(done, key=lambda x: x["at"])][:20],
             "waiting_now": int(waiting["n"]) if waiting else 0,
         },
@@ -293,6 +303,7 @@ def list_for_project(conn: Conn, principal: Principal, project: dict[str, Any]) 
         "project": {"slug": project["slug"], "name": project["name"]},
         "items": [{"week_start": r["week_start"].isoformat(), "generated_at": r["generated_at"].isoformat(),
                    "highlights": r["highlights"], "succeeded": (r["changes"] or {}).get("succeeded", 0),
+                   "simulated": (r["changes"] or {}).get("simulated", 0),
                    "failed": (r["changes"] or {}).get("failed", 0)} for r in rows],
         "subscription": subscription(conn, principal.user_id, project["id"]),
         "schedule": f"chaque lundi à partir de {SEND_HOUR} h ({project_tz(conn, project).key})",

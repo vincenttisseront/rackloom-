@@ -133,7 +133,9 @@ def view(conn: Conn, campaign: dict[str, Any]) -> dict[str, Any]:
         "change_id": str(campaign["change_id"]) if campaign.get("change_id") else None,
         "title": campaign["title"],
         "state": campaign["state"],
-        "state_label": STATE_LABELS.get(campaign["state"], campaign["state"]),
+        # T02 : une campagne dont les vagues sont simulées ne se dit jamais « Réussie ».
+        "state_label": "Terminée (simulé)" if campaign["state"] == "succeeded" and campaign.get("simulated", True)
+        else STATE_LABELS.get(campaign["state"], campaign["state"]),
         "waves": campaign["waves"] or [],
         "current_wave": campaign["current_wave"],
         "pilot_size": campaign["pilot_size"],
