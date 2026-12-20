@@ -168,6 +168,40 @@ async function publish() {
   }
 }
 
+const closing = ref<{ slug: string; name: string; reason: string } | null>(null)
+const closePreview = ref<any | null>(null)
+const STATE_TONE: Record<string, string> = { preparation: 'warn', active: 'ok', closed: 'neutral' }
+
+async function startClose(p: any) {
+  error.value = null
+  notice.value = null
+  history.value = null
+  try {
+    closePreview.value = await api.post(`/admin/projects/${p.slug}/close/preview`, {})
+    closing.value = { slug: p.slug, name: p.name, reason: '' }
+  } catch (e) {
+    error.value = errorText(e)
+  }
+}
+
+async function confirmClose() {
+  if (!closing.value || !closePreview.value) return
+  busy.value = true
+  error.value = null
+  const c = closing.value
+  try {
+    await guarded('clore un projet', () => api.post(`/admin/projects/${c.slug}/close`, { reason: c.reason, expected_version: closePreview.value.snapshot.version }))
+    notice.value = `Projet ${c.name} clos : il reste consultable et n’accepte plus de nouvelle demande.`
+    closing.value = null
+    closePreview.value = null
+    await load()
+  } catch (e) {
+    error.value = errorText(e)
+  } finally {
+    busy.value = false
+  }
+}
+
 async function showHistory(p: any) {
   error.value = null
   try {
@@ -321,7 +355,7 @@ const prodEnvs = computed(() => (editing.value?.environments || []).filter(e => 
       <div v-else-if="data" class="table-scroll">
         <table>
           <thead>
-            <tr><th scope="col">Projet</th><th scope="col">Code</th><th scope="col">Référent</th><th scope="col">Environnements</th><th scope="col">Version</th><th scope="col"><span class="sr-only">Actions</span></th></tr>
+            <tr><th scope="col">Projet</th><th scope="col">Code</th><th scope="col">État</th><th scope="col">Référent</th><th scope="col">Environnements</th><th scope="col">Version</th><th scope="col"><span class="sr-only">Actions</span></th></tr>
           </thead>
           <tbody>
             <tr v-for="p in data.projects" :key="p.id" :data-testid="`project-row-${p.slug}`">
@@ -330,6 +364,7 @@ const prodEnvs = computed(() => (editing.value?.environments || []).filter(e => 
                 <template v-else>{{ p.name }}</template>
               </th>
               <td class="mono">{{ p.code }}</td>
+              <td><span class="badge" :class="STATE_TONE[p.state.code] || 'neutral'" :title="p.state.detail" :data-testid="`project-state-${p.slug}`">{{ p.state.label }}</span></td>
               <td>{{ p.referent?.name || '—' }}</td>
               <td>
                 <span v-for="e in p.environments" :key="e.slug" class="env-chip">
@@ -339,7 +374,8 @@ const prodEnvs = computed(() => (editing.value?.environments || []).filter(e => 
               </td>
               <td class="small">{{ p.version ? `v${p.version}` : 'Hors application' }}</td>
               <td class="row-actions">
-                <button type="button" class="small-btn" :disabled="!!editing" :data-testid="`project-edit-${p.slug}`" @click="startEdit(p)">Modifier</button>
+                <button v-if="p.state.code !== 'closed'" type="button" class="small-btn" :disabled="!!editing" :data-testid="`project-edit-${p.slug}`" @click="startEdit(p)">Modifier</button>
+                <button v-if="p.state.code !== 'closed'" type="button" class="small-btn" :disabled="!!editing" :data-testid="`project-close-${p.slug}`" @click="startClose(p)">Clore</button>
                 <button type="button" class="small-btn" :data-testid="`project-history-${p.slug}`" @click="showHistory(p)">Historique</button>
               </td>
             </tr>
@@ -349,6 +385,29 @@ const prodEnvs = computed(() => (editing.value?.environments || []).filter(e => 
       <p v-if="data?.projects.some((p: any) => !p.can_open)" class="small muted">
         Un nom sans lien : vous n’avez pas de rôle sur ce projet, son contenu ne vous est pas lisible.
       </p>
+    </section>
+
+    <section v-if="closing && closePreview" class="card" aria-labelledby="close-title" data-testid="project-close-panel">
+      <h2 id="close-title">Clore le projet {{ closing.name }}</h2>
+      <div class="banner info" data-testid="project-close-snapshot">
+        Instantané avant modification : version {{ closePreview.snapshot.version }}<template v-if="closePreview.snapshot.created_at"> du {{ dateTime(closePreview.snapshot.created_at) }}</template>,
+        empreinte <span class="mono">{{ closePreview.snapshot.digest.slice(0, 12) }}</span>.
+      </div>
+      <CompareTable :rows="closePreview.rows" testid="project-close-compare" />
+      <ul class="small recap">
+        <li v-for="(e, i) in closePreview.effects" :key="i">{{ e }}</li>
+      </ul>
+      <div v-if="closePreview.blocker" class="banner warn" role="status" data-testid="project-close-blocker">
+        Clôture impossible : {{ closePreview.blocker }}.
+      </div>
+      <template v-else>
+        <label for="pj-close-reason" class="q-label">Motif</label>
+        <input id="pj-close-reason" v-model="closing.reason" type="text" maxlength="500" data-testid="project-close-reason">
+      </template>
+      <div class="actions wizard-actions">
+        <button type="button" :disabled="busy" @click="closing = null; closePreview = null">Annuler</button>
+        <button type="button" class="primary" :disabled="busy || !!closePreview.blocker || !closing.reason.trim()" data-testid="project-close-confirm" @click="confirmClose">Clore le projet</button>
+      </div>
     </section>
 
     <section v-if="history" class="card" aria-labelledby="hist-title" data-testid="project-history">
@@ -369,7 +428,7 @@ const prodEnvs = computed(() => (editing.value?.environments || []).filter(e => 
               <td>{{ v.author || '—' }}</td>
               <td>{{ v.reason }}</td>
               <td>{{ referentName(v.declaration.referent) }}</td>
-              <td class="small">{{ v.declaration.environments.map((e: any) => e.production ? `${e.name} (production)` : e.name).join(', ') }}</td>
+              <td class="small">{{ v.declaration.environments.map((e: any) => e.production ? `${e.name} (production)` : e.name).join(', ') }}<template v-if="v.declaration.closed"> · <strong>Clos</strong></template></td>
             </tr>
           </tbody>
         </table>

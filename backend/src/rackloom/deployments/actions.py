@@ -10,6 +10,7 @@ from datetime import date, timedelta
 from typing import Any
 from uuid import UUID
 
+from .. import projects as projects_mod
 from .. import registry, workflow
 from ..changes import service
 from ..changes.transitions import EDITABLE
@@ -231,6 +232,7 @@ def _start_restart(conn: Conn, principal: Principal, dep: dict[str, Any], *, req
         )
     names = ", ".join(i["name"] for i in (dep.get("instances") or [])) or "service"
     title = f"Redémarrer {names}"[:120]
+    projects_mod.require_open(conn, dep["project_id"])
     row = conn.execute(
         "INSERT INTO changes (id, kind, deployment_id, project_id, environment_id, title, state, created_by) "
         "VALUES (%s, 'restart', %s, %s, %s, %s, 'draft', %s) RETURNING *",

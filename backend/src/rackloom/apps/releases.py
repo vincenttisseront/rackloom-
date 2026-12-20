@@ -15,6 +15,7 @@ from typing import Any
 from uuid import UUID
 
 from .. import audit, events, intake, projects, quality, registry
+from .. import projects as projects_mod
 from .. import secrets as secrets_mod
 from ..canonical import canonical_json
 from ..changes import service
@@ -309,6 +310,7 @@ def create(
     running = deployed(conn, app["id"], env["id"])
     verb = "Revenir à" if rollback_of else "Déployer"
     title = f"{verb} {app['slug']} v{version_row['version']} sur {host.get('label')}"[:120]
+    projects_mod.require_open(conn, project["id"])
     change = conn.execute(
         "INSERT INTO changes (id, kind, deployment_id, project_id, environment_id, title, state, created_by) "
         "VALUES (%s, 'app_deploy', %s, %s, %s, %s, 'draft', %s) RETURNING *",

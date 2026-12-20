@@ -10,6 +10,7 @@ from datetime import date, timedelta
 from typing import Any
 from uuid import UUID
 
+from .. import projects as projects_mod
 from ..changes.service import get_deployment
 from ..changes.transitions import EDITABLE
 from ..db import Conn
@@ -70,6 +71,7 @@ def create_restore_change(
             details={"change_id": str(busy["id"])},
         )
     title = f"Restaurer {source_instance} (réseau isolé)"[:120]
+    projects_mod.require_open(conn, dep["project_id"])
     row = conn.execute(
         "INSERT INTO changes (id, kind, deployment_id, project_id, environment_id, title, state, created_by) "
         "VALUES (%s, 'restore', %s, %s, %s, %s, 'draft', %s) RETURNING *",
