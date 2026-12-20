@@ -122,12 +122,15 @@ def _project_card(conn: Conn, principal: Principal, p: dict[str, Any]) -> dict[s
         "service": service,
         "groups": groups,
         "week": {"succeeded": done.get("succeeded", 0), "simulated": done.get("simulated", 0),
-                 "failed": done.get("failed", 0)},
+                 "failed": done.get("failed", 0),
+                 "success_rate": outcome.success_rate(done.get("succeeded", 0), done.get("failed", 0))},
         "drift": drift,
         "updates": updates,
         "leases_expiring": leases,
         "environments": envs,
-        "lead_time": {"count": lt["count"], "median_label": lt["median_label"], "bottleneck": lt["bottleneck"]},
+        "lead_time": {"count": lt["count"], "median_label": lt["median_label"], "bottleneck": lt["bottleneck"],
+                      "simulated_count": lt["simulated_count"],
+                      "simulated_median_label": lt["simulated"]["median_label"]},
         "attention": attention,
     }
 
@@ -170,6 +173,10 @@ def dashboard(conn: Conn, principal: Principal) -> dict[str, Any]:
     totals["week_succeeded"] = sum(c["week"]["succeeded"] for c in cards)
     totals["week_simulated"] = sum(c["week"]["simulated"] for c in cards)
     totals["week_failed"] = sum(c["week"]["failed"] for c in cards)
+    # T03 : le taux est calculé ici, une seule fois, sur les réussites réelles et les échecs.
+    totals["week_success_rate"] = outcome.success_rate(totals["week_succeeded"], totals["week_failed"])
+    totals["week_rate_note"] = (
+        "Réussites réelles sur réussites réelles et échecs ; les demandes terminées en simulation ne comptent pas.")
     pipeline = [
         {"key": k, "label": label, "count": sum(g["count"] for c in cards for g in c["groups"] if g["key"] == k)}
         for k, (label, _) in GROUPS.items()
@@ -188,7 +195,9 @@ def dashboard(conn: Conn, principal: Principal) -> dict[str, Any]:
         "totals": totals,
         "mine": {"actions": len(box["mine"]), "waiting": len(box["waiting"])},
         "lead_time": {"median_label": lt["summary"]["median_label"], "count": lt["summary"]["count"],
-                      "bottleneck": lt["summary"]["bottleneck"], "trend": lt["trend"]},
+                      "bottleneck": lt["summary"]["bottleneck"], "trend": lt["trend"],
+                      "simulated_count": lt["summary"]["simulated_count"],
+                      "simulated_median_label": lt["summary"]["simulated"]["median_label"]},
         "generated_at": clock.now().isoformat(),
         "note": "Lecture seule, limitée à vos projets ; chaque ligne mène à la page où l'on agit.",
     }

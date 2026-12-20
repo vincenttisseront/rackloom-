@@ -193,8 +193,9 @@ def run(conn: Conn, principal: Principal, project: dict[str, Any], need: Any, *,
     estimate = None
     tpl = (res.get("template") or {}).get("slug")
     if resolved and env is not None and tpl:
-        estimate = estimates.execution_range(
-            estimates.samples_for(conn, project["id"], env["id"], tpl, exclude=change["id"] if change else None))
+        samples, simulated_samples = estimates.samples_mix(
+            conn, project["id"], env["id"], tpl, exclude=change["id"] if change else None)
+        estimate = estimates.execution_range(samples, simulated=simulated_samples)
     digest = hashlib.sha256(json.dumps({"need": need, "outcome": outcome, "codes": codes,
                                         "resolution": res.get("resolution_digest")},
                                        sort_keys=True, default=str).encode()).hexdigest()

@@ -153,7 +153,7 @@ def test_tableau_de_bord_delais_et_rapport_classent_comme_la_page(api, conn, dem
 
     card = alice.get(f"{API}/dashboard").json()
     project = next(p for p in card["projects"] if p["slug"] == "vitrine")
-    assert project["week"] == {"succeeded": 1, "simulated": 1, "failed": 1}
+    assert project["week"] == {"succeeded": 1, "simulated": 1, "failed": 1, "success_rate": 50}
     assert (card["totals"]["week_succeeded"], card["totals"]["week_simulated"], card["totals"]["week_failed"]) == (
         1, 1, 1)
     days = card["activity"]
@@ -161,7 +161,8 @@ def test_tableau_de_bord_delais_et_rapport_classent_comme_la_page(api, conn, dem
         1, 1, 1)
 
     lead = alice.get(f"{API}/insights/lead-times?days=30").json()
-    assert (lead["summary"]["count"], lead["summary"]["real_count"], lead["summary"]["simulated_count"]) == (2, 1, 1)
+    assert (lead["summary"]["total_count"], lead["summary"]["real_count"], lead["summary"]["simulated_count"]) == (
+        2, 1, 1)
     assert "terminée(s) en simulation" in lead["simulated_note"]
     flags = {i["change_id"]: (i["simulated"], i["outcome_label"]) for i in lead["slowest"]}
     assert flags[sim] == (True, "Terminé (simulé)") and flags[real] == (False, "Aboutie")

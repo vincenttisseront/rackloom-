@@ -30,3 +30,11 @@ def test_formulations() -> None:
     assert outcome.LABELS["simulated"] == outcome.SIMULATED_LABEL
     assert outcome.WORDS["simulated"] == "terminée en simulation"
     assert "c.id" in outcome.simulated_sql("c.id")
+
+
+def test_t03_taux_de_reussite_hors_simulation():
+    assert outcome.success_rate(1, 1) == 50
+    assert outcome.success_rate(3, 0) == 100
+    assert outcome.success_rate(0, 2) == 0
+    # Rien de réel terminé (uniquement des simulations) : pas de taux.
+    assert outcome.success_rate(0, 0) is None

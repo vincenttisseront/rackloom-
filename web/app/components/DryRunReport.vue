@@ -20,7 +20,7 @@ const estimate = computed(() => {
   if (e.status !== 'estimated' || !e.range) {
     return `non estimable : ${e.sample_size} exécution(s) comparable(s), ${e.minimum_required} requise(s)`
   }
-  return `${minutes(e.range.p50_seconds)} à ${minutes(e.range.p90_seconds)} (${e.sample_size} exécutions comparables réussies)`
+  return `${minutes(e.range.p50_seconds)} à ${minutes(e.range.p90_seconds)} (${e.sample_size} exécutions comparables${e.simulated_samples ? `, dont ${e.simulated_samples} terminée(s) en simulation` : ' réellement réussies'})`
 })
 </script>
 
