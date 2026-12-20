@@ -52,7 +52,7 @@ HOST_STATES = (
 
 STATE_LABELS = {
     "draft": "Brouillon",
-    "plan_ready": "Plan prêt",
+    "plan_ready": "En attente d'approbation",
     "approved": "Approuvée",
     "running": "En cours",
     "wave_blocked": "Vague bloquée",

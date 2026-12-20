@@ -18,7 +18,8 @@ STATES = {
     "validated": "Validée",
     "planning": "Plan en cours",
     "plan_failed": "Échec du plan",
-    "plan_ready": "Plan prêt",
+    # T07 : l'état dit ce qui est attendu, pas ce qui est prêt.
+    "plan_ready": "En attente d'approbation",
     "plan_expired": "Plan expiré",
     "rejected": "Refusée",
     "approved": "Approuvée",

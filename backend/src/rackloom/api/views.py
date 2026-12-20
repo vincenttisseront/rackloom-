@@ -344,10 +344,14 @@ def change_summary(conn: Conn, change: dict[str, Any]) -> dict[str, Any]:
     # T02 : « Succès » seulement si aucune étape n'a été simulée ; relu ici pour toutes les listes.
     simulated = change["state"] in ("succeeded", "partially_succeeded", "failed") and outcome.is_simulated(
         conn, change["id"])
+    from ..inbox import statusline
+
     return {"id": str(change["id"]), "ref": change_ref(change), "kind": change["kind"],
             "kind_label": presentation.kind_label(change["kind"]), "title": change["title"],
             "state": change["state"],
-            "state_label": outcome.state_label(change["state"], STATES[change["state"]], simulated),
+            # T07 : « Approuvée » précise ce qui est attendu (gel, heure demandée, fenêtre, file).
+            "state_label": statusline.state_label(
+                conn, change, outcome.state_label(change["state"], STATES[change["state"]], simulated)),
             "outcome": outcome.classify(change["state"], simulated), "simulated": simulated,
             "reason": reason,
             "reason_tone": presentation.reason_tone(change["state"]),
@@ -471,9 +475,14 @@ def change_view(conn: Conn, principal: Principal, change: dict[str, Any]) -> dic
     delivery = _delivery_row(conn, change)
     last = _last_transition(conn, change["id"])
     summary = change_summary(conn, change)
+    from ..inbox import statusline
+
     return {
         **summary,
         "execution_steps": _execution_steps(conn, change),
+        # T07 : où en est la demande, qui doit agir, quelle est l'action suivante.
+        "status_line": statusline.build(conn, principal, change, label=summary["state_label"],
+                                        reason=summary["reason"]),
         "subject": _change_subject(conn, change, version, revision, deployment, delivery),
         "stage": presentation.stage(change["state"], has_version=bool(change["current_version_no"]),
                                     previous_state=last["from_state"] if last else None),
@@ -624,9 +633,13 @@ def job_view(conn: Conn, job: dict[str, Any]) -> dict[str, Any]:
                        "summary": s["summary"]} for s in steps]}
 
 
-def _event_data(data: dict[str, Any]) -> dict[str, Any]:
+def _event_data(data: dict[str, Any], event_type: str = "") -> dict[str, Any]:
     if isinstance(data.get("step"), str):
         return {**data, "step": wording.step_name(data["step"])}
+    # T07 : un changement d'état déjà enregistré se relit avec le libellé en vigueur (« En attente
+    # d'approbation », pas l'ancien « Plan prêt »). Une fin en simulation garde son libellé propre.
+    if event_type == "change.state" and data.get("to") in STATES and data["to"] != "succeeded":
+        return {**data, "label": STATES[data["to"]]}
     return data
 
 
@@ -643,7 +656,7 @@ def event_view(row: dict[str, Any]) -> dict[str, Any]:
             "source": row["source"], "severity": row["severity"],
             "occurred_at": iso(row["occurred_at"]), "job_id": str(row["job_id"]) if row["job_id"] else None,
             "correlation_id": str(row["correlation_id"]) if row["correlation_id"] else None,
-            "data": _event_data(scrub_event_data(data))}
+            "data": _event_data(scrub_event_data(data), str(row["type"]))}
 
 
 def host_view(conn: Conn, host: dict[str, Any]) -> dict[str, Any]:
