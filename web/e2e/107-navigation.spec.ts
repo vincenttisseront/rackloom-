@@ -29,6 +29,15 @@ test('navigation : menus par rôle, premiers pas et liens de correction', async 
   await expect(page.getByTestId('setup-go-assistant')).toHaveAttribute('href', '/admin/assistant')
   await expect(page.getByTestId('fix-inventory')).toHaveAttribute('href', /\/admin\/vcenter/)
   await expect(page.getByTestId('fix-assistant')).toHaveAttribute('href', '/admin/assistant')
+  // T05 : disponibilité en six niveaux et limite « aucune VM réelle » visibles dès l'accueil.
+  const readiness = page.getByTestId('readiness')
+  await expect(readiness).toBeVisible()
+  for (const id of ['installed', 'integrations', 'project', 'project_ready', 'real_resources', 'limits']) {
+    await expect(page.getByTestId(`readiness-${id}`)).toBeVisible()
+  }
+  await expect(page.getByTestId('readiness-real_resources')).toContainText('Simulé')
+  await expect(page.getByTestId('known-limits')).toContainText('aucune machine virtuelle réelle')
+  await expect(page.getByText('L’appliance est prête')).toHaveCount(0)
   await expectAccessible(page, 'accueil avec premiers pas')
 
   // Fil d'Ariane cohérent avec le groupe du menu ; il ramène au hub, section du groupe.
@@ -48,6 +57,12 @@ test('navigation : menus par rôle, premiers pas et liens de correction', async 
   await nav.getByRole('link', { name: 'Premiers pas' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Premiers pas' })).toBeVisible()
   await expect(page.getByTestId('setup-step-utilisateurs')).toBeVisible()
+  // Le jeu de démo a des projets : l'étape « Créer un premier projet » est faite, sans lien inventé.
+  await expect(page.getByTestId('setup-step-projet')).toContainText('Créer un premier projet')
+  await expect(page.getByTestId('setup-step-projet')).toContainText('Fait')
+  await expect(page.getByTestId('setup-go-projet')).toHaveCount(0)
+  await expect(page.getByTestId('limit-vm_creation')).toContainText('Aucune machine virtuelle réelle')
+  await expect(page.getByTestId('setup-summary')).not.toContainText('L’appliance est prête')
 
   // Comptes et rôles : créer un compte puis lui attribuer un rôle dans un projet.
   await openGroup(nav, 'Accès et sécurité')
@@ -78,4 +93,24 @@ test('navigation : menus par rôle, premiers pas et liens de correction', async 
   await expect(nav.getByText('Appliance', { exact: true })).toHaveCount(0)
   await expect(nav.getByRole('link', { name: 'Accueil' })).toBeVisible()
   await expect(page.getByTestId('setup-checklist')).toHaveCount(0)
+})
+
+// T05 : appliance sans projet. Les réponses du serveur sont remplacées dans le navigateur pour figurer une
+// appliance neuve (le jeu de démo a des projets) : seul l'affichage est vérifié ici, les règles le sont
+// côté serveur (tests unitaires et d'intégration T05).
+test('accueil sans projet : ce qui manque, pourquoi, quelle action, qui', async ({ page }) => {
+  await page.route('**/api/v1/projects', route => route.fulfill({ json: [] }))
+  await page.route('**/api/v1/platform/readiness', async (route) => {
+    const body = await (await route.fetch()).json()
+    await route.fulfill({ json: { ...body, projects_exist: false } })
+  })
+  await login(page, 'alice')
+  const empty = page.getByTestId('no-project')
+  await expect(empty).toContainText('Aucun projet n’existe encore sur l’appliance')
+  await expect(empty).toContainText('personne ne peut demander')
+  await expect(empty).toContainText('créer un premier projet')
+  await expect(empty).toContainText('Administrateur de plateforme')
+  await expect(empty).toContainText('Non disponible')
+  await expect(page.getByTestId('known-limits')).toBeVisible()
+  await expectAccessible(page, 'accueil sans projet')
 })
