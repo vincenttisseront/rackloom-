@@ -288,6 +288,14 @@ WIZARDS: dict[str, dict[str, Any]] = {
             "verifier": {"title": "Vérifier et publier", "fields": {"reason": "text500"}},
         },
     },
+    "ressources": {
+        "label": "Ressources autorisées d'un environnement",
+        "scope": "admin",
+        "steps": {
+            "choisir": {"title": "Choisir dans l'inventaire", "fields": {}},
+            "verifier": {"title": "Vérifier et publier", "fields": {"reason": "text500"}},
+        },
+    },
     "ci_issuer": {
         "label": "Émetteur OIDC de CI",
         "scope": "admin",

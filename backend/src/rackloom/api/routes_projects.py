@@ -12,7 +12,7 @@ from ..changes import service
 from ..errors import ApiError
 from ..identity import reauth
 from ..identity.authz import Principal, require_admin
-from ..projects import declaration, freezes
+from ..projects import declaration, freezes, grants
 from .deps import csrf_guard, idempotent, unit_of_work
 from .views import change_summary, change_view, deployment_summary, environment_view, freeze_view
 
@@ -126,6 +126,37 @@ def close_project(project: str, request: Request, body: dict[str, Any] = Body(..
         def act() -> dict[str, Any]:
             return declaration.close(u.conn, u.p, project, reason=body.get("reason"),
                                      expected_version=body.get("expected_version"), request_id=u.request_id)
+
+        return idempotent(u, request, body, act)
+
+
+@router.get("/admin/projects/{project}/environments/{environment}/resources")
+def environment_resources(project: str, environment: str, request: Request) -> dict[str, Any]:
+    """T13 : ressources autorisées en vigueur et inventaire disponible (« Inventaire requis » sans relevé)."""
+    with unit_of_work(request) as u:
+        return grants.view(u.conn, u.p, project, environment)
+
+
+@router.post("/admin/projects/{project}/environments/{environment}/resources/preview")
+def preview_resources(project: str, environment: str, request: Request,
+                      body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    _only(body, {"selection"})
+    with unit_of_work(request) as u:
+        return grants.preview(u.conn, u.p, project, environment, body.get("selection"))
+
+
+@router.post("/admin/projects/{project}/environments/{environment}/resources")
+def publish_resources(project: str, environment: str, request: Request,
+                      body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    """T13 : publie la sélection : instantané montré, motif, preuve d'identité récente, audit."""
+    _only(body, {"selection", "reason", "expected_version"})
+    with unit_of_work(request, write=True) as u:
+        require_admin(u.p)
+        reauth.require_fresh(u.p, action="autoriser des ressources")
+
+        def act() -> dict[str, Any]:
+            return grants.publish(u.conn, u.p, project, environment, body.get("selection"), reason=body.get("reason"),
+                                  expected_version=body.get("expected_version"), request_id=u.request_id)
 
         return idempotent(u, request, body, act)
 

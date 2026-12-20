@@ -124,6 +124,7 @@ ACTIONS: dict[str, str] = {
     "environment.duplicate": "Environnement dupliqué",
     "environment.freeze": "Environnement gelé",
     "environment.unfreeze": "Gel de l'environnement levé",
+    "grant.publish": "Ressources autorisées d’un environnement publiées",
     "grant.revoke": "Ressource autorisée retirée",
     "grant.restore": "Ressource autorisée rétablie",
     "policy.environment.version": "Nouvelle version de la politique d'environnement",
