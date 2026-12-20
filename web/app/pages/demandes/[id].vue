@@ -238,6 +238,9 @@ const result = computed(() => change.value?.result || null)
 const serviceIsResult = computed(() => result.value?.object === 'service')
 const hostContext = computed(() => (service.value?.role === 'host' ? service.value : null))
 const subjectContext = computed(() => (service.value && service.value.role !== 'host' && !serviceIsResult.value ? service.value : null))
+// T07 : le motif est en tête de page pour toutes les natures. Quand la ligne de suite le porte déjà comme cause,
+// la bannière ne le répète pas.
+const causeIsReason = computed(() => !!change.value?.status_line?.cause && change.value.status_line.cause === change.value.reason)
 // Même règle que StatePill : « Succès » seulement si aucune étape n'a été simulée (libellé du serveur) et si
 // le service résultat est vérifié prêt.
 const stateText = computed(() => (
@@ -298,6 +301,35 @@ async function syncItsm() {
       </div>
     </div>
 
+    <!-- T07 : où en est la demande, qui doit agir, action suivante. Calculé par le serveur ; n'ouvre aucune action. -->
+    <section v-if="change.status_line" class="status-line" :class="change.status_line.tone" aria-labelledby="status-line-title" data-testid="status-line">
+      <h2 id="status-line-title" class="sr-only">Suite attendue</h2>
+      <dl>
+        <div>
+          <dt>Où en est la demande</dt>
+          <dd data-testid="status-where">
+            <strong>{{ change.status_line.where }}</strong>
+            <span v-if="change.status_line.detail" class="small" data-testid="status-detail"> — {{ change.status_line.detail }}</span>
+          </dd>
+        </div>
+        <div v-if="change.status_line.cause">
+          <dt>Cause</dt>
+          <dd><span :data-testid="causeIsReason ? 'change-reason' : 'status-cause'" :role="change.status_line.tone === 'bad' ? 'alert' : undefined">{{ change.status_line.cause }}</span></dd>
+        </div>
+        <div>
+          <dt>Qui doit agir</dt>
+          <dd data-testid="status-who">
+            {{ change.status_line.who }}<template v-if="change.status_line.who_names?.length"> ({{ change.status_line.who_names.join(', ') }})</template>
+            <span v-if="change.status_line.you" class="badge info" data-testid="status-you">C'est à vous</span>
+          </dd>
+        </div>
+        <div>
+          <dt>Action suivante</dt>
+          <dd data-testid="status-next">{{ change.status_line.next }}</dd>
+        </div>
+      </dl>
+    </section>
+
     <form v-if="dupOpen" class="card dup-to" data-testid="duplicate-to-form" @submit.prevent="duplicateTo">
       <p class="small muted">Même besoin pour un autre environnement du projet : Rackloom recalcule toute la technique pour lui.</p>
       <div class="actions">
@@ -324,7 +356,7 @@ async function syncItsm() {
     </div>
 
     <div
-      v-if="change.reason && (change.reason_tone !== 'info' || !service)"
+      v-if="change.reason && !causeIsReason && !(change.state === 'succeeded' && serviceIsResult)"
       class="banner"
       :class="change.reason_tone"
       :role="change.reason_tone === 'bad' ? 'alert' : 'status'"

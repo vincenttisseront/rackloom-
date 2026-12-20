@@ -71,7 +71,7 @@ WAITING_HINTS = {
 
 def _blocker_for_mine(state: str, action: str) -> str:
     if action in ("approve", "reject"):
-        return "Plan prêt — à examiner"
+        return "En attente d'approbation — plan à examiner"
     if action in ("approve_retry", "reject_retry"):
         return "Reprise en attente de décision"
     if action == "submit":

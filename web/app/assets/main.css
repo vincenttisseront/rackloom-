@@ -411,3 +411,15 @@ a.sum-item:hover { border-color: var(--border-strong); }
 .env-tile .tile-note.bad { color: var(--bad); }
 .env-tile footer { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: auto; padding-top: 0.2rem; }
 .env-tile footer button, .env-tile footer .button { min-height: 30px; padding: 0.25rem 0.65rem; font-size: 0.68rem; }
+
+/* T07 : ligne de suite d'une demande (où elle en est, qui doit agir, action suivante). */
+.status-line { border: 1px solid var(--border); border-left: 3px solid var(--info); border-radius: var(--radius); padding: 0.6rem 0.9rem; margin-bottom: 1rem; background: var(--surface); }
+.status-line.warn { border-left-color: var(--warn); }
+.status-line.bad { border-left-color: var(--bad); }
+.status-line.ok { border-left-color: var(--ok); }
+.status-line.neutral { border-left-color: var(--border-strong); }
+.status-line dl { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0.5rem 1.25rem; }
+.status-line dl > div { min-width: 0; }
+.status-line dt { font-size: 0.66rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.status-line dd { margin: 0.1rem 0 0; font-size: 0.78rem; }
+.status-line .badge { margin-left: 0.35rem; }

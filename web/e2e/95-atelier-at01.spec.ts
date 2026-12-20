@@ -65,7 +65,7 @@ test('AT01 — atelier, publication distincte, deux machines par vagues', async 
   await expect(page.getByTestId('summary-waves')).toContainText(/pilote/)
   await expect(page.getByTestId('summary-headline')).toContainText('Fail2ban')
   await press(page.getByTestId('submit'))
-  await waitState(page, 'Plan prêt')
+  await waitState(page, "En attente d'approbation")
   const ref = (await page.locator('.crumbs').innerText()).split('›').pop()!.trim()
   await expect(page.getByTestId('plan-waves')).toContainText('pilote')
   await approveAsBruno(page, ref)
