@@ -3094,7 +3094,7 @@ def handle_access_apply(r: JobContext) -> None:
 
 
 def handle_app_observe(r: JobContext) -> None:
-    """ADR-0022, DP10 : lecture de l'état d'une application livrée (simulée), aucune correction."""
+    """ADR-0022, DP10 : lecture de l'état d'une application livrée (découverte SSH ou simulée), aucune correction."""
     from ..apps import observe
 
     with r.tx() as conn:
@@ -3106,13 +3106,17 @@ def handle_app_observe(r: JobContext) -> None:
         ).fetchone()
         if release is None or str(release["project_id"]) != str(r.job["project_id"]):
             raise Refused("livraison introuvable pour l'observation", "observe_target_missing")
-        # ADR-0024 : la dernière découverte SSH de la machine fait foi ; sans elle, lecture simulée (badge).
+        # ADR-0024, T04 : une machine déclarée à la découverte est lue par elle (récente ou périmée, datée de la
+        # lecture) ou dite indisponible ; seule une machine que la découverte ignore garde la lecture simulée.
         from .. import discovery
 
-        target = discovery.target_for_deployment(conn, release["host_deployment_id"])
-        if target is not None:
+        reading, target = discovery.reading_for_deployment(conn, release["host_deployment_id"])
+        if reading in ("fresh", "stale") and target is not None:
             exp = observe.expected(conn, release)
             observed = discovery.observed_container(conn, target, exp["container"], exp["hostname"])
+            simulated, source = False, "ssh-discovery"
+        elif reading == "unavailable" and target is not None:
+            observed = discovery.unavailable_reading(target)
             simulated, source = False, "ssh-discovery"
         else:
             observed = observe.simulate(conn, release)
@@ -3120,7 +3124,8 @@ def handle_app_observe(r: JobContext) -> None:
         row = observe.record(
             conn, release=release, observed=observed, simulated=simulated, source=source, job_id=r.job["id"]
         )
-        label = "(simulé)" if simulated else "(découverte SSH)"
+        label = "(simulé)" if simulated else (
+            "(découverte SSH, indisponible)" if observed.get("unavailable") else "(découverte SSH)")
         r.step(
             conn,
             f"Lecture de l'état des conteneurs {label}",
@@ -3141,7 +3146,7 @@ def handle_app_observe(r: JobContext) -> None:
 
 
 def handle_infra_observe(r: JobContext) -> None:
-    """ADR-0023, vague 4b : lecture des conteneurs d'infrastructure d'un hôte (simulée), aucune correction."""
+    """ADR-0023, vague 4b : lecture des conteneurs d'infrastructure d'un hôte (découverte SSH ou simulée)."""
     from .. import fleet
 
     with r.tx() as conn:
@@ -3155,15 +3160,20 @@ def handle_infra_observe(r: JobContext) -> None:
             raise Refused("hôte introuvable pour l'observation", "observe_target_missing")
         from .. import discovery
 
-        target = discovery.target_for_deployment(conn, dep["id"])
-        if target is not None:
+        reading, target = discovery.reading_for_deployment(conn, dep["id"])
+        if reading in ("fresh", "stale") and target is not None:
             observed = fleet.discovered_infra(conn, dep, target)
+            simulated, source = False, "ssh-discovery"
+        elif reading == "unavailable" and target is not None:
+            observed = {"template_version_id": str(dep["template_version_id"]), "components": [],
+                        **discovery.unavailable_reading(target)}
             simulated, source = False, "ssh-discovery"
         else:
             observed = fleet.simulate_infra(conn, dep)
             simulated, source = True, "simulated"
         row = fleet.record_infra(conn, dep, observed, simulated=simulated, source=source, job_id=r.job["id"])
-        label = "(simulé)" if simulated else "(découverte SSH)"
+        label = "(simulé)" if simulated else (
+            "(découverte SSH, indisponible)" if observed.get("unavailable") else "(découverte SSH)")
         r.step(
             conn,
             f"Lecture des conteneurs d'infrastructure {label}",

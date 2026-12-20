@@ -13,7 +13,7 @@ from typing import Any
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from .. import audit, channels, clock, events, notifications, projects
+from .. import audit, channels, clock, events, fleet, notifications, projects
 from ..db import Conn, Jsonb
 from ..errors import ApiError, not_found
 from ..identity.authz import Principal, load_bindings, require_project
@@ -70,14 +70,8 @@ def compose(conn: Conn, project: dict[str, Any], week_start: date, *, until: dat
     lt = leadtime._summary(items)
     deps = conn.execute("SELECT * FROM deployments WHERE project_id = %s AND status = 'active'",
                         (project["id"],)).fetchall()
-    drift = conn.execute(
-        """
-        SELECT count(*) AS n FROM deployments d JOIN LATERAL (
-            SELECT status FROM drift_scans s WHERE s.deployment_id = d.id ORDER BY started_at DESC LIMIT 1
-        ) s ON true WHERE d.project_id = %s AND d.status = 'active' AND s.status = 'drift'
-        """,
-        (project["id"],),
-    ).fetchone()
+    # T04 : même décompte que l'écran « État et mises à jour » (écarts réels et récents seulement).
+    drift = fleet.drift_count(conn, project)
     coach = conn.execute(
         """
         SELECT count(DISTINCT t.id) AS turns,
@@ -113,8 +107,8 @@ def compose(conn: Conn, project: dict[str, Any], week_start: date, *, until: dat
         highlights.append(f"{len(failed)} demande(s) en échec : à examiner.")
     if lt["bottleneck"]:
         highlights.append(f"Étape la plus longue : {lt['bottleneck'].lower()} ({lt['median_label']} en médiane).")
-    if drift and drift["n"]:
-        highlights.append(f"{drift['n']} écart(s) de configuration ouverts.")
+    if drift:
+        highlights.append(f"{drift} écart(s) de configuration ouverts (lectures réelles et récentes).")
     if updates:
         highlights.append(f"{updates} mise(s) à jour disponible(s).")
     if not highlights:
@@ -138,7 +132,7 @@ def compose(conn: Conn, project: dict[str, Any], week_start: date, *, until: dat
         "lead_time": {"count": lt["count"], "median_label": lt["median_label"], "p90_label": lt["p90_label"],
                       "bottleneck": lt["bottleneck"]},
         "fleet": {"deployments": len(deps), "failed_services": sum(1 for d in deps if d["service_status"] == "failed"),
-                  "drift": int(drift["n"]) if drift else 0, "updates": updates},
+                  "drift": drift, "updates": updates},
         "assistant": {"turns": int(coach["turns"]) if coach else 0, "applied": int(coach["applied"]) if coach else 0,
                       "dismissed": int(coach["dismissed"]) if coach else 0,
                       "acceptance_rate": round(100 * int(coach["applied"]) / decided) if coach and decided else None},

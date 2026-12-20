@@ -16,7 +16,7 @@ from uuid import UUID
 
 import yaml
 
-from .. import clock, drift, projects, registry
+from .. import clock, drift, observation, projects, registry
 from ..apps import observe as app_observe
 from ..apps import releases, short_image
 from ..changes import service
@@ -33,15 +33,7 @@ INFRA = {
     "docker": {"label": "Moteur Docker", "kind": "service", "unit": "docker"},
     "traefik": {"label": "Traefik (point d'entrée)", "kind": "container", "unit": "rackloom-traefik"},
 }
-STATUS_LABELS = {
-    "conform": "Conforme",
-    "drift": "Écart",
-    "never": "Jamais observé",
-    "stale": "Observation antérieure à la configuration en service",
-    "not_deployed": "Rien de livré",
-    "ok": "Conforme",
-    "observation_unavailable": "Observation indisponible",
-}
+STATUS_LABELS = {**observation.LABELS, "not_deployed": "Rien de livré"}
 CHECK_INTERVALS = (0, 60, 360, 1440)
 PENDING_RELEASE = ("planned", "approved")
 
@@ -155,6 +147,7 @@ def discovered_infra(conn: Conn, dep: dict[str, Any], target: dict[str, Any]) ->
         "components": components,
         "machine": target["address"],
         "observed_at": discovery._iso(target["last_ok_at"]),
+        "read_at": discovery._iso(target["last_ok_at"]),
     }
 
 
@@ -170,43 +163,81 @@ def record_infra(conn: Conn, dep: dict[str, Any], observed: dict[str, Any], *, s
 
 
 def compare_infra(conn: Conn, dep: dict[str, Any]) -> list[dict[str, Any]]:
+    """Composant par composant : attendu (catalogue) contre observé, avec le verdict de la lecture (T04)."""
     expected = expected_infra(conn, dep)
     obs = latest_infra_observation(conn, dep["id"])
-    seen = {c["slug"]: c for c in ((obs or {}).get("observed") or {}).get("components", [])}
-    stale = obs is not None and (obs["observed"] or {}).get("template_version_id") != str(dep["template_version_id"])
+    observed_doc = (obs or {}).get("observed") or {}
+    unavailable = observed_doc.get("unavailable")
+    seen = {c["slug"]: c for c in observed_doc.get("components", [])}
+    earlier = obs is not None and observed_doc.get("template_version_id") != str(dep["template_version_id"])
+    read_at = None
+    if obs is not None and not unavailable:
+        read_at = observation.parse_time(observed_doc.get("read_at")) or obs["observed_at"]
     rows = []
     for c in expected:
         o = seen.get(c["slug"])
-        if obs is None or o is None:
-            status = "never"
-        elif stale:
-            status = "stale"
-        elif o.get("state") != "running" or (c["image"] and o.get("image") != c["image"]):
-            status = "drift"
-        else:
-            status = "conform"
-        drifts = []
+        differences = []
         if o and o.get("state") != "running":
-            drifts.append("n'est pas en marche")
+            differences.append("n'est pas en marche")
         if o and c["image"] and o.get("image") != c["image"]:
-            drifts.append("l'image qui tourne n'est pas celle du catalogue")
+            differences.append("l'image qui tourne n'est pas celle du catalogue")
+        not_observed = None
+        if obs is not None and not unavailable:
+            if earlier:
+                not_observed = "la dernière lecture précède la configuration en service"
+            elif o is None:
+                not_observed = "composant absent de la dernière lecture"
+        reading = observation.verdict(
+            "drift" if differences else "conform",
+            read_at=read_at,
+            simulated=bool(obs["simulated"]) if obs else False,
+            source=obs["source"] if obs else "none",
+            unavailable=unavailable,
+            not_observed=not_observed,
+        )
         rows.append(
             {
                 **c,
                 "image_short": short_image(c["image"]) if c["image"]
                 else ("service du système" if c["kind"] == "service" else "non déclarée"),
-                "observed_state": {"running": "En marche", "exited": "Arrêté", "restarting": "Redémarre en boucle"}.get(
-                    str((o or {}).get("state")), (o or {}).get("state") or "—"
-                ),
+                "observed_state": {"running": "En marche", "exited": "Arrêté", "restarting": "Redémarre en boucle",
+                                   "absent": "Absent"}.get(str((o or {}).get("state")), (o or {}).get("state") or "—"),
                 "observed_image": short_image(o["image"]) if o and o.get("image") else "—",
-                "status": status,
-                "status_label": STATUS_LABELS[status],
-                "drifts": drifts,
+                "status": reading["status"],
+                "status_label": reading["status_label"],
+                "drifts": differences if reading["real_drift"] else [],
+                "differences": differences,
                 "observed_at": _iso(obs["observed_at"]) if obs else None,
                 "simulated": bool(obs["simulated"]) if obs else None,
+                "reading": reading,
             }
         )
     return rows
+
+
+def server_reading(conn: Conn, scan: dict[str, Any] | None) -> dict[str, Any]:
+    """Verdict de la dernière lecture de dérive d'un serveur (fichiers de la ressource de labo, inventaire)."""
+    if scan is None:
+        return observation.verdict(None, read_at=None, simulated=False, source="lab", proof="lab")
+    read_at = observation.parse_time(scan.get("finished_at") or scan.get("started_at"))
+    if scan["status"] == "observation_unavailable":
+        unav = next((f for f in scan.get("findings", []) if f["kind"] == "observation_unavailable"), None)
+        why = ("inventaire vCenter indisponible" if unav and unav["source"] == "vcenter"
+               else "fichier de la ressource de labo illisible")
+        return observation.verdict(None, read_at=read_at, simulated=False,
+                                   source="vcenter" if unav and unav["source"] == "vcenter" else "lab",
+                                   proof="lab", unavailable=why)
+    compared = (scan.get("summary") or {}).get("compared")
+    if compared is None:  # lecture antérieure au décompte : seul un écart prouve qu'une machine a été comparée
+        compared = 1 if scan["status"] == "drift" else 0
+    return observation.verdict(
+        "drift" if scan["status"] == "drift" else "conform",
+        read_at=read_at,
+        simulated=False,
+        source="lab",
+        proof="lab",
+        not_observed=None if compared else "aucune machine comparée (aucun fichier de ressource de labo lu)",
+    )
 
 
 def request_infra_observe(conn: Conn, dep: dict[str, Any], *, source: str = "user") -> dict[str, Any] | None:
@@ -311,6 +342,7 @@ def _busy(conn: Conn, deployment_id: UUID) -> dict[str, Any] | None:
 
 
 def _app_items(conn: Conn, project: dict[str, Any]) -> list[dict[str, Any]]:
+    """Applications livrées, une ligne par environnement ; `reconcilable` exige un écart réel et récent."""
     from .. import apps
 
     out = []
@@ -350,8 +382,9 @@ def _app_items(conn: Conn, project: dict[str, Any]) -> list[dict[str, Any]]:
                     },
                     "pending": {"change_id": str(pending["change_id"]), "ref": f"CHG-{pending['seq']:04d}",
                                 "version": pending["app_version"]} if pending else None,
-                    "observation": {k: obs.get(k) for k in ("status", "status_label", "drifts", "observed_at",
-                                                            "simulated")},
+                    "observation": {k: obs.get(k) for k in ("status", "status_label", "drifts", "differences",
+                                                            "observed_at", "simulated", "reading")},
+                    "reconcilable": obs["status"] == "drift" and pending is None,
                     "policy": policy(conn, subject),
                 }
             )
@@ -369,8 +402,8 @@ def _host_need(conn: Conn, deployment_id: UUID) -> dict[str, Any] | None:
     return row["need"] if row else None
 
 
-def status(conn: Conn, principal: Principal, project: dict[str, Any]) -> dict[str, Any]:
-    require_project(principal, project["id"])
+def _items(conn: Conn, principal: Principal | None, project: dict[str, Any]) -> dict[str, list[dict[str, Any]]]:
+    """Serveurs, hôtes d'applications et applications du projet, avec le verdict de chaque lecture."""
     servers, infra = [], []
     for dep in _deployments(conn, project["id"]):
         tpl = registry.template_by_id(conn, dep["template_version_id"])
@@ -380,6 +413,7 @@ def status(conn: Conn, principal: Principal, project: dict[str, Any]) -> dict[st
         machines = [{"name": h["name"], "health": host_health(conn, h)} for h in hosts] or [
             {"name": i.get("name"), "health": None} for i in (dep["instances"] or [])
         ]
+        can_operate = principal is not None and principal.has_role("operator", project["id"], dep["environment_id"])
         base = {
             "deployment_id": str(dep["id"]),
             "service": f"{tpl['contract']['title']} {tpl['version']}" if tpl else dep["template_slug"],
@@ -387,9 +421,10 @@ def status(conn: Conn, principal: Principal, project: dict[str, Any]) -> dict[st
             "environment_name": dep["env_name"],
             "is_production": bool(dep["is_production"]),
             "busy": {"change_id": str(busy["id"]), "ref": f"CHG-{busy['seq']:04d}"} if busy else None,
-            "can_operate": principal.has_role("operator", project["id"], dep["environment_id"]),
+            "can_operate": can_operate,
         }
-        drift_status = scan["status"] if scan else "never"
+        reading = server_reading(conn, scan)
+        has_need = _host_need(conn, dep["id"]) is not None
         servers.append(
             {
                 **base,
@@ -398,12 +433,13 @@ def status(conn: Conn, principal: Principal, project: dict[str, Any]) -> dict[st
                 "service_status": dep["service_status"],
                 "service_reason": dep["service_reason"],
                 "drift": {
-                    "status": drift_status,
-                    "status_label": STATUS_LABELS.get(drift_status, drift_status),
+                    "status": reading["status"],
+                    "status_label": reading["status_label"],
                     "at": scan["finished_at"] if scan else None,
                     "findings": [f for f in (scan or {}).get("findings", []) if f["kind"] == "drift"],
+                    "reading": reading,
                 },
-                "reconcilable": drift_status == "drift" and _host_need(conn, dep["id"]) is not None,
+                "reconcilable": reading["real_drift"] and has_need,
             }
         )
         if is_app_host(conn, dep):
@@ -415,6 +451,7 @@ def status(conn: Conn, principal: Principal, project: dict[str, Any]) -> dict[st
                 "AND payload->>'deployment_id' = %s LIMIT 1",
                 (str(dep["id"]),),
             ).fetchone()
+            real_drift = any(c["reading"]["real_drift"] for c in components)
             infra.append(
                 {
                     **base,
@@ -423,12 +460,48 @@ def status(conn: Conn, principal: Principal, project: dict[str, Any]) -> dict[st
                     "host": ", ".join(m["name"] or "" for m in machines),
                     "components": components,
                     "observing": pending_obs is not None,
-                    "drift": any(c["status"] == "drift" for c in components),
+                    "drift": real_drift,
                     "update": upgrade,
                     "policy": policy(conn, subject),
-                    "reconcilable": _host_need(conn, dep["id"]) is not None,
+                    "reconcilable": real_drift and has_need,
                 }
             )
+    return {"servers": servers, "infra": infra, "apps": _app_items(conn, project)}
+
+
+def summary(items: dict[str, list[dict[str, Any]]]) -> dict[str, int]:
+    """Compteurs de l'écran d'état, repris tels quels par le tableau de bord et le rapport (T04).
+
+    `drift` ne compte que des écarts réels et récents : un serveur, un hôte d'applications ou une application
+    par écart ; une lecture simulée, périmée ou indisponible est comptée à part, jamais comme écart.
+    """
+    readings = [s["drift"]["reading"] for s in items["servers"]]
+    readings += [c["reading"] for h in items["infra"] for c in h["components"]]
+    readings += [a["observation"]["reading"] for a in items["apps"] if a["observation"].get("reading")]
+    by = {k: sum(1 for r in readings if r["status"] == k) for k in observation.LABELS}
+    return {
+        "drift": sum(1 for s in items["servers"] if s["drift"]["reading"]["real_drift"])
+        + sum(1 for h in items["infra"] if h["drift"])
+        + sum(1 for a in items["apps"] if a["observation"]["status"] == "drift"),
+        "simulated": by["simulated"],
+        "stale_read": by["stale_read"],
+        "unavailable": by["unavailable"],
+        "not_observed": by["not_observed"],
+        "updates": sum(1 for h in items["infra"] if h["update"]) + sum(1 for a in items["apps"]
+                                                                       if a["update"]["available"]),
+        "auto": sum(1 for x in [*items["infra"], *items["apps"]] if x["policy"]["mode"] == "auto"),
+    }
+
+
+def drift_count(conn: Conn, project: dict[str, Any]) -> int:
+    """Nombre d'écarts réels du projet, calculé exactement comme sur l'écran « État et mises à jour »."""
+    return summary(_items(conn, None, project))["drift"]
+
+
+def status(conn: Conn, principal: Principal, project: dict[str, Any]) -> dict[str, Any]:
+    require_project(principal, project["id"])
+    items = _items(conn, principal, project)
+    servers, infra = items["servers"], items["infra"]
     checks = check_settings(conn, project["id"])
     runs = conn.execute(
         "SELECT r.*, c.seq FROM update_runs r LEFT JOIN changes c ON c.id = r.change_id WHERE r.project_id = %s "
@@ -439,7 +512,9 @@ def status(conn: Conn, principal: Principal, project: dict[str, Any]) -> dict[st
         "project": {"slug": project["slug"], "name": project["name"]},
         "servers": servers,
         "infra": infra,
-        "apps": _app_items(conn, project),
+        "apps": items["apps"],
+        "summary": summary(items),
+        "fresh_hours": int(observation.FRESH_FOR.total_seconds() // 3600),
         "checks": checks,
         "auto_runs": [
             {
@@ -458,7 +533,8 @@ def status(conn: Conn, principal: Principal, project: dict[str, Any]) -> dict[st
                            for e in projects.environments(conn, project["id"])),
         "note": (
             "Lecture seule : un écart ou une mise à jour se règle par une demande ordinaire, approuvée comme les "
-            "autres. « Automatique » : Rackloom ouvre et dépose la demande ; l'approbation reste humaine."
+            "autres. « Automatique » : Rackloom ouvre et dépose la demande ; l'approbation reste humaine. Seule "
+            "une lecture réelle et récente vaut « Conforme » ou « Écart »."
         ),
     }
 

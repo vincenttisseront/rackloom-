@@ -45,6 +45,13 @@ CODES: dict[str, str] = {
     "ordinaire, approuvée comme les autres.",
     "drift": "Un écart a été lu (modification faite hors Rackloom) : « Remettre en conformité » ouvre une demande "
     "qui réapplique la configuration attendue, approuvée comme les autres.",
+    "reading_simulated": "Lecture « Simulé » : aucune connexion, ce qu'un élément conforme renverrait. Elle ne vaut "
+    "ni conforme ni écart et ne se remet pas en conformité ; déclarez la machine à la découverte SSH pour une lecture "
+    "réelle.",
+    "reading_stale": "Lecture périmée : la dernière lecture réelle a plus de 26 heures. Vérifiez la découverte SSH "
+    "(Administration › Découverte), puis relisez l'élément.",
+    "reading_unavailable": "Observation indisponible : la lecture n'a pas pu se faire. Le motif est affiché sur "
+    "l'élément ; rien n'est compté comme écart.",
     "update_available": "Une version plus récente est publiée : la mise à jour passe par une demande ordinaire ; "
     "rien ne change tant qu'elle n'est pas approuvée.",
     "image_not_pinned": "L'image n'a pas d'empreinte : copiez la référence complète « …@sha256:… » depuis votre CI.",

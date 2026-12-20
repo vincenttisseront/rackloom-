@@ -6,6 +6,9 @@
   service, choisie par Rackloom et fixée sur la demande ; ou réapplication de la configuration en service.
 - Machine : remise en conformité = même besoin, recalculé ; le plan montre ce qui revient à l'attendu.
 
+Une remise en conformité exige un écart réel et récent (T04) : une lecture simulée, périmée ou indisponible
+est refusée par le serveur, quel que soit l'écran qui l'a proposée.
+
 En mode automatique, la faucheuse ouvre et dépose la demande au nom de la personne qui a choisi ce mode,
 si elle a toujours le droit ; l'approbation reste humaine. Rien n'est supprimé ni remplacé (invariant 17).
 """
@@ -22,7 +25,22 @@ from ..db import Conn
 from ..errors import ApiError, not_found
 from ..identity.authz import Principal, load_bindings, require_project, require_role
 from ..ids import uuid7
-from . import _busy, _host_need, _reason, is_app_host, policy, upgrade_available
+from . import _busy, _host_need, _reason, compare_infra, is_app_host, policy, server_reading, upgrade_available
+
+NO_REAL_DRIFT = (
+    "aucun écart réel et récent : une lecture simulée, périmée, indisponible ou absente ne se remet pas en "
+    "conformité ; relisez d'abord l'élément"
+)
+
+
+def _require_real_drift_host(conn: Conn, dep: dict[str, Any]) -> None:
+    from .. import drift
+
+    if server_reading(conn, drift.latest_for_deployment(conn, dep["id"]))["real_drift"]:
+        return
+    if is_app_host(conn, dep) and any(c["reading"]["real_drift"] for c in compare_infra(conn, dep)):
+        return
+    raise ApiError(409, "no_real_drift", NO_REAL_DRIFT)
 
 # Valeurs techniques que Rackloom choisit seul : les fournir est refusé (invariant 2), même égales.
 TECHNICAL_KEYS = {"version", "target", "target_version", "template_version", "template_version_id", "image",
@@ -176,6 +194,11 @@ def prepare(conn: Conn, principal: Principal, project: dict[str, Any], body: Any
                 raise ApiError(409, "no_upgrade", "aucune version publiée plus récente que celle en service")
             out = _release(conn, principal, project, app, env, latest["version"], reason, request_id)
         else:
+            from ..apps import observe as app_observe
+
+            seen = app_observe.compare(conn, running, app_observe.latest(conn, app["id"], env["id"]))
+            if seen["status"] != "drift":
+                raise ApiError(409, "no_real_drift", NO_REAL_DRIFT, details={"reading": seen["status"]})
             out = _release(conn, principal, project, app, env, running["app_version"], reason, request_id)
     elif kind in ("host", "vm") and len(parts) == 1:
         dep = _deployment(conn, project, parts[0])
@@ -183,6 +206,8 @@ def prepare(conn: Conn, principal: Principal, project: dict[str, Any], body: Any
         if action == "update" and (kind != "host" or not is_app_host(conn, dep)):
             raise ApiError(422, "unknown_item", "seul le socle d'un hôte d'applications se met à jour ici",
                            field="/item")
+        if action == "reconcile":
+            _require_real_drift_host(conn, dep)
         out = _host_change(conn, principal, dep, upgrade=action == "update", request_id=request_id)
     else:
         raise ApiError(422, "unknown_item", "élément inconnu", field="/item")
