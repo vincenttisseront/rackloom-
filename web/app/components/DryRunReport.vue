@@ -27,7 +27,7 @@ const estimate = computed(() => {
 <template>
   <section class="card dryrun" aria-labelledby="dryrun-title" data-testid="dryrun-report">
     <div class="dr-head">
-      <h2 id="dryrun-title">Simulation à blanc</h2>
+      <h2 id="dryrun-title">{{ props.result.title || 'Simulation à blanc' }}</h2>
       <span class="small muted">{{ dateTime(props.result.at) }}<template v-if="props.result.environment"> · {{ props.result.environment.name }}</template></span>
     </div>
     <div class="banner" :class="tone" role="status" data-testid="dryrun-outcome">{{ props.result.label }}.</div>
@@ -39,6 +39,7 @@ const estimate = computed(() => {
           <div class="dr-title">
             <h3>{{ s.label }}</h3>
             <span class="badge" :class="STATUS[s.status]?.tone">{{ STATUS[s.status]?.label || s.status }}</span>
+            <SimBadge v-if="s.simulated" />
           </div>
           <p class="small">{{ s.summary }}</p>
           <ul v-if="s.details?.length" class="small plain">
@@ -67,7 +68,7 @@ const estimate = computed(() => {
             </div>
             <details class="small">
               <summary>Vérifié seulement au démarrage réel ({{ s.later.length }})</summary>
-              <ul class="plain"><li v-for="l in s.later" :key="l.id">{{ l.label }} <span class="muted mono">{{ l.id }}</span></li></ul>
+              <ul class="plain"><li v-for="l in s.later" :key="l.id">{{ l.label }} <span v-if="/^R\d+$/.test(l.id)" class="muted mono">{{ l.id }}</span></li></ul>
             </details>
           </template>
         </div>

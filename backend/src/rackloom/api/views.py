@@ -477,6 +477,7 @@ def change_view(conn: Conn, principal: Principal, change: dict[str, Any]) -> dic
     summary = change_summary(conn, change)
     from ..approvals import decisions as approval_decisions
     from ..apps import delivery_request
+    from ..dryrun import delivery as delivery_dryrun
     from ..inbox import statusline
 
     is_delivery = change["kind"] == "app_deploy" and delivery is not None
@@ -526,6 +527,8 @@ def change_view(conn: Conn, principal: Principal, change: dict[str, Any]) -> dic
             "tickets": itsm_tickets,
             "simulated": True,
         },
+        # T10 : la simulation à blanc d'une livraison porte sur la livraison ; sinon le bouton n'est pas offert.
+        "simulation": delivery_dryrun.availability(principal, change) if is_delivery else None,
         "allowed_actions": workflow.available_actions(conn, principal, "change", change),
         # Lien de lecture (pas une action) : offert seulement à qui peut lire le journal de ce projet.
         "audit_readable": audit_journal.can_read(principal, change["project_id"]),
