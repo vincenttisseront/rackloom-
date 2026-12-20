@@ -17,7 +17,7 @@ from typing import Any
 
 import yaml
 
-from .. import assembly, projects
+from .. import assembly, audit, projects
 from ..canonical import digest
 from ..coach import checks
 from ..db import Conn, Jsonb
@@ -361,6 +361,17 @@ def use(conn: Conn, principal: Principal, project: dict[str, Any], body: Any) ->
             Jsonb(out["plan"]["elements"]),
             principal.user_id,
         ),
+    )
+    audit.record(
+        conn,
+        actor_type="user",
+        actor_id=str(principal.user_id),
+        action="blueprint.use",
+        outcome="ok",
+        project_id=project["id"],
+        targets={"use": str(use_id), "blueprint": row["title"],
+                 "name": out["name"], "environment": out["environment"]},
+        versions={"blueprint_version": out["blueprint"]["version"]},
     )
     return {**out, "use_id": str(use_id)}
 
