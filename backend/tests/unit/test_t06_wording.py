@@ -52,6 +52,9 @@ def test_cause_de_blocage_lisible():
     assert wording.block_reason_label("env_frozen", "environnement gelé jusqu'au dégel") == (
         "Environnement gelé jusqu'au dégel")
     assert wording.block_reason_label("self_approval") == "L'approbateur doit être distinct de l'auteur de la demande"
+    # Le libellé reste en tête quand le message ne le reprend pas : la même cause se lit partout pareil.
+    assert wording.block_reason_label("env_frozen", "Environnement « dev » gelé par Bruno : incident") == (
+        "Environnement gelé : le job ne démarre pas pendant le gel. Environnement « dev » gelé par Bruno : incident")
     assert wording.block_reason_label("code_jamais_vu") == wording.BLOCK_FALLBACK
     assert wording.block_reason_label("code_jamais_vu", "code_jamais_vu") == wording.BLOCK_FALLBACK
 

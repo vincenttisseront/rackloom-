@@ -139,13 +139,21 @@ def job_state_label(state: str | None) -> str:
 
 
 def block_reason_label(code: str | None, message: str | None = None) -> str | None:
-    """Cause lisible d'un blocage : le message de la règle qui a refusé, sinon le libellé du code."""
+    """Cause lisible d'un blocage : le libellé du code, précisé par le message de la règle qui a refusé.
+
+    Le libellé reste en tête pour que la même cause se lise partout de la même façon ; le message ajoute le
+    détail (qui, pourquoi). Sans libellé connu, le message seul ; sans message, une phrase générique."""
     if not code:
         return None
-    if message and message.strip() and message.strip() != code:
-        text = message.strip()
-        return text[0].upper() + text[1:]
-    return BLOCK_REASON_LABELS.get(code, BLOCK_FALLBACK)
+    label = BLOCK_REASON_LABELS.get(code)
+    text = message.strip() if message and message.strip() and message.strip() != code else None
+    if text is None:
+        return label or BLOCK_FALLBACK
+    text = text[0].upper() + text[1:]
+    # Le message qui commence déjà comme le libellé le remplace : pas de redite.
+    if label is None or text.casefold().startswith(label.split(" : ")[0].casefold()):
+        return text
+    return f"{label.rstrip('.')}. {text}"
 
 
 def event_label(event_type: str | None) -> str:
