@@ -62,6 +62,12 @@ def test_brouillon_puis_en_attente_d_approbation(api, conn, demo, worker_env):
     assert _line(api("bruno"), change_id)["status_line"]["you"] is True
     # La ligne décrit, elle n'ouvre rien : les actions restent celles calculées par le serveur.
     assert "approve" not in {a["action"] for a in view["allowed_actions"]}
+    # Un changement d'état enregistré avant ce libellé se relit avec le libellé en vigueur.
+    conn.execute("UPDATE events SET data = jsonb_set(data, '{label}', '\"Plan prêt\"') "
+                 "WHERE correlation_id = %s AND type = 'change.state' AND data->>'to' = 'plan_ready'", (change_id,))
+    conn.commit()
+    states = [e["data"] for e in alice.get(f"{API}/changes/{change_id}/events").json() if e["type"] == "change.state"]
+    assert [d["label"] for d in states if d["to"] == "plan_ready"] == ["En attente d'approbation"]
 
 
 def test_approuvee_distingue_gel_heure_demandee_fenetre_et_file(api, conn, demo, worker_env):

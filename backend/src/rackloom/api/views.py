@@ -633,9 +633,13 @@ def job_view(conn: Conn, job: dict[str, Any]) -> dict[str, Any]:
                        "summary": s["summary"]} for s in steps]}
 
 
-def _event_data(data: dict[str, Any]) -> dict[str, Any]:
+def _event_data(data: dict[str, Any], event_type: str = "") -> dict[str, Any]:
     if isinstance(data.get("step"), str):
         return {**data, "step": wording.step_name(data["step"])}
+    # T07 : un changement d'état déjà enregistré se relit avec le libellé en vigueur (« En attente
+    # d'approbation », pas l'ancien « Plan prêt »). Une fin en simulation garde son libellé propre.
+    if event_type == "change.state" and data.get("to") in STATES and data["to"] != "succeeded":
+        return {**data, "label": STATES[data["to"]]}
     return data
 
 
@@ -652,7 +656,7 @@ def event_view(row: dict[str, Any]) -> dict[str, Any]:
             "source": row["source"], "severity": row["severity"],
             "occurred_at": iso(row["occurred_at"]), "job_id": str(row["job_id"]) if row["job_id"] else None,
             "correlation_id": str(row["correlation_id"]) if row["correlation_id"] else None,
-            "data": _event_data(scrub_event_data(data))}
+            "data": _event_data(scrub_event_data(data), str(row["type"]))}
 
 
 def host_view(conn: Conn, host: dict[str, Any]) -> dict[str, Any]:
