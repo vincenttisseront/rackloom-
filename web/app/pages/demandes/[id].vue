@@ -291,6 +291,7 @@ async function syncItsm() {
         <button v-if="can('duplicate')" type="button" :disabled="busy" @click="duplicate">{{ label('duplicate') }}</button>
         <button v-if="can('duplicate')" type="button" :disabled="busy" :aria-expanded="dupOpen" data-testid="duplicate-to" @click="openDuplicateTo">Dupliquer vers…</button>
         <button v-if="can('cancel')" type="button" class="danger" :disabled="busy" @click="cancelChange">{{ label('cancel') }}</button>
+        <NuxtLink v-if="change.audit_readable" class="button" :to="`/audit?change=${change.id}`" data-testid="audit-link">Voir dans le journal</NuxtLink>
       </div>
     </div>
 

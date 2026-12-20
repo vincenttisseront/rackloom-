@@ -14,7 +14,7 @@ import json
 from typing import Any
 from uuid import UUID
 
-from .. import admission, clock, estimates, resolver
+from .. import admission, audit, clock, estimates, resolver
 from ..changes import service
 from ..connectors import circuit
 from ..db import Conn, Jsonb
@@ -206,6 +206,18 @@ def run(conn: Conn, principal: Principal, project: dict[str, Any], need: Any, *,
          digest, principal.user_id),
     ).fetchone()
     assert row is not None
+    audit.record(
+        conn,
+        actor_type="user",
+        actor_id=str(principal.user_id),
+        action="dryrun.run",
+        outcome=outcome,
+        project_id=project["id"],
+        correlation_id=change["id"] if change else None,
+        targets={"dry_run": str(row["id"]), "change": str(change["id"]) if change else None,
+                 "environment": env["name"] if env else None, "simulated": True},
+        policy_decision={"blocked_at": first_blocked["label"] if first_blocked else None},
+    )
     label = OUTCOME_LABELS[outcome]
     if first_blocked:
         label += f" à l'étape « {first_blocked['label']} »"
