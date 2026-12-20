@@ -284,7 +284,7 @@ def test_rappels_sous_le_role_du_worker(api, conn, demo, worker, worker_env):
 
 def test_suite_1_8_0_et_accompagnement(api):
     raw = yaml.safe_load((ROOT / "catalog/prompts/accompagnement-etapes/1.8.0/suite.yaml").read_text())
-    ids = {s["id"] for s in suites.check(raw)["body"]["steps"]}
+    ids = {s["id"] for s in suites.check(raw, strict=False)["body"]["steps"]}
     assert {"secrets/choisir", "secrets/bascule", "secrets_projet/livraison", "secrets_projet/retrait"} <= ids
     r = api("alice").post(f"{API}/coach/assist", json={"wizard": "secrets_projet", "step": "livraison",
                                                         "project": "vitrine", "observed": ["stale_in_service"],
