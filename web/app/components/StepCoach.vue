@@ -128,7 +128,7 @@ function fix(c: any) {
           <p class="small muted">{{ s.why }}</p>
           <div v-if="!decided[s.index] && !readonly" class="row">
             <button type="button" class="small-btn" :data-testid="`coach-apply-${s.field}`" @click="decide(s, 'applied')">Appliquer</button>
-            <button type="button" class="link small" @click="decide(s, 'dismissed')">Écarter</button>
+            <button type="button" class="link small" :data-testid="`coach-dismiss-${s.field}`" @click="decide(s, 'dismissed')">Écarter</button>
           </div>
           <p v-else-if="decided[s.index]" class="small muted">
             {{ decided[s.index] === 'applied' ? 'Appliquée : relisez le champ, rien n’est publié.' : 'Écartée.' }}
@@ -139,7 +139,7 @@ function fix(c: any) {
         Rien à signaler pour cette étape.
       </p>
       <p class="small muted coach-foot">
-        Conseil consigné{{ turn.suite ? ` (suite ${turn.suite.slug}@${turn.suite.version})` : '' }}. L’assistant ne publie, n’approuve et ne déclenche rien.
+        Conseil consigné{{ turn.suite ? ` (suite ${turn.suite.slug}@${turn.suite.version})` : '' }} ; vos choix « Appliquer » et « Écarter » sont inscrits au journal d’audit. L’assistant ne publie, n’approuve et ne déclenche rien.
       </p>
     </div>
   </aside>
