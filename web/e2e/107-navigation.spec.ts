@@ -110,7 +110,10 @@ test('accueil sans projet : ce qui manque, pourquoi, quelle action, qui', async 
   await expect(empty).toContainText('personne ne peut demander')
   await expect(empty).toContainText('créer un premier projet')
   await expect(empty).toContainText('Administrateur de plateforme')
-  await expect(empty).toContainText('Non disponible')
+  // T11 : la création de projet existe ; seul un administrateur de plateforme voit le bouton.
+  await expect(empty).not.toContainText('Non disponible')
+  await expect(empty).toContainText('Contactez un administrateur de plateforme')
+  await expect(page.getByTestId('create-first-project')).toHaveCount(0)
   await expect(page.getByTestId('known-limits')).toBeVisible()
   await expectAccessible(page, 'accueil sans projet')
 })
