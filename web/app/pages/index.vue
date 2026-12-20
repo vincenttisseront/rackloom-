@@ -7,6 +7,9 @@ const recent = ref<Record<string, any[]>>({})
 const inbox = ref<any>(null)
 const examples = ref<any>(null)
 const notifications = ref<any>(null)
+// T05 : un projet existe-t-il sur l'appliance (sans nom ni contenu), et limites connues de cette version.
+const readiness = ref<any>(null)
+const vmLimit = computed(() => (readiness.value?.known_limits || []).find((l: any) => l.id === 'vm_creation'))
 const error = ref<string | null>(null)
 const isAdmin = computed(() => hasRole(session.value, 'platform_admin'))
 const isAuthor = computed(() => hasRole(session.value, 'template_author'))
@@ -57,6 +60,7 @@ function relativeAge(seconds?: number | null): string {
 
 onMounted(async () => {
   try {
+    readiness.value = await api.get('/platform/readiness').catch(() => null)
     inbox.value = await api.get('/inbox')
     examples.value = await api.get('/examples')
     try {
@@ -98,7 +102,21 @@ onMounted(async () => {
       </p>
     </WarnDetails>
 
+    <WarnDetails
+      v-if="readiness?.known_limits?.length"
+      :summary="vmLimit ? 'Limite connue : aucune machine virtuelle réelle n’est créée dans cette version' : 'Limites connues de cette version'"
+      data-testid="known-limits"
+    >
+      <ul class="limits">
+        <li v-for="l in readiness.known_limits" :key="l.id" :data-testid="`known-limit-${l.id}`">
+          <span class="badge limit-badge" :class="l.state === 'simulated' ? 'sim' : 'neutral'">{{ l.state === 'simulated' ? 'Simulé' : 'Non disponible' }}</span>
+          <strong>{{ l.label }}</strong> : {{ l.detail }}
+        </li>
+      </ul>
+    </WarnDetails>
+
     <SetupChecklist v-if="isAdmin" compact />
+    <ReadinessLevels v-if="isAdmin && status?.readiness" :readiness="status.readiness" compact />
 
     <InboxBox :inbox="inbox" />
     <DraftsCard />
@@ -215,7 +233,25 @@ onMounted(async () => {
         <h2 id="projects-title">Vos projets</h2>
         <span v-if="projects.length" class="small muted">{{ projects.length }} projet{{ projects.length > 1 ? 's' : '' }}</span>
       </div>
-      <div v-if="!projects.length && !error" class="empty-state">
+      <div v-if="!projects.length && !error && readiness && !readiness.projects_exist" class="empty-state" data-testid="no-project">
+        <p class="empty-title">Aucun projet n’existe encore sur l’appliance</p>
+        <p class="small muted">
+          Toute demande se dépose dans un projet : sans projet, personne ne peut demander, approuver ni suivre un
+          service. Pour commencer, il faut créer un premier projet et ses environnements.
+        </p>
+        <p class="small muted">
+          Qui peut le faire : {{ readiness.who_creates_projects }}.
+          <template v-if="readiness.create_project_unavailable">
+            <span class="badge neutral">Non disponible</span> {{ readiness.create_project_unavailable }}
+          </template>
+          <template v-if="isAdmin && readiness.create_project">
+            <NuxtLink :to="readiness.create_project.to" class="button primary" data-testid="create-first-project">{{ readiness.create_project.label }}</NuxtLink>
+          </template>
+          <template v-if="isAdmin"> L’état détaillé est dans <NuxtLink to="/admin/premiers-pas">Premiers pas</NuxtLink>.</template>
+          <template v-else> Contactez un administrateur de plateforme.</template>
+        </p>
+      </div>
+      <div v-else-if="!projects.length && !error" class="empty-state">
         <p class="empty-title">Aucun projet ne vous est attribué</p>
         <p class="small muted">
           Les rôles d'administration, de publication et de conception ne donnent accès à aucune donnée de projet.
@@ -268,6 +304,8 @@ onMounted(async () => {
 .empty-state { border: 1px dashed var(--border-strong); border-radius: var(--radius-lg); padding: 1.25rem 1.35rem; }
 .empty-title { margin: 0 0 0.25rem; font-weight: 500; }
 .empty-state p:last-child { margin: 0; }
+.limit-badge { margin-right: 0.35rem; }
+.limits { list-style: none; margin: 0.3rem 0 0; padding: 0; display: grid; gap: 0.35rem; }
 .project h2 { margin: 0; font-size: 0.84rem; }
 .project h2 a { color: var(--text); text-decoration: none; }
 .project h2 a:hover { color: var(--primary-text); }
