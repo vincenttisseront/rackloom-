@@ -437,6 +437,25 @@ def assist(conn: Conn, principal: Principal, body: Any) -> dict[str, Any]:
         ),
     ).fetchone()
     assert row is not None
+    if outcome == "ok":
+        # T15 : un conseil retenu par le serveur entre au journal. Aucune saisie, aucun conseil en clair :
+        # seulement l'étape, l'assistant utilisé et des comptes. « Qualité de l'IA » garde sa source (coach_turns).
+        audit.record(
+            conn,
+            actor_type="user",
+            actor_id=str(principal.user_id),
+            action="coach.turn.retained",
+            outcome="retained",
+            project_id=project["id"] if project else None,
+            targets={
+                "turn": str(row["id"]),
+                "wizard": w["label"],
+                "step": st["title"],
+                "adapter": cfg["adapter"],
+                "simulated": cfg["adapter"] == "fake",
+                "suggestions": len(suggestions),
+            },
+        )
     if outcome == "rejected":
         audit.record(
             conn,
@@ -515,6 +534,23 @@ def feedback(conn: Conn, principal: Principal, turn_id: UUID, body: Any) -> dict
         "INSERT INTO coach_feedback (id, turn_id, suggestion_index, field, decision, created_by) "
         "VALUES (%s, %s, %s, %s, %s, %s)",
         (uuid7(), turn_id, index, s["field"], decision, principal.user_id),
+    )
+    wiz = WIZARDS.get(turn["wizard"], {})
+    audit.record(
+        conn,
+        actor_type="user",
+        actor_id=str(principal.user_id),
+        action=f"coach.suggestion.{decision}",
+        outcome=decision,
+        project_id=turn["project_id"],
+        targets={
+            "turn": str(turn_id),
+            "wizard": wiz.get("label", turn["wizard"]),
+            "step": (wiz.get("steps") or {}).get(turn["step"], {}).get("title", turn["step"]),
+            "field_label": registry.label(s["field"]),
+            "adapter": turn["adapter"],
+            "simulated": bool(turn["simulated"]),
+        },
     )
     return {"turn_id": str(turn_id), "index": index, "field": s["field"], "decision": decision}
 
