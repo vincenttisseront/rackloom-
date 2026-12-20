@@ -23,6 +23,8 @@ export interface Capabilities {
   publisher: boolean
   author: boolean
   auditor: boolean
+  /** Auditeur de toute la plateforme (l'auditeur d'un projet ne lit que le journal de son projet). */
+  globalAuditor: boolean
   connectors: boolean
 }
 
@@ -33,6 +35,7 @@ export function capabilities(session: SessionInfo | null): Capabilities {
     publisher: hasRole(session, 'template_publisher'),
     author: hasRole(session, 'template_author'),
     auditor: hasRole(session, 'auditor'),
+    globalAuditor: !!session?.roles.some(r => r.role === 'auditor' && r.project_id === null),
     connectors: admin || hasRole(session, 'connector_admin') || hasRole(session, 'project_admin'),
   }
 }
@@ -94,9 +97,9 @@ export function navGroups(c: Capabilities): NavGroup[] {
       { to: '/admin/gouvernance', label: 'Gouvernance', icon: 'scale', blurb: 'Bundle de politiques, exceptions, droits temporaires, accès d’urgence.' },
     )
   }
-  if (c.auditor || c.admin) access.push({ to: '/audit', label: 'Journal d’audit', icon: 'audit', blurb: 'Journal en ajout seul, chaîné par hachage.' })
-  if (c.auditor && !c.author && !c.admin) access.push(aiQuality)
-  if (c.admin || c.auditor) access.push({ to: '/admin/secrets', label: 'Secrets', icon: 'key', blurb: 'Âge et échéance des identifiants des connecteurs, renouvellement guidé avec retour possible.' })
+  if (c.auditor || c.admin) access.push({ to: '/audit', label: 'Journal d’audit', icon: 'audit', blurb: 'Qui a fait quoi, quand, sur quel projet et quelle demande ; filtrable, en ajout seul.' })
+  if (c.globalAuditor && !c.author && !c.admin) access.push(aiQuality)
+  if (c.admin || c.globalAuditor) access.push({ to: '/admin/secrets', label: 'Secrets', icon: 'key', blurb: 'Âge et échéance des identifiants des connecteurs, renouvellement guidé avec retour possible.' })
   if (access.length) groups.push({ id: 'acces', title: 'Accès et sécurité', items: access })
 
   if (c.admin) {

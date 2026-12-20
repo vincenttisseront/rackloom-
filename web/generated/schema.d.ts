@@ -2657,7 +2657,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Audit */
+        /**
+         * List Audit
+         * @description Journal d'audit lisible : périmètre explicite, filtres, noms et libellés en clair (T14).
+         */
         get: operations["list_audit_api_v1_audit_get"];
         put?: never;
         post?: never;
@@ -12343,6 +12346,14 @@ export interface operations {
     list_audit_api_v1_audit_get: {
         parameters: {
             query?: {
+                project?: string | null;
+                change?: string | null;
+                actor?: string | null;
+                action?: string | null;
+                family?: string | null;
+                since?: string | null;
+                until?: string | null;
+                before?: number | null;
                 project_id?: string | null;
                 correlation_id?: string | null;
                 limit?: number;
