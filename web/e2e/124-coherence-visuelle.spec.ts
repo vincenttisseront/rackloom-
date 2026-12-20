@@ -72,7 +72,7 @@ const PROJECT_PAGES = [
 ]
 
 const ADMIN_PAGES = [
-  '', '/premiers-pas', '/vcenter', '/inventaire', '/assistant', '/connecteurs', '/adaptateurs', '/environnements', '/templates',
+  '', '/premiers-pas', '/projets', '/vcenter', '/inventaire', '/assistant', '/connecteurs', '/adaptateurs', '/environnements', '/templates',
   '/images', '/bundles', '/gouvernance', '/exposition', '/identites', '/utilisateurs', '/source-utilisateurs',
   '/sso', '/ci', '/import-awx', '/notifications', '/secrets', '/suites', '/qualite-ia', '/telemetry',
   '/mise-a-jour',
