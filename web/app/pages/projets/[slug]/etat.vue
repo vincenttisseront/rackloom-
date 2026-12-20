@@ -14,7 +14,7 @@ const busy = ref(false)
 const checks = reactive({ interval_minutes: 0, reason: '' })
 const INTERVALS: Record<number, string> = { 0: 'Désactivée', 60: 'Toutes les heures', 360: 'Toutes les 6 heures', 1440: 'Chaque jour' }
 
-type Action = { kind: 'update' | 'reconcile' | 'policy'; item: string; label: string; detail?: string; mode?: string }
+type Action = { kind: 'update' | 'reconcile' | 'policy'; item: string; label: string; detail?: string; mode?: string; origin?: string | null }
 const action = ref<Action | null>(null)
 const reason = ref('')
 const panel = ref<HTMLElement | null>(null)
@@ -192,7 +192,7 @@ function machines(s: any) {
                   <NuxtLink v-if="s.busy" :to="`/demandes/${s.busy.change_id}`" class="small">{{ s.busy.ref }} en cours</NuxtLink>
                   <button
                     v-else-if="s.can_operate && s.reconcilable" type="button" :disabled="busy" :data-testid="`fleet-reconcile-${s.deployment_id}`"
-                    @click="open({ kind: 'reconcile', item: s.id, label: `Remettre en conformité ${machines(s)}`, detail: 'Le même besoin est rejoué : le plan montre ce qui revient à l’attendu.' })"
+                    @click="open({ kind: 'reconcile', item: s.id, label: `Remettre en conformité ${machines(s)}`, detail: 'Le même besoin est rejoué : le plan montre ce qui revient à l’attendu.', origin: s.starting_point?.note })"
                   >Remettre en conformité…</button>
                 </td>
               </tr>
@@ -258,7 +258,7 @@ function machines(s: any) {
           </div>
           <div v-else-if="h.drift && h.can_operate && h.reconcilable && !h.busy" class="update">
             <span class="small">Un conteneur ne correspond pas au catalogue.</span>
-            <button type="button" :disabled="busy" @click="open({ kind: 'reconcile', item: `vm:${h.deployment_id}`, label: `Remettre en conformité ${h.host}`, detail: 'La configuration en service est réappliquée (même version).' })">Remettre en conformité…</button>
+            <button type="button" :disabled="busy" @click="open({ kind: 'reconcile', item: `vm:${h.deployment_id}`, label: `Remettre en conformité ${h.host}`, detail: 'La configuration en service est réappliquée (même version).', origin: h.starting_point?.note })">Remettre en conformité…</button>
           </div>
         </article>
       </section>
@@ -291,7 +291,7 @@ function machines(s: any) {
                     >Mettre à jour…</button>
                     <button
                       v-else-if="a.observation.status === 'drift' && !a.pending" type="button" :disabled="busy"
-                      @click="open({ kind: 'reconcile', item: a.id, label: `Remettre en conformité ${a.title}`, detail: `La version en service (v${a.deployed_version}) est livrée à nouveau.` })"
+                      @click="open({ kind: 'reconcile', item: a.id, label: `Remettre en conformité ${a.title}`, detail: `La version en service (v${a.deployed_version}) est livrée à nouveau.`, origin: a.starting_point?.note })"
                     >Remettre en conformité…</button>
                     <button
                       type="button" :disabled="busy" :data-testid="`fleet-app-policy-${a.app}-${a.environment}`"
@@ -319,6 +319,7 @@ function machines(s: any) {
             </p>
           </template>
           <p v-else>{{ action.detail }} Rien ne s’exécute avant l’approbation.</p>
+          <p v-if="action.kind === 'reconcile' && action.origin" class="banner warn small" role="status" data-testid="fleet-simulated-start">{{ action.origin }}</p>
           <label for="fleet-action-reason" class="q-label">Motif <span class="small muted">(requis, lu par l’approbateur)</span></label>
           <input id="fleet-action-reason" v-model="reason" type="text" maxlength="500" placeholder="Correctif de sécurité de Traefik" data-testid="fleet-action-reason">
           <div class="actions">

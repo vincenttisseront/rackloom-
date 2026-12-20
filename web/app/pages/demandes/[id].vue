@@ -238,12 +238,16 @@ const result = computed(() => change.value?.result || null)
 const serviceIsResult = computed(() => result.value?.object === 'service')
 const hostContext = computed(() => (service.value?.role === 'host' ? service.value : null))
 const subjectContext = computed(() => (service.value && service.value.role !== 'host' && !serviceIsResult.value ? service.value : null))
-// Même règle que StatePill : « Succès » seulement si le service résultat est vérifié prêt.
+// Même règle que StatePill : « Succès » seulement si aucune étape n'a été simulée (libellé du serveur) et si
+// le service résultat est vérifié prêt.
 const stateText = computed(() => (
-  change.value?.state === 'succeeded' && serviceIsResult.value && service.value?.service_status && service.value.service_status !== 'ready'
+  change.value?.state === 'succeeded' && !change.value?.simulated && serviceIsResult.value && service.value?.service_status && service.value.service_status !== 'ready'
     ? 'Terminé, service non prêt'
     : change.value?.state_label
 ))
+const stepsReal = computed<any[]>(() => change.value?.execution_steps?.real || [])
+const stepsSimulated = computed<any[]>(() => change.value?.execution_steps?.simulated || [])
+const STEP_STATES: Record<string, string> = { failed: 'échec', skipped: 'non exécutée', running: 'en cours' }
 const STEP_LABELS = ['Décrire le besoin', 'Vérifier et soumettre', 'Suivre le résultat']
 const stageStep = computed<1 | 2 | 3>(() => (change.value?.stage?.step || 3) as 1 | 2 | 3)
 const hostsTitle = computed(() => {
@@ -275,7 +279,7 @@ async function syncItsm() {
     <div class="page-head">
       <div>
         <div class="crumbs"><NuxtLink to="/">Accueil</NuxtLink> › <NuxtLink :to="`/projets/${change.project.slug}`">{{ change.project.name }}</NuxtLink> › {{ change.ref }}</div>
-        <h1>{{ change.title }} <StatePill :state="change.state" :label="change.state_label" :service-status="serviceIsResult ? service?.service_status : null" /></h1>
+        <h1>{{ change.title }} <StatePill :state="change.state" :label="change.state_label" :service-status="serviceIsResult ? service?.service_status : null" :simulated="change.simulated" /></h1>
         <p class="small muted">
           {{ change.kind_label }} ·
           {{ change.environment ? `${change.project.name} / ${change.environment.name}` : '' }}
@@ -381,7 +385,10 @@ async function syncItsm() {
     <template v-if="serviceIsResult">
       <div v-if="serviceCard" data-testid="service-result">
         <ServiceCard :card="serviceCard" />
-        <p v-if="change.state === 'succeeded' && serviceCard.status === 'ready'" class="small muted" style="margin-top: 0.35rem" data-testid="change-success-note">
+        <p v-if="change.state === 'succeeded' && change.simulated" class="small muted" style="margin-top: 0.35rem" data-testid="change-simulated-note">
+          Terminé (simulé) — au moins une étape a été simulée : ce n'est pas une réussite réelle. L'état du service ci-dessus est celui observé.
+        </p>
+        <p v-else-if="change.state === 'succeeded' && serviceCard.status === 'ready'" class="small muted" style="margin-top: 0.35rem" data-testid="change-success-note">
           Succès — service prêt
         </p>
         <p v-else-if="change.state === 'partially_succeeded'" class="small muted" style="margin-top: 0.35rem">
@@ -399,6 +406,39 @@ async function syncItsm() {
         <div v-if="result.simulated" class="small">Étapes simulées : rien n'a été modifié sur l'infrastructure.</div>
       </div>
     </div>
+
+    <!-- T02 : étapes réelles et étapes simulées présentées séparément (classement du serveur). -->
+    <section v-if="stepsReal.length || stepsSimulated.length" class="card" aria-labelledby="steps-split-title" data-testid="execution-steps">
+      <h2 id="steps-split-title">Étapes réelles et étapes simulées</h2>
+      <p v-if="change.execution_steps.simulated_note" class="banner warn small" role="status" data-testid="steps-simulated-note">
+        {{ change.execution_steps.simulated_note }}
+        <template v-if="finished"> Cette demande ne peut donc pas être classée « Succès ».</template>
+      </p>
+      <div class="grid-2">
+        <div>
+          <h3>Étapes réelles ({{ stepsReal.length }})</h3>
+          <p v-if="!stepsReal.length" class="empty">Aucune étape réelle.</p>
+          <ul v-else class="small" data-testid="steps-real">
+            <li v-for="(s, i) in stepsReal" :key="`r-${i}`">
+              <span :class="{ 'field-error': s.state === 'failed' }">{{ s.name }}</span>
+              <span v-if="STEP_STATES[s.state]" class="muted"> ({{ STEP_STATES[s.state] }})</span>
+              <span class="muted"> · {{ s.job_label }}</span>
+            </li>
+          </ul>
+        </div>
+        <div>
+          <h3>Étapes simulées ({{ stepsSimulated.length }})</h3>
+          <p v-if="!stepsSimulated.length" class="empty">Aucune étape simulée.</p>
+          <ul v-else class="small" data-testid="steps-simulated">
+            <li v-for="(s, i) in stepsSimulated" :key="`s-${i}`">
+              <span :class="{ 'field-error': s.state === 'failed' }">{{ s.name }}</span> <SimBadge />
+              <span v-if="STEP_STATES[s.state]" class="muted"> ({{ STEP_STATES[s.state] }})</span>
+              <span class="muted"> · {{ s.job_label }}</span>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </section>
 
     <section class="card" aria-labelledby="itsm-title" data-testid="itsm-panel">
       <div class="field-head">

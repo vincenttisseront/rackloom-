@@ -16,7 +16,7 @@ from uuid import UUID
 
 import yaml
 
-from .. import clock, drift, projects, registry
+from .. import clock, drift, outcome, projects, registry
 from ..apps import observe as app_observe
 from ..apps import releases, short_image
 from ..changes import service
@@ -353,6 +353,13 @@ def _app_items(conn: Conn, project: dict[str, Any]) -> list[dict[str, Any]]:
                     "observation": {k: obs.get(k) for k in ("status", "status_label", "drifts", "observed_at",
                                                             "simulated")},
                     "policy": policy(conn, subject),
+                    # T02 : la remise en conformité relivre la version en service ; dire si elle était simulée.
+                    "starting_point": {
+                        "ref": f"version {running['app_version']}",
+                        "simulated": bool(running["simulated"]),
+                        "note": SIMULATED_START.format(ref=f"la livraison de la version {running['app_version']}")
+                        if running["simulated"] else None,
+                    },
                 }
             )
     return out
@@ -367,6 +374,25 @@ def _host_need(conn: Conn, deployment_id: UUID) -> dict[str, Any] | None:
         (deployment_id,),
     ).fetchone()
     return row["need"] if row else None
+
+
+SIMULATED_START = ("Point de départ simulé : {ref} s'est terminée en simulation, rien de réel n'avait été modifié "
+                   "pour ses étapes simulées.")
+
+
+def _host_start(conn: Conn, deployment_id: UUID) -> dict[str, Any] | None:
+    """T02 : demande dont une remise en conformité rejouerait le besoin, et si elle était simulée."""
+    row = conn.execute(
+        f"SELECT c.id, c.seq, {outcome.simulated_sql('c.id')} AS simulated FROM changes c "
+        "WHERE c.deployment_id = %s AND c.kind IN ('create', 'modify') AND c.state = 'succeeded' "
+        "ORDER BY c.created_at DESC LIMIT 1",
+        (deployment_id,),
+    ).fetchone()
+    if row is None:
+        return None
+    ref = f"CHG-{row['seq']:04d}"
+    return {"ref": ref, "change_id": str(row["id"]), "simulated": bool(row["simulated"]),
+            "note": SIMULATED_START.format(ref=ref) if row["simulated"] else None}
 
 
 def status(conn: Conn, principal: Principal, project: dict[str, Any]) -> dict[str, Any]:
@@ -404,6 +430,7 @@ def status(conn: Conn, principal: Principal, project: dict[str, Any]) -> dict[st
                     "findings": [f for f in (scan or {}).get("findings", []) if f["kind"] == "drift"],
                 },
                 "reconcilable": drift_status == "drift" and _host_need(conn, dep["id"]) is not None,
+                "starting_point": _host_start(conn, dep["id"]),
             }
         )
         if is_app_host(conn, dep):
@@ -427,6 +454,7 @@ def status(conn: Conn, principal: Principal, project: dict[str, Any]) -> dict[st
                     "update": upgrade,
                     "policy": policy(conn, subject),
                     "reconcilable": _host_need(conn, dep["id"]) is not None,
+                    "starting_point": _host_start(conn, dep["id"]),
                 }
             )
     checks = check_settings(conn, project["id"])

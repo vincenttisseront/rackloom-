@@ -7,7 +7,7 @@ from __future__ import annotations
 from typing import Any
 from uuid import UUID
 
-from .. import audit, events
+from .. import audit, events, outcome
 from ..db import Conn, Jsonb
 from ..errors import ApiError
 
@@ -101,10 +101,13 @@ def transition(conn: Conn, change: dict[str, Any], to_state: str, *, reason_code
         (change["id"], from_state, to_state, reason_code, actor_type, actor_id, Jsonb(detail or {})),
     )
     source = "request" if actor_type == "user" else "system"
+    # T02 : la chronologie et les notifications ne disent jamais « Succès » si une étape a été simulée.
+    simulated = to_state == "succeeded" and outcome.is_simulated(conn, change["id"])
     events.emit(conn, type="change.state", source=source, project_id=change["project_id"],
                 correlation_id=change["id"], environment_id=change.get("environment_id"), severity=severity,
-                data={"from": from_state, "to": to_state, "label": STATES[to_state], "reason": reason_code,
-                      **(detail or {})},
+                data={"from": from_state, "to": to_state,
+                      "label": outcome.state_label(to_state, STATES[to_state], simulated), "reason": reason_code,
+                      **(detail or {}), **({"simulated": True} if simulated else {})},
                 dedupe_key=f"change.state:{change['id']}:{row['row_version']}")
     if to_state in RELEASES_NAMES:
         release_names(conn, row)

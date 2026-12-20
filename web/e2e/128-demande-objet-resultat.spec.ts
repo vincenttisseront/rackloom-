@@ -116,13 +116,16 @@ test('T01 — objet, étape et résultat réels d’une demande', async ({ page 
   patch = {
     ...delivery,
     state: 'succeeded',
-    state_label: 'Succès',
+    state_label: 'Terminé (simulé)',
+    outcome: 'simulated',
+    simulated: true,
     reason: null,
     reason_tone: 'info',
     stage: { step: 3, phase: 'result', label: 'Résultat', stopped: false },
     result: { object: 'app_deploy', title: 'Livraison', label: 'Déployée (simulé)', tone: 'neutral', simulated: true },
   }
   await page.reload()
+  await expect(page.getByTestId('change-state')).toHaveText('Terminé (simulé)')
   await expect(page.getByTestId('change-outcome')).toContainText('Livraison : Déployée (simulé)')
   await expect(page.getByTestId('change-outcome')).toContainText("rien n'a été modifié")
   await expect(page.getByTestId('service-result')).toHaveCount(0)
@@ -139,8 +142,10 @@ test('T01 — objet, étape et résultat réels d’une demande', async ({ page 
     subject: { type: 'service', type_label: 'Service du catalogue', label: 'Hôte de conteneurs 1.0.0' },
     state: 'succeeded',
     state_label: 'Succès',
+    outcome: 'real',
+    simulated: false,
     stage: { step: 3, phase: 'result', label: 'Résultat', stopped: false },
-    result: { object: 'service', deployment_id: HOST },
+    result: { object: 'service', deployment_id: HOST, simulated: false },
   }
   await page.reload()
   await expect(page.getByTestId('service-result')).toContainText('Votre service est prêt')
