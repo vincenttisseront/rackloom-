@@ -11,6 +11,8 @@ from pathlib import Path
 
 from test_adr0022_apps import _fiche
 
+from rackloom import readiness
+
 API = "/api/v1"
 SRC = Path(__file__).resolve().parents[2] / "src" / "rackloom"
 
@@ -60,6 +62,7 @@ def test_clore_un_projet_le_laisse_consultable_sans_nouvelle_demande(api, conn):
     assert blocked.status_code == 409 and blocked.json()["code"] == "changes_in_progress"
     assert chloe.post(f"{API}/changes/{change_id}/cancel", json={}).status_code == 200
 
+    before = readiness.projects_count(conn)
     pv = admin.post(f"{API}/admin/projects/compta/close/preview").json()
     assert pv["blocker"] is None and pv["snapshot"]["version"] == 0
     assert [r["after"] for r in pv["rows"]] == ["Clos"]
@@ -75,6 +78,9 @@ def test_clore_un_projet_le_laisse_consultable_sans_nouvelle_demande(api, conn):
     assert version["declaration"]["closed"] is True and version["snapshot"]["closed"] is False
     assert conn.execute("SELECT 1 FROM audit_log WHERE action = 'project.close' AND project_id = %s",
                         (project["id"],)).fetchone()
+
+    # Premiers pas ne compte plus le projet clos.
+    assert readiness.projects_count(conn) == before - 1
 
     # Consultable : la liste, l'historique et les demandes passées restent lisibles.
     seen = _state(chloe, "compta")

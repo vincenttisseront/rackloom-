@@ -46,7 +46,7 @@ KNOWN_LIMITS: list[dict[str, str]] = [
 
 def gather(conn: Conn, *, status: dict[str, Any]) -> dict[str, Any]:
     """Faits nécessaires à `assess`. `status` est le résumé déjà calculé par /platform/status."""
-    projects = conn.execute("SELECT count(*) AS n FROM projects").fetchone()
+    projects = conn.execute("SELECT count(*) AS n FROM projects WHERE closed_at IS NULL").fetchone()
     ready = conn.execute(
         """
         SELECT
@@ -62,6 +62,7 @@ def gather(conn: Conn, *, status: dict[str, Any]) -> dict[str, Any]:
         LEFT JOIN role_bindings b
           ON b.project_id = p.id AND b.role = 'operator' AND b.revoked_at IS NULL
          AND (b.environment_id IS NULL OR b.environment_id = e.id)
+        WHERE p.closed_at IS NULL
         """
     ).fetchone()
     return {
@@ -239,5 +240,5 @@ def public_view(f: dict[str, Any]) -> dict[str, Any]:
 
 
 def projects_count(conn: Conn) -> int:
-    row = conn.execute("SELECT count(*) AS n FROM projects").fetchone()
+    row = conn.execute("SELECT count(*) AS n FROM projects WHERE closed_at IS NULL").fetchone()
     return int(row["n"]) if row else 0
