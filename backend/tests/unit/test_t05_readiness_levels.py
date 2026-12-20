@@ -47,8 +47,8 @@ def test_appliance_installee_sans_projet_n_est_pas_prete():
     p = level(r, "project")
     assert p["state"] == "todo" and p["actor"] == "Administrateur de plateforme"
     assert "Aucun projet n’existe" in p["detail"] and "demande" in p["detail"]
-    # Aucune action inventée : l'écran de création de projet n'existe pas dans cette version.
-    assert p["action"] is None and p["unavailable"]
+    # T11 : l'écran de création de projet existe ; l'étape y mène.
+    assert p["action"] == {"label": "Créer un projet", "to": "/admin/projets"} and p["unavailable"] is None
     assert level(r, "project_ready")["state"] == "todo"
     assert level(r, "installed")["state"] == "ok"
 
@@ -90,8 +90,9 @@ def test_vue_publique_sans_contenu_de_projet():
     v = public_view({"projects": 0})
     assert v["projects_exist"] is False and v["who_creates_projects"] == "Administrateur de plateforme"
     assert v["known_limits"] == KNOWN_LIMITS
-    # Tant que l'écran de création n'existe pas, aucune action n'est offerte et la limite est dite.
-    assert v["create_project"] is None and "pas encore disponible" in v["create_project_unavailable"]
+    # T11 : l'écran de création existe, la limite n'est plus dite.
+    assert v["create_project"] == {"label": "Créer un projet", "to": "/admin/projets"}
+    assert v["create_project_unavailable"] is None
     assert set(v) == {"projects_exist", "who_creates_projects", "create_project",
                       "create_project_unavailable", "known_limits"}
     assert public_view({"projects": 3})["projects_exist"] is True
