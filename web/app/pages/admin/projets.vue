@@ -31,6 +31,14 @@ const KIND_ORDER = ['dev', 'test', 'preprod', 'prod']
 const kinds = computed<Record<string, string>>(() => data.value?.kinds || {})
 const activeUsers = computed(() => users.value.filter(u => u.status === 'active'))
 const isNew = computed(() => !!editing.value && !editing.value.slug)
+// Tant que la personne n'a pas saisi le code court elle-même, il suit le nom (proposition, toujours modifiable).
+const codeTouched = ref(false)
+function onName() {
+  if (editing.value && isNew.value && !codeTouched.value) editing.value.code = suggestProjectCode(editing.value.name)
+}
+function onCode() {
+  if (editing.value) codeTouched.value = editing.value.code.trim() !== ''
+}
 
 const draft = useDraft({
   wizard: 'projet',
@@ -41,6 +49,7 @@ const draft = useDraft({
   restore: (d, st) => {
     if (!d.form) return
     editing.value = { ...d.form, slug: null, expected: 0, reason: d.form.reason || '' }
+    codeTouched.value = !!d.form.code
     step.value = Math.min(st, 1)
     preview.value = null
   },
@@ -64,6 +73,7 @@ onMounted(async () => {
 
 function startNew() {
   editing.value = { slug: null, name: '', code: '', referent: '', environments: [{ name: 'Développement', kind: 'dev', production: false }], reason: '', expected: 0 }
+  codeTouched.value = false
   step.value = 0
   preview.value = null
   history.value = null
@@ -319,10 +329,10 @@ const prodEnvs = computed(() => (editing.value?.environments || []).filter(e => 
       <div v-if="step === 0" class="question">
         <div class="q-main form-grid">
           <label for="pj-name">Nom du projet</label>
-          <input id="pj-name" v-model="editing.name" type="text" maxlength="80" :aria-invalid="errorField === '/declaration/name'" data-testid="project-name">
+          <input id="pj-name" v-model="editing.name" type="text" maxlength="80" :aria-invalid="errorField === '/declaration/name'" data-testid="project-name" @input="onName">
           <label for="pj-code">Code court</label>
-          <input id="pj-code" v-model="editing.code" type="text" maxlength="6" class="mono" :disabled="!isNew" :aria-invalid="errorField === '/declaration/code'" aria-describedby="pj-code-help" data-testid="project-code">
-          <span id="pj-code-help" class="small muted">2 à 6 lettres minuscules. Il ne change plus après la création.</span>
+          <input id="pj-code" v-model="editing.code" type="text" maxlength="6" class="mono" :disabled="!isNew" :aria-invalid="errorField === '/declaration/code'" aria-describedby="pj-code-help" data-testid="project-code" @input="onCode">
+          <span id="pj-code-help" class="small muted">2 à 6 lettres minuscules. <template v-if="isNew && !codeTouched">Proposé d’après le nom ; vous pouvez le modifier. </template>Il ne change plus après la création.</span>
           <label for="pj-referent">Référent</label>
           <select id="pj-referent" v-model="editing.referent" :aria-invalid="errorField === '/declaration/referent'" aria-describedby="pj-referent-help" data-testid="project-referent">
             <option value="" disabled>Choisir une personne…</option>
