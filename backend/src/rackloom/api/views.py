@@ -478,6 +478,7 @@ def change_view(conn: Conn, principal: Principal, change: dict[str, Any]) -> dic
     from ..approvals import decisions as approval_decisions
     from ..apps import delivery_request
     from ..dryrun import delivery as delivery_dryrun
+    from ..express import brief as deployment_brief
     from ..inbox import statusline
 
     is_delivery = change["kind"] == "app_deploy" and delivery is not None
@@ -504,6 +505,8 @@ def change_view(conn: Conn, principal: Principal, change: dict[str, Any]) -> dic
             {"label": SERVICE_STATUS.get(deployment["service_status"], "À vérifier"),
              "checked_at": deployment["service_checked_at"]} if deployment else None,
         ) if is_delivery else None,
+        # Parcours express : présentation du déploiement à l'approbateur, puis exécution et vérification.
+        "deployment_brief": deployment_brief.build(conn, principal, change, delivery) if is_delivery else None,
         "revision": revision_view(conn, revision, project) if revision else None,
         "plan": plan_view(conn, plan, conn.execute(
             "SELECT * FROM request_revisions WHERE change_id = %s AND revision_no = %s",

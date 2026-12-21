@@ -9,7 +9,8 @@ from __future__ import annotations
 
 from typing import Any
 
-# scope : « project » (périmètre du projet), « admin » (administrateur), « author » (auteur de templates).
+# scope : « project » (périmètre du projet), « admin » (administrateur), « author » (auteur de templates),
+# « self » (la personne seule ; projet facultatif, choisi en cours d'assistant).
 WIZARDS: dict[str, dict[str, Any]] = {
     "cadrage": {
         "label": "Cadrage du projet",
@@ -69,6 +70,18 @@ WIZARDS: dict[str, dict[str, Any]] = {
             "cible": {"title": "Version et cible", "fields": {"environment": "environment"}},
             "rendu": {"title": "Rendu et instantané", "fields": {"reason": "text500"}},
             "demande": {"title": "Demande", "fields": {}},
+        },
+    },
+    "deployer": {
+        "label": "Déployer une application",
+        "scope": "self",
+        "steps": {
+            "besoin": {"title": "Comprendre le besoin", "fields": {"request_text": "deploy_sentence"}},
+            "prerequis": {"title": "Vérifier les prérequis", "fields": {}},
+            "complements": {"title": "Compléter les informations manquantes", "fields": {}},
+            "plan": {"title": "Présenter le plan de déploiement", "fields": {}},
+            "approbation": {"title": "Faire valider et approuver", "fields": {}},
+            "execution": {"title": "Exécuter et vérifier", "fields": {}},
         },
     },
     "access": {

@@ -276,7 +276,10 @@ onMounted(async () => {
             </li>
           </ul>
           <p v-else class="empty small">Aucune demande.</p>
-          <NuxtLink v-if="p.roles.includes('operator')" class="button primary" :to="`/projets/${p.slug}/nouvelle`">Nouvelle demande</NuxtLink>
+          <div v-if="p.roles.includes('operator')" class="actions">
+            <NuxtLink class="button primary" :to="`/projets/${p.slug}/nouvelle`">Nouvelle demande</NuxtLink>
+            <NuxtLink class="button" to="/deployer" data-testid="home-deployer">Déployer une application</NuxtLink>
+          </div>
         </section>
       </div>
     </section>

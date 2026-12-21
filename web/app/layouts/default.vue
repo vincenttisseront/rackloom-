@@ -15,6 +15,7 @@ const trail = computed(() => {
 
 // Tracés d'icônes (24 × 24, trait) : décoratifs, le libellé porte le sens.
 const ICONS: Record<string, string> = {
+  deploy: 'M12 3v12M7 8l5-5 5 5M4 15v5h16v-5',
   home: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z',
   deps: 'M6 3v6m0 6v6M6 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zm12-6a3 3 0 1 0 0 6 3 3 0 0 0 0-6zm0 6v3a3 3 0 0 1-3 3H9',
   atelier: 'M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z',
