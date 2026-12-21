@@ -86,9 +86,11 @@ def decide(conn: Conn, principal: Principal, change_id: UUID, body: dict[str, An
     author = conn.execute("SELECT created_by FROM request_versions WHERE change_id = %s AND version_no = %s",
                           (change_id, plan["version_no"])).fetchone()["created_by"]
     env = conn.execute("SELECT * FROM environments WHERE id = %s", (change["environment_id"],)).fetchone()
-    if author == principal.user_id:
+    # Un approbateur distinct n'est exigé que là où l'environnement l'impose (toujours en production).
+    distinct = bool(env["requires_distinct_approver"] or env["is_production"] or env["kind"] == "prod")
+    if distinct and author == principal.user_id:
         raise ApiError(403, "self_approval", "vous ne pouvez pas approuver une version que vous avez rédigée")
-    if (env["requires_distinct_approver"] or env["kind"] == "prod") and change["created_by"] == principal.user_id:
+    if distinct and change["created_by"] == principal.user_id:
         raise ApiError(403, "self_approval", "l'approbateur doit être distinct du demandeur pour cet environnement")
 
     approval_id = uuid7()

@@ -1014,11 +1014,8 @@ def resolve(
     val("/execution/identity_configuration", "rackloom-config", "platform", label="élévation requise")
     val("/execution/identity_collect", "rackloom-collect", "platform", label="sans élévation")
     approval = rules.get("approval", {})
-    distinct = bool(
-        env["requires_distinct_approver"]
-        or approval.get("distinct_approver")
-        or contract["deployment_policy"]["approval"].get("distinct_approver")
-    )
+    # L'environnement décide (indicateur, politique, production) : c'est aussi ce que l'approbation applique.
+    distinct = bool(env["requires_distinct_approver"] or approval.get("distinct_approver") or env["is_production"])
     out["approval"] = {
         "required": True,
         "distinct_approver": distinct,

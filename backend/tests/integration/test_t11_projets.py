@@ -88,11 +88,12 @@ def test_creer_un_projet_et_ses_environnements(api, conn):
     ]
     project = conn.execute("SELECT * FROM projects WHERE slug = 'paie'").fetchone()
     envs = conn.execute("SELECT * FROM environments WHERE project_id = %s ORDER BY slug", (project["id"],)).fetchall()
-    assert all(e["requires_distinct_approver"] for e in envs)
+    # Un approbateur distinct n'est exigé que pour la production.
+    assert {e["slug"]: e["requires_distinct_approver"] for e in envs} == {"production": True, "recette": False}
     assert {e["slug"]: e["is_production"] for e in envs} == {"production": True, "recette": False}
     for e in envs:
         pol = conn.execute("SELECT * FROM environment_policies WHERE environment_id = %s", (e["id"],)).fetchone()
-        assert pol["version"] == 1 and pol["rules"]["approval"]["distinct_approver"] is True
+        assert pol["version"] == 1 and pol["rules"]["approval"]["distinct_approver"] is e["is_production"]
         assert pol["rules"]["explicit_request"] is e["is_production"]
     version = conn.execute("SELECT * FROM project_versions WHERE project_id = %s", (project["id"],)).fetchone()
     assert version["version"] == 1 and version["reason"] == "Nouvelle équipe paie" and version["snapshot"] is None

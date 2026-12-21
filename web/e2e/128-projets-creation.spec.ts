@@ -49,6 +49,20 @@ test('Créer un projet et ses environnements depuis l’application', async ({ p
   const afterDraft = await api(page, 'GET', '/admin/projects')
   expect(afterDraft.body.projects.length).toBe(before.body.projects.length)
 
+  // Code court proposé d'après le nom, tant que la personne ne l'a pas saisi elle-même.
+  await press(page.getByTestId('project-new'))
+  await page.getByTestId('project-name').fill('Projet EASM - iBanFirst')
+  await expect(page.getByTestId('project-code')).toHaveValue('easmib')
+  await page.getByTestId('project-name').fill('Projet Équipe Été')
+  await expect(page.getByTestId('project-code')).toHaveValue('equipe')
+  await page.getByTestId('project-code').fill('abc')
+  await page.getByTestId('project-name').fill('Autre nom')
+  await expect(page.getByTestId('project-code')).toHaveValue('abc')
+  await page.getByTestId('project-code').fill('')
+  await page.getByTestId('project-name').fill('Vitrine nouvelle')
+  await expect(page.getByTestId('project-code')).toHaveValue('vitrin')
+  await press(page.getByTestId('project-back'))
+
   // Parcours nominal.
   await press(page.getByTestId('project-new'))
   await page.getByTestId('project-name').fill(name)
