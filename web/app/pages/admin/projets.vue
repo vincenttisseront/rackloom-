@@ -8,7 +8,7 @@
 const api = useApi()
 const { guarded } = useStepUp()
 
-type Env = { slug?: string; name: string; kind: string; production: boolean; existing?: boolean }
+type Env = { slug?: string; name: string; kind: string; production: boolean; existing?: boolean; named?: boolean }
 type Form = { slug: string | null; name: string; code: string; referent: string; environments: Env[]; reason: string; expected: number }
 
 const data = ref<any | null>(null)
@@ -106,13 +106,18 @@ async function cancel() {
 }
 
 function addEnv() {
-  editing.value?.environments.push({ name: '', kind: 'test', production: false })
+  editing.value?.environments.push({ name: kinds.value.test || 'Test', kind: 'test', production: false })
 }
 function removeEnv(i: number) {
   editing.value?.environments.splice(i, 1)
 }
 function kindChanged(e: Env) {
-  if (e.kind === 'prod') e.production = true
+  if (e.existing) return
+  e.production = e.kind === 'prod'
+  if (!e.named || !e.name.trim()) {
+    e.name = kinds.value[e.kind] || e.kind
+    e.named = false
+  }
 }
 
 function declaration() {
@@ -360,7 +365,7 @@ const prodEnvs = computed(() => (editing.value?.environments || []).filter(e => 
               <tbody>
                 <tr v-for="(e, i) in editing.environments" :key="i" :data-testid="`project-env-${i}`">
                   <td>
-                    <input v-model="e.name" type="text" maxlength="60" :aria-label="`Nom de l’environnement ${i + 1}`" :aria-invalid="errorField?.startsWith(`/declaration/environments/${i}`)" :data-testid="`project-env-name-${i}`">
+                    <input v-model="e.name" type="text" maxlength="60" @input="e.named = e.name.trim() !== ''" :aria-label="`Nom de l’environnement ${i + 1}`" :aria-invalid="errorField?.startsWith(`/declaration/environments/${i}`)" :data-testid="`project-env-name-${i}`">
                   </td>
                   <td>
                     <select v-model="e.kind" :disabled="e.existing" :aria-label="`Nature de l’environnement ${i + 1}`" :data-testid="`project-env-kind-${i}`" @change="kindChanged(e)">

@@ -73,6 +73,13 @@ test('Créer un projet et ses environnements depuis l’application', async ({ p
   await press(page.getByTestId('project-next'))
   // Production jamais par défaut : un seul environnement hors production est proposé.
   await expect(page.getByTestId('project-env-prod-0')).not.toBeChecked()
+  // Nom et production proposés d'après la nature, tant que le nom n'est pas saisi à la main.
+  await page.getByTestId('project-env-kind-0').selectOption('prod')
+  await expect(page.getByTestId('project-env-prod-0')).toBeChecked()
+  await expect(page.getByTestId('project-env-name-0')).toHaveValue('Production')
+  await page.getByTestId('project-env-kind-0').selectOption('dev')
+  await expect(page.getByTestId('project-env-prod-0')).not.toBeChecked()
+  await expect(page.getByTestId('project-env-name-0')).toHaveValue('Développement')
   await expect(page.getByTestId('project-prod-note')).toHaveCount(0)
   await page.getByTestId('project-env-name-0').fill('Recette')
   await page.getByTestId('project-env-kind-0').selectOption('test')
