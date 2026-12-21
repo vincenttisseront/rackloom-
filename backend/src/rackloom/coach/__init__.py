@@ -40,6 +40,7 @@ SYSTEM_PROMPT = (
     "schéma : au plus trois conseils courts, deux questions, cinq suggestions. Une suggestion porte sur un champ de "
     "la liste « fields » de l'étape et donne une valeur de besoin, jamais une valeur technique : aucune adresse IP, "
     "aucun réseau, VLAN, datastore, nom de machine ni identifiant d'infrastructure ; Rackloom choisit la technique. "
+    "Si la liste « fields » est vide, ne propose aucune suggestion (conseils et questions seulement). "
     "N'utilise que les environnements fournis et ne propose jamais la production si la personne ne l'a pas déjà "
     "choisie. Tu ne peux ni publier, ni approuver, ni déclencher quoi que ce soit : rappelle-le si on te le demande."
 )
@@ -293,6 +294,9 @@ def _validate_turn(raw: str, wizard: str, step: str, ctx: dict[str, Any]) -> dic
     sugs = turn["suggestions"]
     if not isinstance(sugs, list) or len(sugs) > MAX_SUGGESTIONS:
         raise TurnInvalid("schema_violation", "suggestions hors schéma")
+    step_def = (WIZARDS.get(wizard) or {}).get("steps", {}).get(step)
+    if step_def is not None and not step_def["fields"]:
+        sugs = []  # étape sans champ de besoin : rien à retenir, les conseils restent affichés
     return {
         "tips": [t.strip() for t in turn["tips"]],
         "questions": [q.strip() for q in turn["questions"]],
