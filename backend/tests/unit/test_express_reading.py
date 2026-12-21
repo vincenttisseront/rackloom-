@@ -48,7 +48,10 @@ def _f(result, fid):
     return next(f for f in result["fields"] if f["id"] == fid)
 
 
-SENTENCE = "Déploie la nouvelle version de mon application de facturation sur la VM de staging déjà utilisée par l'équipe Finance."
+SENTENCE = (
+    "Déploie la nouvelle version de mon application de facturation sur la VM de staging "
+    "déjà utilisée par l'équipe Finance."
+)
 
 
 def test_phrase_exemple_reformulee_avec_les_origines():

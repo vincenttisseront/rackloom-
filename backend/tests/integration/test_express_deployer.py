@@ -81,20 +81,24 @@ def test_phrase_prerequis_plan_puis_une_seule_approbation_et_fin_simulee(api, co
     assert plan["approvers"] and "Revenir à la version 1" in plan["rollback"]
 
     # Un plan relu puis changé n'est pas envoyé.
-    stale = alice.post(f"{API}/express/deploy/submit",
-                       json={"text": SENTENCE, "selection": READY, "expected_digest": "0" * 64})
+    stale = alice.post(
+        f"{API}/express/deploy/submit", json={"text": SENTENCE, "selection": READY, "expected_digest": "0" * 64}
+    )
     assert stale.status_code == 409 and stale.json()["code"] == "stale_snapshot"
 
     # Étape 5 : la demande existante est ouverte et soumise ; personne n'a approuvé.
-    r = alice.post(f"{API}/express/deploy/submit",
-                   json={"text": SENTENCE, "selection": READY, "expected_digest": plan["digest"]})
+    r = alice.post(
+        f"{API}/express/deploy/submit", json={"text": SENTENCE, "selection": READY, "expected_digest": plan["digest"]}
+    )
     assert r.status_code == 200, r.text
     change_id = r.json()["change_id"]
     view = alice.get(f"{API}/changes/{change_id}").json()
     assert view["kind"] == "app_deploy" and view["state"] == "plan_ready"
     assert conn.execute("SELECT count(*) AS n FROM approvals WHERE change_id = %s", (change_id,)).fetchone()["n"] == 0
-    audit = conn.execute("SELECT targets, policy_decision FROM audit_log WHERE action = 'express.deploy.submit' "
-                         "AND correlation_id = %s", (change_id,)).fetchone()
+    audit = conn.execute(
+        "SELECT targets, policy_decision FROM audit_log WHERE action = 'express.deploy.submit' AND correlation_id = %s",
+        (change_id,),
+    ).fetchone()
     assert audit["targets"]["version"] == 2 and audit["policy_decision"]["origins"]["version"] == "chosen"
     assert "capability" in audit["policy_decision"]["limitations"]
 
@@ -112,9 +116,10 @@ def test_phrase_prerequis_plan_puis_une_seule_approbation_et_fin_simulee(api, co
 
     # Étape 6 : une approbation humaine, l'exécution simulée, jamais « Succès ».
     plan_row = view["plan"]
-    d = api("bruno").post(f"{API}/changes/{change_id}/approvals",
-                          json={"decision": "approved", "plan_id": plan_row["id"],
-                                "bundle_digest": plan_row["bundle_digest"]})
+    d = api("bruno").post(
+        f"{API}/changes/{change_id}/approvals",
+        json={"decision": "approved", "plan_id": plan_row["id"], "bundle_digest": plan_row["bundle_digest"]},
+    )
     assert d.status_code == 200, d.text
     worker.drain(kinds=["app_deploy"])
     done = alice.get(f"{API}/changes/{change_id}").json()
@@ -133,9 +138,10 @@ def test_bloquants_secret_creation_de_vm_production_et_aucune_vm(api, conn, demo
     secret = _eval(alice, "Déploie le portail en dev, mot de passe: hunter2", READY)
     assert secret["can_submit"] is False and secret["blockers"][0]["id"] == "text_secret"
     assert "hunter2" not in str(secret)
-    r = alice.post(f"{API}/express/deploy/submit",
-                   json={"text": "Déploie le portail en dev, mot de passe: hunter2", "selection": READY,
-                         "expected_digest": "x"})
+    r = alice.post(
+        f"{API}/express/deploy/submit",
+        json={"text": "Déploie le portail en dev, mot de passe: hunter2", "selection": READY, "expected_digest": "x"},
+    )
     assert r.status_code == 422 and r.json()["code"] == "express_not_ready"
     # Une création de VM ne déclenche pas de parcours de création : elle est signalée et bloque l'envoi.
     create = _eval(alice, "Crée une nouvelle VM pour le portail en dev", READY)
@@ -146,20 +152,27 @@ def test_bloquants_secret_creation_de_vm_production_et_aucune_vm(api, conn, demo
     assert c["vm"]["status"] == "blocking" and c["vm"]["next"]["to"].endswith("/nouvelle")
     assert c["capability"]["status"] == "blocking" and prod["can_submit"] is False
     # Une valeur technique dans les choix est refusée.
-    r = alice.post(f"{API}/express/deploy/evaluate",
-                   json={"text": SENTENCE, "selection": {"ip_address": "10.0.0.1"}})
+    r = alice.post(f"{API}/express/deploy/evaluate", json={"text": SENTENCE, "selection": {"ip_address": "10.0.0.1"}})
     assert r.status_code == 422 and r.json()["code"] == "locked_field"
 
 
 def test_brouillon_sans_projet_et_accompagnement(api, demo):
     alice = api("alice")
-    r = alice.put(f"{API}/drafts/deployer", json={"step": 1, "title": "Portail en dev",
-                                                  "data": {"text": SENTENCE, "selection": {}}})
+    r = alice.put(
+        f"{API}/drafts/deployer",
+        json={"step": 1, "title": "Portail en dev", "data": {"text": SENTENCE, "selection": {}}},
+    )
     assert r.status_code == 200, r.text
     assert alice.get(f"{API}/drafts/deployer").json()["draft"]["data"]["text"] == SENTENCE
     # Un brouillon ne garde jamais de secret.
     bad = alice.put(f"{API}/drafts/deployer", json={"step": 1, "data": {"token": "abc"}})
     assert bad.status_code == 422
     guide = alice.get(f"{API}/coach/wizards/deployer").json()
-    assert [s["id"] for s in guide["steps"]] == ["besoin", "prerequis", "complements", "plan", "approbation",
-                                               "execution"]
+    assert [s["id"] for s in guide["steps"]] == [
+        "besoin",
+        "prerequis",
+        "complements",
+        "plan",
+        "approbation",
+        "execution",
+    ]

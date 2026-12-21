@@ -22,7 +22,7 @@ from ..apps import observe
 from ..db import Conn
 from ..identity.authz import Principal
 from ..resolver import containers
-from .checks import EXECUTION_SIMULATED, REASON_PREFIX
+from .checks import EXECUTION_SIMULATED, REASON_PREFIX, approval_rule, local_time
 
 FINAL = {
     "verified": ("Réussi, service vérifié", "ok"),
@@ -173,7 +173,7 @@ def build(conn: Conn, principal: Principal, change: dict[str, Any], release: dic
             "Instantané avant modification",
             "done" if snapshot else "skipped",
             f"Rendu de la version {previous['app_version'] if previous else '?'} en service figé le "
-            f"{_iso(release['created_at'])}."
+            f"{local_time(release['created_at'], None)}."
             if snapshot
             else "Rien n'était en service : sans objet.",
         )
@@ -355,10 +355,6 @@ def build(conn: Conn, principal: Principal, change: dict[str, Any], release: dic
             else {"label": "Rien n'était en service : aucun instantané nécessaire", "at": None, "digest": None}
         ),
         "window": window,
-        "approval_rule": (
-            "Une seule approbation humaine, par une autre personne que le demandeur (production)."
-            if is_prod or env["requires_distinct_approver"]
-            else "Une seule approbation humaine ; hors production, le demandeur peut approuver s'il en a le rôle."
-        ),
+        "approval_rule": approval_rule(bool(env["requires_distinct_approver"]), is_prod),
         "execution": {"steps": steps, "final": final, "rollback": rollback},
     }

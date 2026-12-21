@@ -45,6 +45,7 @@ export function navGroups(c: Capabilities): NavGroup[] {
 
   const work: NavItem[] = [
     { to: '/', label: 'Accueil', icon: 'home', blurb: 'Vos actions en attente, vos projets et la santé de la plateforme.' },
+    { to: '/deployer', label: 'Déployer une application', icon: 'deploy', blurb: 'Une phrase pour déployer une application sur une VM existante : prérequis, plan, une seule approbation.' },
     { to: '/tableau-de-bord', label: 'Tableau de bord', icon: 'chart', blurb: 'Santé de vos projets : demandes par étape, services, écarts, mises à jour, gels, délai médian.' },
     { to: '/delais', label: 'Délais', icon: 'clock', blurb: 'Délai de bout en bout des demandes abouties, étape par étape.' },
     { to: '/capacite', label: 'Capacité et coût', icon: 'gauge', blurb: 'Allocation, demandes en attente, coût déclaré et marge de la plateforme.' },

@@ -85,7 +85,7 @@ for (const width of [1440, 390]) {
     test(`opératrice : accueil, projet et objets (${width})`, async ({ page }) => {
       test.setTimeout(240_000)
       await login(page, 'alice')
-      const routes = ['/', '/tableau-de-bord', '/delais', '/capacite', '/mes-notifications', '/dependances']
+      const routes = ['/', '/tableau-de-bord', '/delais', '/capacite', '/mes-notifications', '/dependances', '/deployer']
       for (const p of PROJECT_PAGES) routes.push(`/projets/vitrine${p}`)
       for (const [from, prefix] of [
         ['/projets/vitrine', '/demandes/'],

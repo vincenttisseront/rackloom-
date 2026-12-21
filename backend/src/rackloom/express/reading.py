@@ -111,7 +111,9 @@ LATER_RE = re.compile(
 )
 VERSION_NUM_RE = re.compile(r"\b(?:version|v)\s*(\d{1,4})\b(?![.,]\d)")
 SEMVER_RE = re.compile(r"\b(?:version\s*|v)?(\d+\.\d+(?:\.\d+)?)\b")
-LATEST_RE = re.compile(r"\b(nouvelle|derniere|dernieres|recente|latest|plus recente|a jour)\b")
+LATEST_RE = re.compile(
+    r"\b(?:nouvelle|derniere|plus recente) version\b|\blatest\b|\bversion (?:la plus recente|a jour)\b"
+)
 ALREADY_RE = re.compile(r"\b(deja|existante?|actuelle?|habituelle?|meme|en place|en service|utilisee?)\b")
 CREATE_RE = re.compile(
     r"\b(cree|creer|creation|provisionne\w*|installe\w*|monte\w*)\b.{0,30}\b(vm|machine|serveur|hote)s?\b"
@@ -559,8 +561,12 @@ def read(text: str, catalog: dict[str, Any], selection: dict[str, Any] | None = 
     # Source : le dépôt déclaré dans le dossier de dépôts du projet pour cette application.
     repos = [r for r in (project["repos"] if project else []) if app and r["app"] == app["slug"]]
     if repos:
-        cited = [r for r in repos if normalize(r["full_name"]) in norm
-                 or (app is not None and r["name"] != app["slug"] and normalize(r["name"]) in norm)]
+        cited = [
+            r
+            for r in repos
+            if normalize(r["full_name"]) in norm
+            or (app is not None and r["name"] != app["slug"] and normalize(r["name"]) in norm)
+        ]
         repo = cited[0] if len(cited) == 1 else repos[0]
         fields["source"] = _field(
             "source",

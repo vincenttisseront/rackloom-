@@ -13,6 +13,7 @@ import re
 from datetime import datetime
 from typing import Any
 from uuid import UUID
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from .. import apps as apps_mod
 from .. import audit, clock, drift, fleet, projects, workflow
@@ -92,6 +93,33 @@ def _check(
 
 def _iso(value: datetime | None) -> str | None:
     return value.isoformat(timespec="seconds") if value else None
+
+
+def local_time(value: datetime | str | None, tz: str | None) -> str:
+    """Date et heure lisibles, dans le fuseau de l'environnement."""
+    if value is None:
+        return "—"
+    at = datetime.fromisoformat(value.replace("Z", "+00:00")) if isinstance(value, str) else value
+    try:
+        zone = ZoneInfo(tz or "Europe/Paris")
+    except (ZoneInfoNotFoundError, ValueError):
+        zone = ZoneInfo("Europe/Paris")
+    return at.astimezone(zone).strftime("%d/%m/%Y à %H:%M") + f" ({zone.key})"
+
+
+def approval_rule(distinct: bool, production: bool) -> str:
+    """Règle d'approbation en vigueur, telle que le serveur l'applique : une seule approbation humaine."""
+    if production:
+        return "Une seule approbation humaine, par une autre personne que le demandeur (production)."
+    if distinct:
+        return (
+            "Une seule approbation humaine, par une autre personne que le demandeur : la politique de cet "
+            "environnement l'exige."
+        )
+    return (
+        "Une seule approbation humaine ; hors production, le demandeur peut approuver lui-même s'il a le rôle "
+        "approbateur."
+    )
 
 
 def catalog(conn: Conn, principal: Principal) -> dict[str, Any]:
@@ -367,9 +395,9 @@ def evaluate(conn: Conn, principal: Principal, body: Any) -> dict[str, Any]:
             vm_read["status"], "unverified"
         )
         detail = (
-            f"Lecture réelle du {vm_read['read_at']} : conforme."
+            f"Lecture réelle du {local_time(vm_read['read_at'], None)} : conforme."
             if status == "validated"
-            else f"Écart observé sur la VM le {vm_read['read_at']}."
+            else f"Écart observé sur la VM le {local_time(vm_read['read_at'], None)}."
             if status == "to_confirm"
             else f"{vm_read['status_label']} : {vm_read['reason']}."
         )
@@ -460,7 +488,8 @@ def evaluate(conn: Conn, principal: Principal, body: Any) -> dict[str, Any]:
                         f"La version {running['app_version']} en service sera remplacée par la version "
                         f"{version_row['version']}."
                         if not same
-                        else f"La version {running['app_version']} est déjà en service : la livraison ne changerait rien."
+                        else f"La version {running['app_version']} est déjà en service : "
+                        "la livraison ne changerait rien."
                     )
                     + (" Confirmé." if ok else ""),
                     next_label=None if ok else "Confirmer le remplacement",
@@ -568,7 +597,7 @@ def evaluate(conn: Conn, principal: Principal, body: Any) -> dict[str, Any]:
             cal = calendars.writable(conn, env["id"], not_before or clock.now())
             detail = (
                 "Fenêtre ouverte" if cal["ok"] else cal["reason"]
-            ) + f" ; démarrage au plus tôt le {_iso(start)} ({tz}), après l'approbation."
+            ) + f" ; démarrage au plus tôt le {local_time(start, tz)}, après l'approbation."
             checks.append(_check("window", "Fenêtre de changement", "validated", detail))
         frozen = freezes.active(conn, env["id"])
         checks.append(
@@ -587,11 +616,7 @@ def evaluate(conn: Conn, principal: Principal, body: Any) -> dict[str, Any]:
     distinct = True
     if project is not None and env is not None:
         approvers, distinct = _approvers(conn, project["id"], env, principal.user_id)
-        rule = (
-            "En production, l'approbateur est une autre personne que vous."
-            if distinct
-            else "Hors production, vous pouvez approuver vous-même si vous avez le rôle approbateur."
-        )
+        rule = approval_rule(distinct, is_prod)
         checks.append(
             _check(
                 "approver",
@@ -872,12 +897,7 @@ def _plan(
         "controls": controls,
         "limitations": limitations,
         "approvers": approvers,
-        "approval_rule": (
-            "Une seule approbation humaine, par une autre personne que vous (production)."
-            if distinct
-            else "Une seule approbation humaine ; hors production, vous pouvez "
-            "approuver vous-même si vous avez le rôle approbateur."
-        ),
+        "approval_rule": approval_rule(distinct, bool(env["is_production"] or env["kind"] == "prod")),
         "window": window,
         "rollback": rollback,
         "origins": origins,

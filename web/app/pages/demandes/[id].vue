@@ -338,6 +338,10 @@ async function syncItsm() {
       </dl>
     </section>
 
+    <!-- Parcours « Déployer une application » : le déploiement présenté à l'approbateur, puis son exécution
+         et ce qui a réellement été vérifié. Lecture seule : les actions restent celles de la page. -->
+    <DeploymentBrief v-if="change.deployment_brief" :brief="change.deployment_brief" />
+
     <!-- T08 : la décision d'approbation, visible en permanence. Lecture seule : décider reste « Votre décision ». -->
     <section v-if="change.decisions" class="decisions" aria-labelledby="decisions-title" data-testid="decisions">
       <h2 id="decisions-title">Décision d'approbation</h2>

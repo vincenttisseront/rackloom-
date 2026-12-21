@@ -13,6 +13,7 @@ const PATHS: Record<string, (p: string | null, key: string) => string> = {
   demande: p => `/projets/${p}/nouvelle`,
   awx_import: () => '/admin/import-awx',
   ci_issuer: () => '/admin/ci',
+  deployer: () => '/deployer',
 }
 onMounted(async () => {
   try {
@@ -33,7 +34,7 @@ onMounted(async () => {
         <tbody>
           <tr v-for="d in drafts" :key="`${d.wizard}-${d.project}-${d.key}`" :data-testid="`draft-${d.wizard}`">
             <th scope="row">{{ d.wizard_label }}<div v-if="d.title" class="small muted">{{ d.title }}</div></th>
-            <td>{{ d.project_name || 'Administration' }}</td>
+            <td>{{ d.project_name || (d.wizard === 'deployer' ? '—' : 'Administration') }}</td>
             <td class="small">{{ dateTime(d.updated_at) }}<span v-if="d.device" class="muted"> · {{ d.device }}</span></td>
             <td><NuxtLink class="button small-btn" :to="PATHS[d.wizard]!(d.project, d.key)">Reprendre</NuxtLink></td>
           </tr>
