@@ -120,6 +120,14 @@ forbidden_modules = ["rackloom.executions", "rackloom.approvals", "rackloom.work
 allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
+name = "parcours express : lit et ouvre une demande ordinaire, n'approuve, n'exécute ni ne lit de secret"
+type = "forbidden"
+source_modules = ["rackloom.express"]
+forbidden_modules = ["rackloom.approvals", "rackloom.worker", "rackloom.executions", "rackloom.secrets",
+                     "rackloom.connectors"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
 name = "planification : retarde ou ouvre des demandes, n'approuve ni n'exécute"
 type = "forbidden"
 source_modules = ["rackloom.scheduling"]

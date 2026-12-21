@@ -165,6 +165,9 @@ def _require(conn: Conn, principal: Principal, wizard: str, project_ref: Any) ->
         if not isinstance(project_ref, str) or not project_ref:
             raise ApiError(422, "missing_field", "projet attendu", field="/project")
         return projects.get_project(conn, principal, project_ref)
+    if w["scope"] == "self":
+        # Le projet n'est pas encore connu au début du parcours : le brouillon reste à la personne seule.
+        return None
     if w["scope"] == "admin" and not principal.is_platform_admin:
         raise forbidden("rôle administrateur de plateforme requis")
     if w["scope"] == "author" and not principal.has_role("template_author"):

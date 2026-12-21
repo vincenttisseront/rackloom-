@@ -392,8 +392,22 @@ def _ip_refused(value: Any, ctx: dict[str, Any]) -> dict[str, Any]:
     return _text(200)(value, ctx)
 
 
+def _deploy_sentence(value: Any, ctx: dict[str, Any]) -> dict[str, Any]:
+    """Phrase du parcours « Déployer une application » : du besoin seulement, jamais de valeur technique."""
+    from ..express.reading import scan
+
+    if isinstance(value, str):
+        found = scan(value)
+        if found["secret"]:
+            return _bad("technical_value", "un secret ne s’écrit jamais dans une demande")
+        if found["technical"]:
+            return _bad("technical_value", "valeur technique : Rackloom retrouve la cible et la version lui-même")
+    return _text(500)(value, ctx)
+
+
 _CTX = CONTEXT_FIELDS
 KINDS: dict[str, Any] = {
+    "deploy_sentence": _deploy_sentence,
     "text80": _text(80),
     "text120": _text(120),
     "text500": _text(500),

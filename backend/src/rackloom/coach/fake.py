@@ -570,6 +570,41 @@ def turn(wizard: str, step: str, values: dict[str, Any], observed: list[str], sc
             }[wizard]
         )
 
+    elif wizard == "deployer":
+        text = str(v.get("request_text") or "")
+        if step == "besoin":
+            tips.append(
+                "Nommez l'application, l'environnement et la VM déjà utilisée, en mots de métier : Rackloom retrouve "
+                "lui-même la version et la cible dans ses sources vérifiées. Aucun secret ni aucune adresse."
+            )
+            if text and not any(w in text.lower() for w in ("dev", "test", "recette", "staging", "préprod", "prod")):
+                questions.append("Dans quel environnement faut-il déployer : développement, recette, préproduction ?")
+            if text and not any(w in text.lower() for w in ("maintenant", "dès", "ce soir", "demain", "lundi")):
+                questions.append("Quand souhaitez-vous la mise en service : dès l'approbation ou à une heure précise ?")
+        elif step == "prerequis":
+            tips.append(
+                "Un contrôle « Non vérifié », « Non disponible » ou « Simulé » est une limitation affichée, pas un "
+                "succès ; un contrôle « Bloquant » ou « À compléter » empêche l'envoi. Enregistrez le brouillon si "
+                "vous devez attendre."
+            )
+        elif step == "complements":
+            tips.append(
+                "Choisissez parmi les options proposées : elles viennent des objets du projet. Quand plusieurs VM "
+                "correspondent, c'est à vous de choisir."
+            )
+        elif step == "plan":
+            tips.append(
+                "Relisez ce qui change et ce qui reste inchangé : la VM elle-même n'est pas modifiée. Une exécution "
+                "simulée se terminera en « Terminé (simulé) »."
+            )
+        elif step == "approbation":
+            tips.append("Une seule approbation humaine suffit ; l'assistant n'approuve rien.")
+        else:
+            tips.append(
+                "« Réussi, service vérifié » exige une lecture réelle du service après la livraison ; sans elle, "
+                "le résultat reste « vérification incomplète » ou « simulé »."
+            )
+
     elif wizard == "qualite":
         tips.append(
             "Seuls des comptes figurent ici : aucune saisie ni aucun conseil. Un refus du serveur est une protection "
