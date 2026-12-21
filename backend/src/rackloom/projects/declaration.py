@@ -42,7 +42,7 @@ SLUG_RE = re.compile(r"^[a-z][a-z0-9-]{1,40}$")
 POLICY_STANDARD = {
     "explicit_request": False,
     "lifetime": {"required": True, "max_days": 30},
-    "approval": {"required": True, "distinct_approver": True},
+    "approval": {"required": True, "distinct_approver": False},
 }
 POLICY_PRODUCTION = {
     "explicit_request": True,
@@ -348,8 +348,9 @@ def _grant_referent(
 def _add_environment(conn: Conn, principal: Principal, project_id: UUID, e: dict[str, Any]) -> None:
     env = conn.execute(
         "INSERT INTO environments (id, project_id, slug, name, kind, is_production, requires_distinct_approver, "
-        "plan_ttl_seconds) VALUES (%s, %s, %s, %s, %s, %s, true, %s) RETURNING *",
-        (uuid7(), project_id, e["slug"], e["name"], e["kind"], e["production"], PLAN_TTL[e["production"]]),
+        "plan_ttl_seconds) VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING *",
+        (uuid7(), project_id, e["slug"], e["name"], e["kind"], e["production"], e["production"],
+         PLAN_TTL[e["production"]]),
     ).fetchone()
     assert env is not None
     policy = POLICY_PRODUCTION if e["production"] else POLICY_STANDARD

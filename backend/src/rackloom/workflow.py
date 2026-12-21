@@ -141,9 +141,10 @@ def _change_actions(conn: Conn, principal: Principal, change: dict[str, Any], no
             (change["id"], plan["version_no"]),
         ).fetchone()
         env = conn.execute("SELECT * FROM environments WHERE id = %s", (change["environment_id"],)).fetchone()
-        if author and author["created_by"] == principal.user_id:
+        distinct = bool(env and (env["requires_distinct_approver"] or env["is_production"] or env["kind"] == "prod"))
+        if distinct and author and author["created_by"] == principal.user_id:
             reason = Forbidden("vous ne pouvez pas approuver une version que vous avez rédigée")
-        elif env and env["requires_distinct_approver"] and change["created_by"] == principal.user_id:
+        elif distinct and change["created_by"] == principal.user_id:
             reason = Forbidden("l'approbateur doit être distinct du demandeur pour cet environnement")
     out["approve"] = out["reject"] = reason
     frozen = freezes.active(conn, change["environment_id"]) is not None if change["environment_id"] else False
