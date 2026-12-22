@@ -105,6 +105,14 @@ export type ConnexionDemande = {
   "secret_connexion": string;
 };
 
+export type CreationProjetIndisponible = {
+  "libelle": string;
+  "capacite": string;
+  "niveau": string;
+  "niveau_libelle": string;
+  "actions_offertes"?: Array<ActionOfferte>;
+};
+
 export type DemonstrationDemande = {
   "secret_connexion"?: string | null;
 };
@@ -200,6 +208,28 @@ export type PremiersPasEchange = {
 
 export type PreuveDemande = {
   "secret_connexion"?: string | null;
+};
+
+export type ProjetVisible = {
+  "identite_lisible": string;
+  "libelle": string;
+};
+
+export type ProjetsListeEchange = {
+  "identite_lisible": string;
+  "etat": string;
+  "libelle": string;
+  "message": string | null;
+  "qui_doit_agir": string;
+  "action_suivante": string;
+  "actions_offertes": Array<ActionOfferte>;
+  "projets": Array<ProjetVisible>;
+  "creation": CreationProjetIndisponible;
+  "bandeau_demonstration": BandeauDemonstration | null;
+  "niveau_preuve": string;
+  "aucun_ecran_ne_dit_prete": boolean;
+  "demonstration_active": boolean;
+  "badge_simule"?: BadgeSimule | null;
 };
 
 export type RoleAttribuable = {

@@ -15,6 +15,7 @@ export function ecranDepuisDestination(destination: string | undefined, etat?: s
 
 export function ecranDepuisAction(cle: string): string | undefined {
   if (cle === "ouvrir_premiers_pas") return "premiers-pas";
+  if (cle === "ouvrir_projets") return "projets";
   if (cle === "consulter_journal") return "journal";
   if (cle === "creer_compte" || cle === "attribuer_role" || cle === "retirer_role") return "comptes";
   if (cle === "voir_detail") return "journal";

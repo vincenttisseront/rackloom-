@@ -70,6 +70,7 @@ describe("réponses figées I01", () => {
       magasin.listerComptes(),
       magasin.lireJournal({}),
       magasin.lireProjets(),
+      magasin.lireSansRole(),
     ];
     for (const paquet of paquets) {
       for (const texte of textes(paquet)) {
@@ -115,6 +116,41 @@ describe("réponses figées I01", () => {
     expect(ecranDepuisChemin("/")).toBeUndefined();
     expect(cheminDepuisEcran("comptes")).toBe("/comptes");
     expect(cheminDepuisEcran("journal")).toBe("/journal");
+    expect(ecranDepuisChemin("/projets")).toBe("projets");
+    expect(ecranDepuisChemin("/sans-role")).toBe("sans-role");
+  });
+
+  it("lit l'objet Projets sans reprendre Premiers pas", () => {
+    const secrets = secretsDemoEcran();
+    const magasin = new MagasinFige("demo", secrets);
+    magasin.seConnecter({
+      identifiant: "admin@rackloom.demo.invalid",
+      secret: secrets.admin,
+    });
+    const projets = magasin.lireProjets();
+    expect("motif" in projets).toBe(false);
+    if ("motif" in projets) return;
+    const visibles = textes(projets).join("\n");
+    expect(visibles).toContain("Aucun projet n'existe");
+    expect(visibles).toContain("non disponible");
+    expect(projets.identite_lisible).toBe("Projets");
+    expect(projets.libelle).not.toBe("Premiers pas");
+    expect(visibles).not.toContain("Connecter vCenter");
+    expect("etapes" in projets).toBe(false);
+  });
+
+  it("refuse l'écran sans rôle dès qu'un rôle est attribué", () => {
+    const secrets = secretsDemoEcran();
+    const magasin = new MagasinFige("demo", secrets);
+    magasin.seConnecter({
+      identifiant: "admin@rackloom.demo.invalid",
+      secret: secrets.admin,
+    });
+    const refus = magasin.lireSansRole();
+    expect("motif" in refus).toBe(true);
+    if (!("motif" in refus)) return;
+    expect(refus.motif).toBe("L'objet n'existe pas.");
+    expect(JSON.stringify(refus)).not.toContain("Vous n'avez encore aucun rôle");
   });
 
   it("lit le catalogue serveur lorsqu'il est publié", () => {

@@ -9,6 +9,7 @@ import ActionsOffertes from "../composants/ActionsOffertes.vue";
 const emit = defineEmits<{
   action: [action: ActionOfferte];
   bandeau: [visible: boolean, libelle: string];
+  refus: [erreur: ErreurLisible];
 }>();
 
 const objet = ref<ReponseSession | null>(null);
@@ -18,12 +19,12 @@ onMounted(async () => {
   const resultat = await client.lireSansRole();
   if (!resultat.ok) {
     erreur.value = resultat.erreur;
+    objet.value = null;
+    emit("refus", resultat.erreur);
     return;
   }
-  objet.value = {
-    ...resultat.valeur,
-    libelle: resultat.valeur.libelle,
-  };
+  erreur.value = null;
+  objet.value = resultat.valeur;
   emit(
     "bandeau",
     Boolean(resultat.valeur.bandeau?.visible),
@@ -37,6 +38,7 @@ onMounted(async () => {
     <PanneauErreur :erreur="erreur" />
     <template v-if="objet">
       <EnTeteObjet :objet="objet" />
+      <p>{{ objet.message_sans_role ?? objet.libelle }}</p>
       <p>{{ objet.action_suivante }}</p>
       <ActionsOffertes :actions="objet.actions_offertes ?? []" @choisir="(a) => emit('action', a)" />
     </template>

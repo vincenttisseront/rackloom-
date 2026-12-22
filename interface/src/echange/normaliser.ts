@@ -4,7 +4,9 @@ import { ecranDepuisDestination } from "./navigation";
 type Brut = Record<string, unknown>;
 
 function bandeauDepuis(brut: Brut): Bandeau | null {
-  const source = (brut.bandeau_demonstration ?? brut.bandeau) as Bandeau | null | undefined;
+  const source = (
+    "bandeau_demonstration" in brut ? brut.bandeau_demonstration : brut.bandeau
+  ) as Bandeau | null | undefined;
   if (!source || !source.visible) return null;
   return { visible: true, libelle: source.libelle };
 }
@@ -42,6 +44,7 @@ export function normaliserAccueil(brut: Brut): ReponseAccueil {
       etat,
     ),
     bandeau: bandeauDepuis(brut),
+    bandeau_demonstration: bandeauDepuis(brut),
     sso: capaciteDepuis(brut.sso),
     annuaire: capaciteDepuis(brut.annuaire),
     champs: brut.champs as ReponseAccueil["champs"],
@@ -67,22 +70,31 @@ export function normaliserSession(brut: Brut): ReponseSession {
   return {
     identite_lisible: String(brut.identite_lisible ?? personne.nom_affiche ?? ""),
     etat: String(brut.etat ?? ""),
-    libelle: String(brut.message_sans_role ?? brut.message ?? brut.libelle ?? ""),
+    libelle: String(brut.libelle ?? brut.message_sans_role ?? brut.message ?? ""),
     qui_doit_agir: String(brut.qui_doit_agir ?? ""),
     action_suivante: String(brut.action_suivante ?? ""),
     actions_offertes: (brut.actions_offertes as ReponseSession["actions_offertes"]) ?? [],
     destination,
     bandeau: bandeauDepuis(brut),
+    bandeau_demonstration: bandeauDepuis(brut),
     navigation: (brut.actions_offertes as ReponseSession["navigation"]) ?? [],
     personne: personne.nom_affiche
       ? { nom_affiche: personne.nom_affiche, roles_libelles: roles }
       : undefined,
     niveau_preuve: typeof brut.niveau_preuve === "string" ? brut.niveau_preuve : undefined,
     champ_preuve: brut.champ_preuve as ReponseSession["champ_preuve"],
-    message_sans_role: typeof brut.message_sans_role === "string" ? brut.message_sans_role : undefined,
+    message_sans_role:
+      typeof brut.message_sans_role === "string"
+        ? brut.message_sans_role
+        : typeof brut.message === "string"
+          ? brut.message
+          : undefined,
   } as ReponseSession;
 }
 
-export function normaliserBandeauObjet<T extends Brut>(brut: T): T & { bandeau: Bandeau | null } {
-  return { ...brut, bandeau: bandeauDepuis(brut) };
+export function normaliserBandeauObjet<T extends Brut>(
+  brut: T,
+): T & { bandeau: Bandeau | null; bandeau_demonstration: Bandeau | null } {
+  const bandeau = bandeauDepuis(brut);
+  return { ...brut, bandeau, bandeau_demonstration: bandeau };
 }

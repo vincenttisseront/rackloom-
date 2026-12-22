@@ -4,10 +4,13 @@ export type {
   BadgeSimule,
   BandeauDemonstration,
   ConnexionDemande,
+  CreationProjetIndisponible,
   ErreurEchange,
   JournalEchange,
   PersonneVisible,
   PremiersPasEchange,
+  ProjetVisible,
+  ProjetsListeEchange,
   RoleDemande,
   SessionEchange,
 } from "./types.gen";
@@ -53,6 +56,7 @@ export type ObjetVisible = {
   niveau_preuve?: string;
   badge_simule?: { visible: boolean; libelle: string } | null;
   bandeau?: Bandeau | null;
+  bandeau_demonstration?: Bandeau | null;
   navigation?: ActionOfferte[];
 };
 
@@ -127,6 +131,19 @@ export type ReponseSession = ObjetVisible & {
 
 export type ReponsePremiersPas = ObjetVisible & {
   etapes: EtapePremiersPas[];
+  aucun_ecran_ne_dit_prete?: boolean;
+};
+
+export type ReponseProjets = ObjetVisible & {
+  message?: string | null;
+  projets: { identite_lisible: string; libelle: string }[];
+  creation: {
+    libelle: string;
+    capacite: string;
+    niveau: string;
+    niveau_libelle: string;
+    actions_offertes?: ActionOfferte[];
+  };
   aucun_ecran_ne_dit_prete?: boolean;
 };
 

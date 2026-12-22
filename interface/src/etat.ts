@@ -16,8 +16,8 @@ export const sessionVue = reactive({
   erreur: null as ErreurLisible | null,
 });
 
-export function appliquerBandeau(bandeau?: Bandeau): void {
-  if (bandeau) sessionVue.bandeau = bandeau;
+export function appliquerBandeau(bandeau?: Bandeau | null): void {
+  sessionVue.bandeau = bandeau?.visible ? bandeau : { visible: false, libelle: "" };
 }
 
 export function appliquerSession(session: ReponseSession): void {
@@ -29,7 +29,7 @@ export function appliquerSession(session: ReponseSession): void {
   sessionVue.action_suivante = session.action_suivante;
   sessionVue.actions = session.actions_offertes ?? [];
   sessionVue.navigation = session.navigation ?? [];
-  if (session.bandeau) sessionVue.bandeau = session.bandeau;
+  appliquerBandeau(session.bandeau_demonstration ?? session.bandeau ?? null);
   sessionVue.personneNom = session.personne?.nom_affiche ?? "";
   sessionVue.roles = session.personne?.roles_libelles ?? [];
   sessionVue.erreur = null;

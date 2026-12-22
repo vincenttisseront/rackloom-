@@ -14,6 +14,7 @@ import type {
   ReponseComptes,
   ReponseJournal,
   ReponsePremiersPas,
+  ReponseProjets,
   ReponseSession,
 } from "../types";
 
@@ -621,39 +622,47 @@ export class MagasinFige {
     return this.changerDemo(false, secret);
   }
 
-  lireProjets(): ReponsePremiersPas | ErreurLisible {
+  lireSansRole(): ReponseSession | ErreurLisible {
+    const session = this.lireSession();
+    if ("motif" in session) return session;
+    const compte = this.compteSession();
+    if (!compte || compte.roles.length > 0) {
+      return this.erreur("L'objet n'existe pas.", "La personne", "Revenir à un écran de votre périmètre.");
+    }
+    return {
+      ...session,
+      etat: "sans_role",
+      libelle: "Sans rôle",
+      message_sans_role:
+        "Vous n'avez encore aucun rôle. Vous ne voyez aucune donnée de projet. Adressez-vous à un administrateur de plateforme.",
+    };
+  }
+
+  lireProjets(): ReponseProjets | ErreurLisible {
     const compte = this.exigerSession();
     if ("motif" in compte) return compte;
     if (!compte.roles.includes("administrateur")) {
-      return this.erreur("L’objet n’existe pas.", "La personne", "Revenir à un écran de son périmètre.");
+      return this.erreur("L'objet n'existe pas.", "La personne", "Revenir à un écran de votre périmètre.");
     }
     return {
       identite_lisible: "Projets",
       etat: "vide",
-      libelle: "Aucun projet n’existe",
-      qui_doit_agir: "L’administrateur",
-      action_suivante: "Lire Premiers pas",
+      libelle: "Aucun projet n'existe",
+      message: "Aucun projet n'existe",
+      qui_doit_agir: "Administrateur de plateforme",
+      action_suivante: "Lire que la création de projet est non disponible",
       actions_offertes: this.actionsAdmin(compte),
       navigation: this.navigationPour(compte),
       bandeau: bandeau(this.demo),
       aucun_ecran_ne_dit_prete: true,
-      etapes: [
-        {
-          identite_lisible: "Créer un premier projet",
-          libelle: "Créer un premier projet",
-          niveau_libelle: "Aucun projet n’existe",
-          obligatoire: true,
-          mention: "non disponible",
-          actions_offertes: [],
-          capacites: [
-            {
-              identifiant: "projet",
-              libelle: "Créer un premier projet",
-              niveau_libelle: "non disponible",
-            },
-          ],
-        },
-      ],
+      projets: [],
+      creation: {
+        libelle: "Créer un premier projet",
+        capacite: "non disponible",
+        niveau: "non disponible",
+        niveau_libelle: "non disponible",
+        actions_offertes: [],
+      },
     };
   }
 

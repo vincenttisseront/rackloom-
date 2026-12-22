@@ -8,6 +8,7 @@ import type {
   ReponseComptes,
   ReponseJournal,
   ReponsePremiersPas,
+  ReponseProjets,
   ReponseSession,
 } from "./types";
 
@@ -23,6 +24,7 @@ const operationsLive: Record<string, { methode: string; chemin: string }> = {
   lire_session: { methode: "GET", chemin: "/api/session" },
   lire_sans_role: { methode: "GET", chemin: "/api/sans-role" },
   lire_premiers_pas: { methode: "GET", chemin: "/api/premiers-pas" },
+  lire_projets: { methode: "GET", chemin: "/api/projets" },
   lister_comptes: { methode: "GET", chemin: "/api/comptes" },
   lire_compte: { methode: "GET", chemin: "/api/comptes/{reference}" },
   creer_compte: { methode: "POST", chemin: "/api/comptes" },
@@ -257,8 +259,30 @@ export const client = {
     if (!resultat.ok) return resultat;
     return this.lireSession();
   },
-  async lireProjets() {
-    return this.lirePremiersPas();
+  async lireProjets(): Promise<ResultatEchange<ReponseProjets>> {
+    const resultat = await appelServeur<Record<string, unknown>>("lire_projets");
+    if (!resultat.ok) return resultat;
+    return {
+      ok: true,
+      valeur: normaliserBandeauObjet(resultat.valeur) as unknown as ReponseProjets,
+    };
+  },
+  async lireDemonstration(): Promise<
+    ResultatEchange<{
+      bandeau: ReponseSession["bandeau"];
+      bandeau_demonstration: ReponseSession["bandeau"];
+    }>
+  > {
+    const resultat = await appelServeur<Record<string, unknown>>("lire_demonstration");
+    if (!resultat.ok) return resultat;
+    const valeur = normaliserBandeauObjet(resultat.valeur);
+    return {
+      ok: true,
+      valeur: {
+        bandeau: valeur.bandeau,
+        bandeau_demonstration: valeur.bandeau_demonstration,
+      },
+    };
   },
   async lireCatalogue() {
     return appelServeur<Record<string, unknown>>("lire_catalogue");

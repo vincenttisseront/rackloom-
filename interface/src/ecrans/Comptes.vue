@@ -77,6 +77,7 @@ async function charger(): Promise<void> {
   if (resultat.ok === false) {
     erreur.value = resultat.erreur;
     liste.value = null;
+    fiche.value = null;
     return;
   }
   if (!actionEnCours.value) {

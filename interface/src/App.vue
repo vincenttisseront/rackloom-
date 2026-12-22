@@ -28,17 +28,39 @@ const actionDemo = ref<ActionOfferte | null>(null);
 const generationEcran = ref(0);
 
 const montrerSansRole = computed(
-  () =>
-    Boolean(session.value) &&
-    (ecran.value === "sans-role" || session.value?.destination === "sans-role"),
+  () => Boolean(session.value) && session.value?.destination === "sans-role",
 );
 
 function appliquerBandeau(source: BandeauVisible | null | undefined): void {
   bandeau.value = source?.visible ? { visible: true, libelle: source.libelle } : null;
 }
 
-function majBandeau(visible: boolean, libelle: string): void {
-  appliquerBandeau(visible ? { visible, libelle } : null);
+async function relireEtatBandeau(): Promise<void> {
+  if (session.value) {
+    const sessionLue = await client.lireSession();
+    if (sessionLue.ok) {
+      session.value = sessionLue.valeur;
+      appliquerBandeau(sessionLue.valeur.bandeau_demonstration ?? sessionLue.valeur.bandeau ?? null);
+      return;
+    }
+  }
+  const demonstration = await client.lireDemonstration();
+  if (demonstration.ok) {
+    appliquerBandeau(
+      demonstration.valeur.bandeau_demonstration ?? demonstration.valeur.bandeau ?? null,
+    );
+    return;
+  }
+  if (!session.value) {
+    const accueilLu = await client.lireAccueil();
+    if (accueilLu.ok) {
+      appliquerBandeau(accueilLu.valeur.bandeau_demonstration ?? accueilLu.valeur.bandeau ?? null);
+    }
+  }
+}
+
+async function majBandeau(_visible?: boolean, _libelle?: string): Promise<void> {
+  await relireEtatBandeau();
 }
 
 function poserChemin(ecranCible: string): void {
@@ -60,7 +82,7 @@ function appliquerSession(
   honorerChemin = false,
 ): void {
   session.value = valeur;
-  appliquerBandeau(valeur.bandeau);
+  appliquerBandeau(valeur.bandeau_demonstration ?? valeur.bandeau ?? null);
   if (honorerChemin) appliquerEcranSession(destination);
   else ecran.value = ecranDepuisDestination(destination || valeur.destination, valeur.etat);
   generationEcran.value += 1;
@@ -68,7 +90,7 @@ function appliquerSession(
 
 function appliquerAccueil(valeur: ReponseAccueil): void {
   accueil.value = valeur;
-  appliquerBandeau(valeur.bandeau);
+  appliquerBandeau(valeur.bandeau_demonstration ?? valeur.bandeau ?? null);
   const destination = ecranDepuisDestination(valeur.destination, valeur.etat);
   session.value = null;
   ecran.value = destination === "amorcage" ? "amorcage" : "connexion";
@@ -162,7 +184,16 @@ async function confirmerDemo(): Promise<void> {
   }
   erreur.value = null;
   actionDemo.value = null;
-  await chargerSession();
+  await relireEtatBandeau();
+  generationEcran.value += 1;
+}
+
+function apresRefusSansRole(refus: ErreurLisible): void {
+  erreur.value = refus;
+  const destination = session.value?.destination;
+  if (!destination) return;
+  const cible = ecranDepuisDestination(destination, session.value?.etat);
+  if (cible !== "sans-role") naviguer(cible);
 }
 
 function naviguer(destination: string): void {
@@ -237,10 +268,11 @@ onUnmounted(() => {
         @bandeau="majBandeau"
       />
       <SansRole
-        v-else-if="montrerSansRole && ecran === 'sans-role'"
+        v-else-if="ecran === 'sans-role'"
         :key="generationEcran"
         @action="traiterAction"
         @bandeau="majBandeau"
+        @refus="apresRefusSansRole"
       />
       <Projets
         v-else-if="ecran === 'projets'"
@@ -254,6 +286,7 @@ onUnmounted(() => {
         :key="`sans-role-${generationEcran}`"
         @action="traiterAction"
         @bandeau="majBandeau"
+        @refus="apresRefusSansRole"
       />
       <section v-if="actionDemo" class="carte preuve">
         <p>{{ actionDemo.libelle }}</p>
