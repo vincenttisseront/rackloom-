@@ -273,6 +273,7 @@ export type SessionEchange = {
   "qui_doit_agir": string;
   "action_suivante": string;
   "destination": string;
+  "texte_attente"?: string | null;
   "actions_offertes": Array<ActionOfferte>;
   "message_sans_role": string | null;
   "bandeau_demonstration": BandeauDemonstration | null;

@@ -118,6 +118,8 @@ describe("réponses figées I01", () => {
     expect(cheminDepuisEcran("journal")).toBe("/journal");
     expect(ecranDepuisChemin("/projets")).toBe("projets");
     expect(ecranDepuisChemin("/sans-role")).toBe("sans-role");
+    expect(ecranDepuisChemin("/role-projet")).toBe("role-projet");
+    expect(cheminDepuisEcran("role-projet")).toBe("/role-projet");
   });
 
   it("lit l'objet Projets sans reprendre Premiers pas", () => {

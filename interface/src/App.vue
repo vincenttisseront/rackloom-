@@ -17,6 +17,7 @@ import Comptes from "./ecrans/Comptes.vue";
 import Journal from "./ecrans/Journal.vue";
 import SansRole from "./ecrans/SansRole.vue";
 import Projets from "./ecrans/Projets.vue";
+import RoleProjet from "./ecrans/RoleProjet.vue";
 
 const accueil = ref<ReponseAccueil | null>(null);
 const session = ref<ReponseSession | null>(null);
@@ -276,6 +277,11 @@ onUnmounted(() => {
         :key="generationEcran"
         @naviguer="naviguer"
         @action="traiterAction"
+        @bandeau="majBandeau"
+      />
+      <RoleProjet
+        v-else-if="ecran === 'role-projet'"
+        :key="generationEcran"
         @bandeau="majBandeau"
       />
       <section v-if="actionDemo" class="carte preuve">

@@ -10,6 +10,7 @@ export function ecranDepuisDestination(destination: string | undefined, etat?: s
   if (valeur === "sans-role" || valeur === "Sans rôle") return "sans-role";
   if (valeur === "comptes" || valeur === "Comptes") return "comptes";
   if (valeur === "projets" || valeur === "Projets") return "projets";
+  if (valeur === "role_projet" || valeur === "role-projet") return "role-projet";
   return valeur || "connexion";
 }
 
@@ -28,6 +29,7 @@ const ECRANS_CHEMIN: Record<string, string> = {
   "/journal": "journal",
   "/sans-role": "sans-role",
   "/projets": "projets",
+  "/role-projet": "role-projet",
 };
 
 export function ecranDepuisChemin(chemin: string): string | undefined {
@@ -41,5 +43,6 @@ export function cheminDepuisEcran(ecran: string): string {
   if (ecran === "journal") return "/journal";
   if (ecran === "sans-role") return "/sans-role";
   if (ecran === "projets") return "/projets";
+  if (ecran === "role-projet") return "/role-projet";
   return "/";
 }

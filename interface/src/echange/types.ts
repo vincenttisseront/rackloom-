@@ -133,6 +133,7 @@ export type ReponseSession = ObjetVisible & {
   };
   champ_preuve?: ChampSaisie;
   message_sans_role?: string | null;
+  texte_attente?: string | null;
   jeton_csrf?: string;
 };
 

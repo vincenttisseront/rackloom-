@@ -89,6 +89,12 @@ export function normaliserSession(brut: Brut): ReponseSession {
         : typeof brut.message === "string"
           ? brut.message
           : undefined,
+    texte_attente:
+      typeof brut.texte_attente === "string"
+        ? brut.texte_attente
+        : brut.texte_attente === null
+          ? null
+          : undefined,
   } as ReponseSession;
 }
 
