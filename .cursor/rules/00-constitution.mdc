@@ -1,0 +1,54 @@
+---
+description: Constitution de Rackloom. S'applique à toute tâche, pour tout agent.
+alwaysApply: true
+---
+
+# Constitution de Rackloom
+
+Rackloom permet à des équipes de demander et de livrer de l'infrastructure, en commençant par le déploiement d'une application issue d'un dépôt GitHub sur une machine virtuelle existante. L'IA aide à formuler le besoin, mais elle n'a jamais la main sur l'infrastructure.
+
+Une tâche qui contredit ce texte doit être signalée avant d'être exécutée.
+
+## Principes non négociables
+
+1. L'utilisateur décrit un résultat. Rackloom construit, vérifie et explique le chemin pour y parvenir.
+2. L'IA ne produit que du besoin métier, sous forme de brouillon. Elle ne produit jamais de valeur technique (adresse, chemin, secret, identifiant, nom de machine non retrouvé dans une source vérifiée) et ne décide jamais.
+3. Toute suggestion de l'IA est revalidée par le serveur et confirmée par un humain avant d'être retenue.
+4. L'application fonctionne entièrement sans IA. L'IA accélère le parcours, mais n'en est pas une condition.
+5. Chaque domaine a un seul chemin d'écriture, contrôlé par Rackloom. Aucun autre acteur (IA, CI, utilisateur) n'écrit directement sur l'infrastructure.
+6. Toute modification de l'infrastructure est précédée d'un instantané de l'état en place.
+7. Une simulation à blanc est proposée avant exécution lorsque le domaine le permet. Une simulation ne crée, ne réserve et n'approuve rien.
+8. Une seule approbation humaine, par une personne autre que l'auteur de la demande, est requise lorsque l'environnement l'exige (toujours en production). Il n'existe ni second approbateur, ni relecteur, ni circuit configurable.
+9. Tout est audité dans un journal unique, en ajout seul : transitions, décisions, suggestions de l'IA retenues ou écartées, simulations, exécutions, changements de réglages. Aucun secret n'entre au journal.
+10. Les sorties réseau passent par un relais avec une liste de destinations approuvées.
+
+## Honnêteté de l'affichage
+
+- « Succès » n'est affiché que si toutes les étapes ont réellement agi et que le résultat a été vérifié. Sinon, l'état final dit ce qui s'est passé : terminé (vérification incomplète), terminé (simulé), échec, résultat incertain, bloqué avant exécution.
+- Une seule étape simulée rend le résultat final simulé.
+- Une observation a toujours une source, une date et un niveau de preuve. Seule une observation réelle et récente produit « Conforme » ou « Écart ». Les autres s'affichent « Simulé », « Lecture périmée », « Non observé » ou « Observation indisponible ».
+- Une intégration distingue : configurée, joignable, vérifiée, opérationnelle. Une capacité non disponible ou non vérifiée est affichée comme telle partout où elle intervient.
+- Une page ne montre jamais un résultat qui n'appartient pas à l'objet affiché.
+- Une donnée produite par le système n'est jamais présentée comme « saisie par l'humain ».
+- Aucun code interne, identifiant tronqué ou jargon de projet n'est visible par l'utilisateur.
+- Les chiffres de pilotage suivent exactement les règles des pages de détail.
+
+## Règles de construction
+
+- Les actions offertes sont calculées par le serveur. L'interface n'en invente aucune.
+- Chaque état a un libellé lisible défini à un seul endroit.
+- Chaque état d'une demande indique qui doit agir et quelle est l'action suivante.
+- Un parcours est terminé seulement s'il a son écran, sa règle serveur et un test de bout en bout qui va jusqu'au résultat final. Aucun test ne réussit en sautant une étape critique.
+- Les tâches de fond sont testées avec les droits qu'elles auront en production.
+- Ce qui est versionné est immuable : corriger ou revenir en arrière crée une nouvelle version.
+- Rien n'est supprimé : on clôt, on retire ou on remplace, et l'historique reste lisible.
+- Un mode démonstration permet de tout exercer sans infrastructure réelle. Tout ce qu'il produit est marqué « simulé ».
+
+## Vocabulaire (un mot par notion, partout)
+
+Projet, Environnement, Machine, Ressource autorisée, Application, Version, Demande, Nature de la demande, Besoin, Plan de la demande, Approbation, Exécution, Étape, Instantané, Observation, Écart, Journal d'audit.
+Interdits à l'écran : « changement » comme objet, « job », « déploiement » ou « serveur » pour désigner le résultat livré, références internes (ADR, lot, numéros de tâche).
+
+## Méthode
+
+Pour chaque tâche : reformuler l'objectif ; dire ce qui existe et ce qui manque ; poser seulement les questions bloquantes avec une réponse par défaut ; découper en tranches petites, limitées à un domaine ; décrire parcours, règles, états, erreurs, droits, critères d'acceptation, risques de régression ; finir par ce qui est réel vérifié, réel non vérifié ou simulé.
