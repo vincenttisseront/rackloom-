@@ -87,6 +87,8 @@ export type CompteVisible = ObjetVisible & {
   roles?: RoleVisible[];
   roles_libelles?: string[];
   reference: string;
+  champ_preuve?: ChampSaisie | null;
+  roles_attribuables?: { identifiant: string; libelle: string }[];
 };
 
 export type EntreeJournal = ObjetVisible & {

@@ -837,6 +837,14 @@ export class MagasinFige {
       reference: cible.reference,
       niveau_preuve: "réel non vérifié",
       badge_simule: null,
+      champ_preuve: {
+        nom: "secret",
+        libelle: "Secret de connexion",
+        origine_libelle: "manquante",
+        origine_si_saisie_libelle: "saisie par vous",
+        secret: true,
+        obligatoire: true,
+      },
     };
   }
 

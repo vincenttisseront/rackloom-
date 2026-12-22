@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref } from "vue";
 import { client } from "../echange/client";
 import type {
   ActionOfferte,
@@ -21,6 +21,8 @@ const emit = defineEmits<{
   bandeau: [visible: boolean, libelle: string];
 }>();
 
+const CLES_FICHE = new Set(["attribuer_role", "retirer_role", "retirer_compte"]);
+
 const liste = ref<ReponseComptes | null>(null);
 const fiche = ref<CompteVisible | null>(null);
 const erreur = ref<ErreurLisible | null>(null);
@@ -34,14 +36,52 @@ const preuve = ref("");
 const roleChoisi = ref("");
 const actionEnCours = ref<ActionOfferte | null>(null);
 
+let generationListe = 0;
+let generationConfirmation = 0;
+let confirmationAboutie = 0;
+let confirmationEnVol = false;
+
+const champPreuve = computed<ChampSaisie | null>(
+  () => liste.value?.champ_preuve ?? fiche.value?.champ_preuve ?? null,
+);
+
+const rolesAttribuables = computed(
+  () => liste.value?.roles_attribuables ?? fiche.value?.roles_attribuables ?? null,
+);
+
+function actionDeFiche(action: ActionOfferte): ActionOfferte | undefined {
+  const cle = cleAction(action);
+  return (fiche.value?.actions_offertes ?? []).find((item) => cleAction(item) === cle);
+}
+
+function compteOffrant(action: ActionOfferte): CompteVisible | undefined {
+  const cle = cleAction(action);
+  return (liste.value?.comptes ?? []).find((compte) =>
+    (compte.actions_offertes ?? []).some((item) => cleAction(item) === cle),
+  );
+}
+
+function memoriserFiche(valeur: CompteVisible): void {
+  fiche.value = {
+    ...valeur,
+    champ_preuve: valeur.champ_preuve ?? fiche.value?.champ_preuve ?? liste.value?.champ_preuve,
+    roles_attribuables:
+      valeur.roles_attribuables ?? fiche.value?.roles_attribuables ?? liste.value?.roles_attribuables,
+  };
+}
+
 async function charger(): Promise<void> {
+  const generation = ++generationListe;
   const resultat = await client.listerComptes();
+  if (generation !== generationListe) return;
   if (resultat.ok === false) {
     erreur.value = resultat.erreur;
     liste.value = null;
     return;
   }
-  erreur.value = null;
+  if (!actionEnCours.value) {
+    erreur.value = null;
+  }
   liste.value = resultat.valeur;
   if (!roleChoisi.value && resultat.valeur.roles_attribuables?.[0]) {
     roleChoisi.value = resultat.valeur.roles_attribuables[0].identifiant;
@@ -59,7 +99,37 @@ async function ouvrir(compte: CompteVisible): Promise<void> {
     erreur.value = resultat.erreur;
     return;
   }
-  fiche.value = resultat.valeur;
+  if (fiche.value?.reference !== resultat.valeur.reference) {
+    actionEnCours.value = null;
+    generationConfirmation += 1;
+  }
+  memoriserFiche(resultat.valeur);
+}
+
+async function ouvrirFormulairePreuve(action: ActionOfferte): Promise<void> {
+  generationConfirmation += 1;
+  actionEnCours.value = action;
+  preuve.value = "";
+  if (!champPreuve.value && fiche.value) {
+    const resultat = await client.lireCompte(fiche.value.reference);
+    if (resultat.ok) memoriserFiche(resultat.valeur);
+  }
+}
+
+async function atteindreActionCompte(action: ActionOfferte): Promise<void> {
+  const offerte = actionDeFiche(action);
+  if (offerte) {
+    await ouvrirFormulairePreuve(offerte);
+    return;
+  }
+  const candidat = compteOffrant(action);
+  if (!candidat) {
+    if (fiche.value && exigePreuve(action)) await ouvrirFormulairePreuve(action);
+    return;
+  }
+  await ouvrir(candidat);
+  const apresOuverture = actionDeFiche(action);
+  if (apresOuverture) await ouvrirFormulairePreuve(apresOuverture);
 }
 
 async function creer(): Promise<void> {
@@ -76,43 +146,58 @@ async function creer(): Promise<void> {
     return;
   }
   erreur.value = null;
-  fiche.value = resultat.valeur;
+  memoriserFiche(resultat.valeur);
   await charger();
 }
 
 async function confirmerAction(): Promise<void> {
-  if (!fiche.value || !actionEnCours.value) return;
+  if (!fiche.value || !actionEnCours.value || confirmationEnVol) return;
+  const generation = generationConfirmation;
+  const action = actionEnCours.value;
+  const reference = fiche.value.reference;
   const secret = preuve.value;
   preuve.value = "";
+  confirmationEnVol = true;
   let resultat;
-  if (cleAction(actionEnCours.value) === "retirer_compte") {
-    resultat = await client.retirerCompte(fiche.value.reference, secret);
-  } else if (cleAction(actionEnCours.value) === "attribuer_role") {
-    resultat = await client.attribuerRole(fiche.value.reference, roleChoisi.value, secret);
-  } else if (cleAction(actionEnCours.value) === "retirer_role") {
-    resultat = await client.retirerRole(fiche.value.reference, roleChoisi.value, secret);
-  } else {
-    return;
+  try {
+    if (cleAction(action) === "retirer_compte") {
+      resultat = await client.retirerCompte(reference, secret);
+    } else if (cleAction(action) === "attribuer_role") {
+      resultat = await client.attribuerRole(reference, roleChoisi.value, secret);
+    } else if (cleAction(action) === "retirer_role") {
+      resultat = await client.retirerRole(reference, roleChoisi.value, secret);
+    } else {
+      return;
+    }
+  } finally {
+    confirmationEnVol = false;
   }
   if (resultat.ok === false) {
+    if (generation < confirmationAboutie) return;
     erreur.value = resultat.erreur;
     return;
   }
+  if (generation !== generationConfirmation) return;
+  confirmationAboutie = generation;
   erreur.value = null;
-  fiche.value = resultat.valeur;
+  memoriserFiche(resultat.valeur);
   actionEnCours.value = null;
   await charger();
 }
 
 function choisirListe(action: ActionOfferte): void {
   if (cleAction(action) === "creer_compte") return;
+  if (CLES_FICHE.has(cleAction(action))) {
+    void atteindreActionCompte(action);
+    return;
+  }
   if (action.destination) emit("naviguer", action.destination);
   else emit("action", action);
 }
 
 function choisirFiche(action: ActionOfferte): void {
-  if (exigePreuve(action)) {
-    actionEnCours.value = action;
+  if (exigePreuve(action) || CLES_FICHE.has(cleAction(action))) {
+    void ouvrirFormulairePreuve(action);
     return;
   }
   if (action.destination) emit("naviguer", action.destination);
@@ -173,9 +258,9 @@ onMounted(() => {
     <p>{{ fiche.identifiant ?? fiche.identifiant_connexion }}</p>
     <p>{{ fiche.libelle }}</p>
     <p>{{ (fiche.roles ?? []).map((r) => r.libelle).join(", ") || (fiche.roles_libelles ?? []).join(", ") }}</p>
-    <label v-if="liste?.roles_attribuables">
+    <label v-if="rolesAttribuables">
       <select v-model="roleChoisi">
-        <option v-for="role in liste.roles_attribuables" :key="role.identifiant" :value="role.identifiant">
+        <option v-for="role in rolesAttribuables" :key="role.identifiant" :value="role.identifiant">
           {{ role.libelle }}
         </option>
       </select>
@@ -183,8 +268,8 @@ onMounted(() => {
     <ActionsOffertes :actions="fiche.actions_offertes ?? []" @choisir="choisirFiche" />
     <form v-if="actionEnCours" class="preuve" @submit.prevent="confirmerAction">
       <p>{{ actionEnCours.libelle }}</p>
-      <label v-if="liste?.champ_preuve">
-        <span>{{ liste.champ_preuve.libelle }}</span>
+      <label v-if="champPreuve">
+        <span>{{ champPreuve.libelle }}</span>
         <input v-model="preuve" type="password" autocomplete="new-password" />
       </label>
       <button type="submit" class="bouton">{{ actionEnCours.libelle }}</button>
