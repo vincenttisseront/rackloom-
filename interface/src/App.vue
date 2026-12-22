@@ -31,8 +31,8 @@ const personneSansRole = computed(
   () => Boolean(session.value) && session.value?.destination === "sans-role",
 );
 
-const montrerSansRoleSurProjets = computed(
-  () => personneSansRole.value && ecran.value === "projets",
+const montrerEcranSansRole = computed(
+  () => ecran.value === "sans-role" || personneSansRole.value,
 );
 
 function appliquerBandeau(source: BandeauVisible | null | undefined): void {
@@ -244,6 +244,12 @@ onUnmounted(() => {
         @amorcage="apresAmorcage"
         @connexion="apresConnexion"
       />
+      <SansRole
+        v-else-if="montrerEcranSansRole"
+        :key="generationEcran"
+        @action="traiterAction"
+        @bandeau="majBandeau"
+      />
       <PremiersPas
         v-else-if="ecran === 'premiers-pas'"
         :key="generationEcran"
@@ -262,12 +268,6 @@ onUnmounted(() => {
         v-else-if="ecran === 'journal'"
         :key="generationEcran"
         @naviguer="naviguer"
-        @action="traiterAction"
-        @bandeau="majBandeau"
-      />
-      <SansRole
-        v-else-if="ecran === 'sans-role' || montrerSansRoleSurProjets"
-        :key="generationEcran"
         @action="traiterAction"
         @bandeau="majBandeau"
       />
