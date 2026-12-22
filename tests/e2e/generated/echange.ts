@@ -158,6 +158,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Projets */
+        get: operations["projets_api_projets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/comptes": {
         parameters: {
             query?: never;
@@ -254,14 +271,14 @@ export interface paths {
         /** Journal */
         get: operations["journal_api_journal_get"];
         /** Journal Interdit */
-        put: operations["journal_interdit_api_journal_delete"];
+        put: operations["journal_interdit_api_journal_put"];
         post?: never;
         /** Journal Interdit */
-        delete: operations["journal_interdit_api_journal_delete"];
+        delete: operations["journal_interdit_api_journal_put"];
         options?: never;
         head?: never;
         /** Journal Interdit */
-        patch: operations["journal_interdit_api_journal_delete"];
+        patch: operations["journal_interdit_api_journal_put"];
         trace?: never;
     };
     "/api/journal/{reference}": {
@@ -274,14 +291,14 @@ export interface paths {
         /** Journal Detail */
         get: operations["journal_detail_api_journal__reference__get"];
         /** Journal Interdit */
-        put: operations["journal_interdit_api_journal__reference__delete"];
+        put: operations["journal_interdit_api_journal__reference__put"];
         post?: never;
         /** Journal Interdit */
-        delete: operations["journal_interdit_api_journal__reference__delete"];
+        delete: operations["journal_interdit_api_journal__reference__put"];
         options?: never;
         head?: never;
         /** Journal Interdit */
-        patch: operations["journal_interdit_api_journal__reference__delete"];
+        patch: operations["journal_interdit_api_journal__reference__put"];
         trace?: never;
     };
     "/api/demonstration": {
@@ -526,6 +543,22 @@ export interface components {
             /** Secret Connexion */
             secret_connexion: string;
         };
+        /** CreationProjetIndisponible */
+        CreationProjetIndisponible: {
+            /** Libelle */
+            libelle: string;
+            /** Capacite */
+            capacite: string;
+            /** Niveau */
+            niveau: string;
+            /** Niveau Libelle */
+            niveau_libelle: string;
+            /**
+             * Actions Offertes
+             * @default []
+             */
+            actions_offertes: components["schemas"]["ActionOfferte"][];
+        };
         /** DemonstrationDemande */
         DemonstrationDemande: {
             /** Secret Connexion */
@@ -688,6 +721,41 @@ export interface components {
         PreuveDemande: {
             /** Secret Connexion */
             secret_connexion?: string | null;
+        };
+        /** ProjetVisible */
+        ProjetVisible: {
+            /** Identite Lisible */
+            identite_lisible: string;
+            /** Libelle */
+            libelle: string;
+        };
+        /** ProjetsListeEchange */
+        ProjetsListeEchange: {
+            /** Identite Lisible */
+            identite_lisible: string;
+            /** Etat */
+            etat: string;
+            /** Libelle */
+            libelle: string;
+            /** Message */
+            message: string | null;
+            /** Qui Doit Agir */
+            qui_doit_agir: string;
+            /** Action Suivante */
+            action_suivante: string;
+            /** Actions Offertes */
+            actions_offertes: components["schemas"]["ActionOfferte"][];
+            /** Projets */
+            projets: components["schemas"]["ProjetVisible"][];
+            creation: components["schemas"]["CreationProjetIndisponible"];
+            bandeau_demonstration: components["schemas"]["BandeauDemonstration"] | null;
+            /** Niveau Preuve */
+            niveau_preuve: string;
+            /** Aucun Ecran Ne Dit Prete */
+            aucun_ecran_ne_dit_prete: boolean;
+            /** Demonstration Active */
+            demonstration_active: boolean;
+            badge_simule?: components["schemas"]["BadgeSimule"] | null;
         };
         /** RoleAttribuable */
         RoleAttribuable: {
@@ -1360,6 +1428,71 @@ export interface operations {
             };
         };
     };
+    projets_api_projets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjetsListeEchange"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErreurEchange"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErreurEchange"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErreurEchange"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErreurEchange"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErreurEchange"];
+                };
+            };
+        };
+    };
     comptes_api_comptes_get: {
         parameters: {
             query?: never;
@@ -1845,7 +1978,7 @@ export interface operations {
             };
         };
     };
-    journal_interdit_api_journal_delete: {
+    journal_interdit_api_journal_put: {
         parameters: {
             query?: {
                 reference?: string | null;
@@ -1912,7 +2045,7 @@ export interface operations {
             };
         };
     };
-    journal_interdit_api_journal_delete: {
+    journal_interdit_api_journal_put: {
         parameters: {
             query?: {
                 reference?: string | null;
@@ -1979,7 +2112,7 @@ export interface operations {
             };
         };
     };
-    journal_interdit_api_journal_delete: {
+    journal_interdit_api_journal_put: {
         parameters: {
             query?: {
                 reference?: string | null;
@@ -2113,7 +2246,7 @@ export interface operations {
             };
         };
     };
-    journal_interdit_api_journal__reference__delete: {
+    journal_interdit_api_journal__reference__put: {
         parameters: {
             query?: never;
             header?: never;
@@ -2180,7 +2313,7 @@ export interface operations {
             };
         };
     };
-    journal_interdit_api_journal__reference__delete: {
+    journal_interdit_api_journal__reference__put: {
         parameters: {
             query?: never;
             header?: never;
@@ -2247,7 +2380,7 @@ export interface operations {
             };
         };
     };
-    journal_interdit_api_journal__reference__delete: {
+    journal_interdit_api_journal__reference__put: {
         parameters: {
             query?: never;
             header?: never;

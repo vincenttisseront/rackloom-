@@ -25,6 +25,7 @@ import {
   affirmerEntreeJournal,
 } from "./outils/parcours.ts";
 import {
+  affirmerEcritureAuditeurRefusee,
   affirmerPageProjetsSansRecyclerPremiersPas,
   affirmerRefusAuditeurComptes,
   affirmerSansRoleSelonPersonne,
@@ -122,8 +123,15 @@ test("CA3 — aucun code interne n'est visible à l'écran", async ({ page }) =>
   await seConnecter(page, personnes.auditeur_global.identifiant, secretAuditeur);
   await affirmerRefusAuditeurComptes(page);
   await controlerEcran(page, secretsListe);
+  const secretTentative = secretDe(
+    chargerOuGenererSecrets(jeu.secrets.fichier_local, [
+      "tentative.auditeur.socle@rackloom.demo.invalid",
+    ]),
+    "tentative.auditeur.socle@rackloom.demo.invalid",
+  );
+  await affirmerEcritureAuditeurRefusee(page, secretTentative);
   await affirmerPageProjetsSansRecyclerPremiersPas(page);
-  await controlerEcran(page, secretsListe);
+  await controlerEcran(page, [...secretsListe, secretTentative]);
 
   await seDeconnecter(page);
   await seConnecter(page, personnes.premier_administrateur.identifiant, secretAdmin);
@@ -133,8 +141,9 @@ test("CA3 — aucun code interne n'est visible à l'écran", async ({ page }) =>
     page,
     "action refusée",
     personnes.auditeur_global.nom_affiche,
-    secretsListe,
+    [...secretsListe, secretTentative],
   );
+  await controlerEcran(page, [...secretsListe, secretTentative]);
 
   await seDeconnecter(page);
   await seConnecter(page, personnes.personne_sans_role.identifiant, secretSansRole);

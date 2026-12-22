@@ -30,6 +30,46 @@ export async function lireEchange(page: Page, chemin: string): Promise<ReponseEc
   return { statut: reponse.status(), corps: objetJson(parse) };
 }
 
+async function jetonCsrfDeLaSession(page: Page): Promise<string> {
+  const session = await lireEchange(page, "/api/session");
+  if (typeof session.corps.jeton_csrf === "string" && session.corps.jeton_csrf.trim()) {
+    return session.corps.jeton_csrf;
+  }
+  const cookies = await page.context().cookies();
+  const cookie = cookies.find((element) => element.name === "rackloom_csrf");
+  if (cookie?.value) {
+    return cookie.value;
+  }
+  throw new Error("La session n'a fourni aucun jeton de protection d'écriture.");
+}
+
+export async function ecrireEchange(
+  page: Page,
+  chemin: string,
+  corps: Record<string, unknown>,
+): Promise<ReponseEchange> {
+  const url = new URL(chemin, page.url()).toString();
+  const reponse = await page.request.post(url, {
+    data: corps,
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+      "x-jeton-csrf": await jetonCsrfDeLaSession(page),
+    },
+  });
+  const texte = await reponse.text();
+  if (!texte.trim()) {
+    throw new Error(`Réponse serveur vide pour ${chemin}.`);
+  }
+  let parse: unknown;
+  try {
+    parse = JSON.parse(texte) as unknown;
+  } catch {
+    throw new Error(`Réponse serveur non JSON pour ${chemin}.`);
+  }
+  return { statut: reponse.status(), corps: objetJson(parse) };
+}
+
 function bandeauVisible(valeur: unknown): boolean {
   if (valeur == null) {
     return false;
@@ -122,6 +162,53 @@ export async function affirmerRefusAuditeurComptes(page: Page): Promise<string> 
   await expect(page.getByText(motif).first()).toBeVisible();
   await expect(page.getByRole("button", { name: libelleDuCatalogue("Créer un compte") })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: libelleDuCatalogue("Comptes") })).toHaveCount(0);
+  return motif;
+}
+
+export async function affirmerEcritureAuditeurRefusee(
+  page: Page,
+  secretTentative: string,
+): Promise<string> {
+  await expect(
+    page.getByRole("button", { name: libelleDuCatalogue("Créer un compte") }),
+    "l'écran de l'auditeur n'offre pas la création de compte",
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: libelleDuCatalogue("Attribuer un rôle") }),
+    "l'écran de l'auditeur n'offre pas l'attribution de rôle",
+  ).toHaveCount(0);
+
+  const identifiantTentative = "tentative.auditeur.socle@rackloom.demo.invalid";
+  const ecriture = await ecrireEchange(page, "/api/comptes", {
+    nom_affiche: "Tentative Auditeur Socle",
+    identifiant: identifiantTentative,
+    secret_connexion: secretTentative,
+    confirmation_secret: secretTentative,
+  });
+  expect(
+    ecriture.statut,
+    "une écriture tentée sans le droit répond par un refus explicite",
+  ).toBe(403);
+  expect(typeof ecriture.corps.motif, "le refus d'écriture porte un motif lisible").toBe("string");
+  const motif = motifLisibleDuCatalogue(ecriture.corps.motif as string);
+  const motifsRefus = [
+    libelleDuCatalogue("L'auditeur ne fait que lire. Un administrateur de plateforme peut agir."),
+    libelleDuCatalogue("Cette action n'est pas permise. Un administrateur de plateforme peut agir."),
+  ];
+  expect(motifsRefus, `motif de refus d'écriture inattendu : « ${motif} »`).toContain(motif);
+  expect(motif).not.toBe(libelleDuCatalogue("L'objet n'existe pas."));
+  expect(typeof ecriture.corps.qui_doit_agir).toBe("string");
+  expect(typeof ecriture.corps.action_suivante).toBe("string");
+  motifLisibleDuCatalogue(String(ecriture.corps.qui_doit_agir));
+  motifLisibleDuCatalogue(String(ecriture.corps.action_suivante));
+  const texteReponse = JSON.stringify(ecriture.corps);
+  expect(texteReponse, "le refus d'écriture ne renvoie aucun secret").not.toContain(secretTentative);
+
+  const lectureApres = await lireEchange(page, "/api/comptes");
+  expect(lectureApres.statut, "après le refus d'écriture, la liste des comptes reste hors périmètre").toBe(
+    404,
+  );
+  expect(lectureApres.corps.motif).toBe(libelleDuCatalogue("L'objet n'existe pas."));
   return motif;
 }
 

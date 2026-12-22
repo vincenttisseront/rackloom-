@@ -22,6 +22,7 @@ import {
 import {
   affirmerBandeauAbsentSansRechargementIncoherent,
   affirmerBandeauPresentSelonServeur,
+  affirmerEcritureAuditeurRefusee,
   affirmerRefusAuditeurComptes,
 } from "./outils/echange.ts";
 import { enregistrerGardesI01 } from "./outils/garde-i01.ts";
@@ -187,6 +188,13 @@ test("CA2 — chaque action de l'incrément produit une entrée de journal lisib
   await seDeconnecter(page);
   await seConnecter(page, personnes.auditeur_global.identifiant, secretAuditeur);
   await affirmerRefusAuditeurComptes(page);
+  const secretTentative = secretDe(
+    chargerOuGenererSecrets(jeu.secrets.fichier_local, [
+      "tentative.auditeur.socle@rackloom.demo.invalid",
+    ]),
+    "tentative.auditeur.socle@rackloom.demo.invalid",
+  );
+  await affirmerEcritureAuditeurRefusee(page, secretTentative);
 
   await seDeconnecter(page);
   await seConnecter(page, personnes.premier_administrateur.identifiant, secretAdmin);
@@ -194,6 +202,8 @@ test("CA2 — chaque action de l'incrément produit une entrée de journal lisib
     page,
     "action refusée",
     personnes.auditeur_global.nom_affiche,
-    secretsListe,
+    [...secretsListe, secretTentative],
   );
+  await ouvrirComptes(page);
+  await expect(page.getByText("Tentative Auditeur Socle")).toHaveCount(0);
 });
