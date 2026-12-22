@@ -1,0 +1,40 @@
+[project]
+name = "rackloom-serveur"
+version = "0.1.0"
+description = "Serveur d'application Rackloom I01 : comptes, sessions, catalogue, journal."
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi==0.115.6",
+  "uvicorn==0.34.0",
+  "sqlalchemy==2.0.36",
+  "psycopg[binary]==3.2.3",
+  "alembic==1.14.0",
+  "argon2-cffi==23.1.0",
+  "pydantic==2.10.4",
+  "pydantic-settings==2.7.0",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest==8.3.4",
+  "httpx==0.28.1",
+]
+
+[project.scripts]
+rackloom-serveur = "rackloom.cli:principal"
+
+[build-system]
+requires = ["setuptools==75.6.0"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"

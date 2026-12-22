@@ -1,0 +1,48 @@
+{
+  "identifiant_jeu": "membre-projet-fixture-i01",
+  "usage": "CA11 et parcours membre de projet, fixture de test seulement, appliance de test",
+  "appliance": {
+    "projets_visibles": []
+  },
+  "interdits": {
+    "projets": ["Finance", "Paie"],
+    "secrets_reels": true
+  },
+  "personne": {
+    "nom_affiche": "Membre Projet Test Socle",
+    "identifiant": "membre.projet.socle@rackloom.demo.invalid"
+  },
+  "role_projet": {
+    "role": "referent",
+    "role_libelle": "Référent",
+    "projet_nom": "Rôle de projet de test",
+    "portee": "projet"
+  },
+  "situations": {
+    "rien": {
+      "cas": "rien",
+      "aucune_ligne": true,
+      "action_suivante": null,
+      "autre_nom": null,
+      "autre_role_libelle": null
+    },
+    "membre_agit": {
+      "cas": "membre_agit",
+      "aucune_ligne": false,
+      "action_suivante": "Compléter le brouillon",
+      "autre_nom": null,
+      "autre_role_libelle": null
+    },
+    "autre_agit": {
+      "cas": "autre_agit",
+      "aucune_ligne": false,
+      "action_suivante": "attribuer les ressources",
+      "autre_nom": "Marie Durand",
+      "autre_role_libelle": "référente"
+    }
+  },
+  "secrets": {
+    "origine": "generes_localement_hors_git",
+    "fichier_local": "tests/jeux/.local/secrets-appliance-neuve.json"
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "identifiant_jeu": "appliance-neuve",
+  "usage": "CA1, CA2, CA3, CA4, CA6, CA7, CA8, CA9, CA10, CA11, CA12, CA13, CA14",
+  "appliance": {
+    "comptes": [],
+    "mode_demonstration": "inactif",
+    "projets": []
+  },
+  "interdits": {
+    "projets": ["Finance", "Paie"],
+    "secrets_reels": true
+  },
+  "personnes_a_creer_pendant_le_parcours": {
+    "premier_administrateur": {
+      "nom_affiche": "Admin Test Socle",
+      "identifiant": "admin.socle@rackloom.demo.invalid"
+    },
+    "auditeur_global": {
+      "nom_affiche": "Auditeur Test Socle",
+      "identifiant": "auditeur.socle@rackloom.demo.invalid"
+    },
+    "personne_sans_role": {
+      "nom_affiche": "Sans Role Test Socle",
+      "identifiant": "sans-role.socle@rackloom.demo.invalid"
+    },
+    "compte_retirable": {
+      "nom_affiche": "Compte Retirable Socle",
+      "identifiant": "retirable.socle@rackloom.demo.invalid"
+    },
+    "membre_projet": {
+      "nom_affiche": "Membre Projet Test Socle",
+      "identifiant": "membre.projet.socle@rackloom.demo.invalid"
+    }
+  },
+  "secrets": {
+    "origine": "generes_localement_hors_git",
+    "fichier_local": "tests/jeux/.local/secrets-appliance-neuve.json"
+  }
+}

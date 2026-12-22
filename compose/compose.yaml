@@ -1,0 +1,24 @@
+# Docker Compose : développement et worktrees uniquement.
+# Production : services système. PostgreSQL n'est publiée que sur la boucle locale.
+name: ${COMPOSE_PROJECT_NAME:-rackloom-dev}
+
+services:
+  postgres:
+    image: postgres:16.6-bookworm@sha256:557fea37a744d5f4c8faab304b0a90858b53ab119735a88c131fd19dab802f36
+    environment:
+      POSTGRES_USER: rackloom
+      POSTGRES_PASSWORD: ${RACKLOOM_PG_PASSWORD:?mot de passe local de worktree manquant}
+      POSTGRES_DB: ${RACKLOOM_PG_DB:-rackloom}
+    ports:
+      - "127.0.0.1:${RACKLOOM_PG_PORT:?port PostgreSQL du worktree manquant}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rackloom -d ${RACKLOOM_PG_DB:-rackloom}"]
+      interval: 2s
+      timeout: 5s
+      retries: 20
+    restart: "no"
+
+volumes:
+  pgdata:

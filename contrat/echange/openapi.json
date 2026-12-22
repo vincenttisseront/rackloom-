@@ -1,0 +1,3800 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Rackloom",
+    "description": "Contrat d'échange I01. Les états, libellés et actions sont calculés par le serveur.",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/sante": {
+      "get": {
+        "summary": "Sante",
+        "operationId": "sante_api_sante_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "title": "Response Sante Api Sante Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/catalogue": {
+      "get": {
+        "summary": "Catalogue",
+        "operationId": "catalogue_api_catalogue_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "title": "Response Catalogue Api Catalogue Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/accueil": {
+      "get": {
+        "summary": "Accueil",
+        "operationId": "accueil_api_accueil_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccueilEchange"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/amorcage": {
+      "post": {
+        "summary": "Amorcage",
+        "operationId": "amorcage_api_amorcage_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AmorcageDemande"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/connexion": {
+      "post": {
+        "summary": "Connexion",
+        "operationId": "connexion_api_connexion_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnexionDemande"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionEchange"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/deconnexion": {
+      "post": {
+        "summary": "Deconnexion",
+        "operationId": "deconnexion_api_deconnexion_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/session": {
+      "get": {
+        "summary": "Session Courante",
+        "operationId": "session_courante_api_session_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionEchange"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/identite": {
+      "post": {
+        "summary": "Identite",
+        "operationId": "identite_api_identite_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IdentiteDemande"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "title": "Response Identite Api Identite Post"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/premiers-pas": {
+      "get": {
+        "summary": "Premiers Pas",
+        "operationId": "premiers_pas_api_premiers_pas_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PremiersPasEchange"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projets": {
+      "get": {
+        "summary": "Projets",
+        "operationId": "projets_api_projets_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjetsListeEchange"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/comptes": {
+      "get": {
+        "summary": "Comptes",
+        "operationId": "comptes_api_comptes_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComptesListeEchange"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Creer",
+        "operationId": "creer_api_comptes_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompteCreationDemande"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "title": "Response Creer Api Comptes Post"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/comptes/{reference}": {
+      "get": {
+        "summary": "Lire Compte",
+        "operationId": "lire_compte_api_comptes__reference__get",
+        "parameters": [
+          {
+            "name": "reference",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Reference"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompteFicheEchange"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      }
+    },
+    "/api/comptes/{reference}/retrait": {
+      "post": {
+        "summary": "Retrait Compte",
+        "operationId": "retrait_compte_api_comptes__reference__retrait_post",
+        "parameters": [
+          {
+            "name": "reference",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Reference"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreuveDemande"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "title": "Response Retrait Compte Api Comptes  Reference  Retrait Post"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      }
+    },
+    "/api/comptes/{reference}/roles": {
+      "post": {
+        "summary": "Ajout Role",
+        "operationId": "ajout_role_api_comptes__reference__roles_post",
+        "parameters": [
+          {
+            "name": "reference",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Reference"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleDemande"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "title": "Response Ajout Role Api Comptes  Reference  Roles Post"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      }
+    },
+    "/api/comptes/{reference}/roles/retrait": {
+      "post": {
+        "summary": "Retrait Role",
+        "operationId": "retrait_role_api_comptes__reference__roles_retrait_post",
+        "parameters": [
+          {
+            "name": "reference",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Reference"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleDemande"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "title": "Response Retrait Role Api Comptes  Reference  Roles Retrait Post"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      }
+    },
+    "/api/journal": {
+      "get": {
+        "summary": "Journal",
+        "operationId": "journal_api_journal_get",
+        "parameters": [
+          {
+            "name": "personne",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Personne"
+            }
+          },
+          {
+            "name": "action",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Action"
+            }
+          },
+          {
+            "name": "projet",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Projet"
+            }
+          },
+          {
+            "name": "depuis",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Depuis"
+            }
+          },
+          {
+            "name": "jusqu_a",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Jusqu A"
+            }
+          },
+          {
+            "name": "periode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Periode"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JournalEchange"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Journal Interdit",
+        "operationId": "journal_interdit_api_journal_delete",
+        "parameters": [
+          {
+            "name": "reference",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reference"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "title": "Response Journal Interdit Api Journal Delete"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      },
+      "put": {
+        "summary": "Journal Interdit",
+        "operationId": "journal_interdit_api_journal_delete",
+        "parameters": [
+          {
+            "name": "reference",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reference"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "title": "Response Journal Interdit Api Journal Delete"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      },
+      "patch": {
+        "summary": "Journal Interdit",
+        "operationId": "journal_interdit_api_journal_delete",
+        "parameters": [
+          {
+            "name": "reference",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reference"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "title": "Response Journal Interdit Api Journal Delete"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      }
+    },
+    "/api/journal/{reference}": {
+      "get": {
+        "summary": "Journal Detail",
+        "operationId": "journal_detail_api_journal__reference__get",
+        "parameters": [
+          {
+            "name": "reference",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Reference"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntreeJournal"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Journal Interdit",
+        "operationId": "journal_interdit_api_journal__reference__delete",
+        "parameters": [
+          {
+            "name": "reference",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reference"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "title": "Response Journal Interdit Api Journal  Reference  Delete"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      },
+      "put": {
+        "summary": "Journal Interdit",
+        "operationId": "journal_interdit_api_journal__reference__delete",
+        "parameters": [
+          {
+            "name": "reference",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reference"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "title": "Response Journal Interdit Api Journal  Reference  Delete"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      },
+      "patch": {
+        "summary": "Journal Interdit",
+        "operationId": "journal_interdit_api_journal__reference__delete",
+        "parameters": [
+          {
+            "name": "reference",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reference"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "title": "Response Journal Interdit Api Journal  Reference  Delete"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      }
+    },
+    "/api/demonstration": {
+      "get": {
+        "summary": "Demonstration",
+        "operationId": "demonstration_api_demonstration_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "title": "Response Demonstration Api Demonstration Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/demonstration/activation": {
+      "post": {
+        "summary": "Demonstration Activation",
+        "operationId": "demonstration_activation_api_demonstration_activation_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DemonstrationDemande"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "title": "Response Demonstration Activation Api Demonstration Activation Post"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/demonstration/desactivation": {
+      "post": {
+        "summary": "Demonstration Desactivation",
+        "operationId": "demonstration_desactivation_api_demonstration_desactivation_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DemonstrationDemande"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "title": "Response Demonstration Desactivation Api Demonstration Desactivation Post"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sans-role": {
+      "get": {
+        "summary": "Sans Role",
+        "operationId": "sans_role_api_sans_role_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "title": "Response Sans Role Api Sans Role Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AccueilEchange": {
+        "properties": {
+          "identite_lisible": {
+            "type": "string",
+            "title": "Identite Lisible"
+          },
+          "etat": {
+            "type": "string",
+            "title": "Etat"
+          },
+          "libelle": {
+            "type": "string",
+            "title": "Libelle"
+          },
+          "qui_doit_agir": {
+            "type": "string",
+            "title": "Qui Doit Agir"
+          },
+          "action_suivante": {
+            "type": "string",
+            "title": "Action Suivante"
+          },
+          "actions_offertes": {
+            "items": {
+              "$ref": "#/components/schemas/ActionOfferte"
+            },
+            "type": "array",
+            "title": "Actions Offertes"
+          },
+          "sso": {
+            "$ref": "#/components/schemas/CapaciteIndisponible"
+          },
+          "annuaire": {
+            "$ref": "#/components/schemas/CapaciteIndisponible"
+          },
+          "champs": {
+            "items": {
+              "$ref": "#/components/schemas/ChampSaisie"
+            },
+            "type": "array",
+            "title": "Champs"
+          },
+          "bandeau_demonstration": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BandeauDemonstration"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "niveau_preuve": {
+            "type": "string",
+            "title": "Niveau Preuve"
+          },
+          "jeton_csrf": {
+            "type": "string",
+            "title": "Jeton Csrf"
+          },
+          "aucun_ecran_ne_dit_prete": {
+            "type": "boolean",
+            "title": "Aucun Ecran Ne Dit Prete"
+          }
+        },
+        "type": "object",
+        "required": [
+          "identite_lisible",
+          "etat",
+          "libelle",
+          "qui_doit_agir",
+          "action_suivante",
+          "actions_offertes",
+          "sso",
+          "annuaire",
+          "champs",
+          "bandeau_demonstration",
+          "niveau_preuve",
+          "jeton_csrf",
+          "aucun_ecran_ne_dit_prete"
+        ],
+        "title": "AccueilEchange"
+      },
+      "ActionOfferte": {
+        "properties": {
+          "cle": {
+            "type": "string",
+            "title": "Cle"
+          },
+          "libelle": {
+            "type": "string",
+            "title": "Libelle"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cle",
+          "libelle"
+        ],
+        "title": "ActionOfferte"
+      },
+      "AmorcageDemande": {
+        "properties": {
+          "nom_affiche": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Nom Affiche"
+          },
+          "identifiant": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Identifiant"
+          },
+          "secret_connexion": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Secret Connexion"
+          },
+          "confirmation_secret": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Confirmation Secret"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "nom_affiche",
+          "identifiant",
+          "secret_connexion",
+          "confirmation_secret"
+        ],
+        "title": "AmorcageDemande"
+      },
+      "BadgeSimule": {
+        "properties": {
+          "visible": {
+            "type": "boolean",
+            "title": "Visible"
+          },
+          "libelle": {
+            "type": "string",
+            "title": "Libelle"
+          }
+        },
+        "type": "object",
+        "required": [
+          "visible",
+          "libelle"
+        ],
+        "title": "BadgeSimule"
+      },
+      "BandeauDemonstration": {
+        "properties": {
+          "visible": {
+            "type": "boolean",
+            "title": "Visible"
+          },
+          "libelle": {
+            "type": "string",
+            "title": "Libelle"
+          }
+        },
+        "type": "object",
+        "required": [
+          "visible",
+          "libelle"
+        ],
+        "title": "BandeauDemonstration"
+      },
+      "CapaciteIndisponible": {
+        "properties": {
+          "identifiant": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Identifiant"
+          },
+          "nom": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nom"
+          },
+          "libelle": {
+            "type": "string",
+            "title": "Libelle"
+          },
+          "niveau": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Niveau"
+          },
+          "niveau_libelle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Niveau Libelle"
+          },
+          "actions_offertes": {
+            "items": {
+              "$ref": "#/components/schemas/ActionOfferte"
+            },
+            "type": "array",
+            "title": "Actions Offertes",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "libelle"
+        ],
+        "title": "CapaciteIndisponible"
+      },
+      "ChampSaisie": {
+        "properties": {
+          "nom": {
+            "type": "string",
+            "title": "Nom"
+          },
+          "libelle": {
+            "type": "string",
+            "title": "Libelle"
+          },
+          "origine": {
+            "type": "string",
+            "title": "Origine"
+          },
+          "origine_libelle": {
+            "type": "string",
+            "title": "Origine Libelle"
+          },
+          "origine_si_saisie_libelle": {
+            "type": "string",
+            "title": "Origine Si Saisie Libelle"
+          },
+          "secret": {
+            "type": "boolean",
+            "title": "Secret"
+          },
+          "obligatoire": {
+            "type": "boolean",
+            "title": "Obligatoire"
+          },
+          "valeurs": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valeurs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nom",
+          "libelle",
+          "origine",
+          "origine_libelle",
+          "origine_si_saisie_libelle",
+          "secret",
+          "obligatoire"
+        ],
+        "title": "ChampSaisie"
+      },
+      "CompteCreationDemande": {
+        "properties": {
+          "nom_affiche": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Nom Affiche"
+          },
+          "identifiant": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Identifiant"
+          },
+          "secret_connexion": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Secret Connexion"
+          },
+          "confirmation_secret": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Confirmation Secret"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "nom_affiche",
+          "identifiant",
+          "secret_connexion",
+          "confirmation_secret"
+        ],
+        "title": "CompteCreationDemande"
+      },
+      "CompteFicheEchange": {
+        "properties": {
+          "reference": {
+            "type": "string",
+            "title": "Reference"
+          },
+          "identite_lisible": {
+            "type": "string",
+            "title": "Identite Lisible"
+          },
+          "nom_affiche": {
+            "type": "string",
+            "title": "Nom Affiche"
+          },
+          "identifiant": {
+            "type": "string",
+            "title": "Identifiant"
+          },
+          "etat": {
+            "type": "string",
+            "title": "Etat"
+          },
+          "libelle": {
+            "type": "string",
+            "title": "Libelle"
+          },
+          "roles": {
+            "items": {
+              "$ref": "#/components/schemas/RoleVisible"
+            },
+            "type": "array",
+            "title": "Roles"
+          },
+          "qui_doit_agir": {
+            "type": "string",
+            "title": "Qui Doit Agir"
+          },
+          "action_suivante": {
+            "type": "string",
+            "title": "Action Suivante"
+          },
+          "niveau_preuve": {
+            "type": "string",
+            "title": "Niveau Preuve"
+          },
+          "badge_simule": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BadgeSimule"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "actions_offertes": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ActionOfferte"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actions Offertes"
+          },
+          "roles_projet": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RolesProjetMention"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "bandeau_demonstration": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BandeauDemonstration"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "champ_preuve": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChampSaisie"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "roles_attribuables": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/RoleAttribuable"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Roles Attribuables"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reference",
+          "identite_lisible",
+          "nom_affiche",
+          "identifiant",
+          "etat",
+          "libelle",
+          "roles",
+          "qui_doit_agir",
+          "action_suivante",
+          "niveau_preuve"
+        ],
+        "title": "CompteFicheEchange"
+      },
+      "ComptesListeEchange": {
+        "properties": {
+          "identite_lisible": {
+            "type": "string",
+            "title": "Identite Lisible"
+          },
+          "etat": {
+            "type": "string",
+            "title": "Etat"
+          },
+          "libelle": {
+            "type": "string",
+            "title": "Libelle"
+          },
+          "qui_doit_agir": {
+            "type": "string",
+            "title": "Qui Doit Agir"
+          },
+          "action_suivante": {
+            "type": "string",
+            "title": "Action Suivante"
+          },
+          "actions_offertes": {
+            "items": {
+              "$ref": "#/components/schemas/ActionOfferte"
+            },
+            "type": "array",
+            "title": "Actions Offertes"
+          },
+          "comptes": {
+            "items": {
+              "$ref": "#/components/schemas/PersonneVisible"
+            },
+            "type": "array",
+            "title": "Comptes"
+          },
+          "roles_projet": {
+            "$ref": "#/components/schemas/RolesProjetMention"
+          },
+          "bandeau_demonstration": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BandeauDemonstration"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "niveau_preuve": {
+            "type": "string",
+            "title": "Niveau Preuve"
+          },
+          "aucun_ecran_ne_dit_prete": {
+            "type": "boolean",
+            "title": "Aucun Ecran Ne Dit Prete"
+          },
+          "champs_creation": {
+            "items": {
+              "$ref": "#/components/schemas/ChampSaisie"
+            },
+            "type": "array",
+            "title": "Champs Creation"
+          },
+          "champ_preuve": {
+            "$ref": "#/components/schemas/ChampSaisie"
+          },
+          "roles_attribuables": {
+            "items": {
+              "$ref": "#/components/schemas/RoleAttribuable"
+            },
+            "type": "array",
+            "title": "Roles Attribuables"
+          }
+        },
+        "type": "object",
+        "required": [
+          "identite_lisible",
+          "etat",
+          "libelle",
+          "qui_doit_agir",
+          "action_suivante",
+          "actions_offertes",
+          "comptes",
+          "roles_projet",
+          "bandeau_demonstration",
+          "niveau_preuve",
+          "aucun_ecran_ne_dit_prete",
+          "champs_creation",
+          "champ_preuve",
+          "roles_attribuables"
+        ],
+        "title": "ComptesListeEchange"
+      },
+      "ConnexionDemande": {
+        "properties": {
+          "identifiant": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Identifiant"
+          },
+          "secret_connexion": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Secret Connexion"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "identifiant",
+          "secret_connexion"
+        ],
+        "title": "ConnexionDemande"
+      },
+      "CreationProjetIndisponible": {
+        "properties": {
+          "libelle": {
+            "type": "string",
+            "title": "Libelle"
+          },
+          "capacite": {
+            "type": "string",
+            "title": "Capacite"
+          },
+          "niveau": {
+            "type": "string",
+            "title": "Niveau"
+          },
+          "niveau_libelle": {
+            "type": "string",
+            "title": "Niveau Libelle"
+          },
+          "actions_offertes": {
+            "items": {
+              "$ref": "#/components/schemas/ActionOfferte"
+            },
+            "type": "array",
+            "title": "Actions Offertes",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "libelle",
+          "capacite",
+          "niveau",
+          "niveau_libelle"
+        ],
+        "title": "CreationProjetIndisponible"
+      },
+      "DemonstrationDemande": {
+        "properties": {
+          "secret_connexion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Secret Connexion"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "DemonstrationDemande"
+      },
+      "EntreeJournal": {
+        "properties": {
+          "reference": {
+            "type": "string",
+            "title": "Reference"
+          },
+          "identite_lisible": {
+            "type": "string",
+            "title": "Identite Lisible"
+          },
+          "date_heure": {
+            "type": "string",
+            "title": "Date Heure"
+          },
+          "personne": {
+            "type": "string",
+            "title": "Personne"
+          },
+          "action": {
+            "type": "string",
+            "title": "Action"
+          },
+          "objet": {
+            "type": "string",
+            "title": "Objet"
+          },
+          "action_libelle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Action Libelle"
+          },
+          "objet_libelle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Objet Libelle"
+          },
+          "perimetre": {
+            "type": "string",
+            "title": "Perimetre"
+          },
+          "perimetre_libelle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Perimetre Libelle"
+          },
+          "niveau_preuve": {
+            "type": "string",
+            "title": "Niveau Preuve"
+          },
+          "etat": {
+            "type": "string",
+            "title": "Etat"
+          },
+          "libelle": {
+            "type": "string",
+            "title": "Libelle"
+          },
+          "qui_doit_agir": {
+            "type": "string",
+            "title": "Qui Doit Agir"
+          },
+          "action_suivante": {
+            "type": "string",
+            "title": "Action Suivante"
+          },
+          "actions_offertes": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ActionOfferte"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actions Offertes"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reference",
+          "identite_lisible",
+          "date_heure",
+          "personne",
+          "action",
+          "objet",
+          "perimetre",
+          "niveau_preuve",
+          "etat",
+          "libelle",
+          "qui_doit_agir",
+          "action_suivante"
+        ],
+        "title": "EntreeJournal"
+      },
+      "ErreurEchange": {
+        "properties": {
+          "motif": {
+            "type": "string",
+            "title": "Motif"
+          },
+          "qui_doit_agir": {
+            "type": "string",
+            "title": "Qui Doit Agir"
+          },
+          "action_suivante": {
+            "type": "string",
+            "title": "Action Suivante"
+          }
+        },
+        "type": "object",
+        "required": [
+          "motif",
+          "qui_doit_agir",
+          "action_suivante"
+        ],
+        "title": "ErreurEchange"
+      },
+      "EtapePremiersPas": {
+        "properties": {
+          "libelle": {
+            "type": "string",
+            "title": "Libelle"
+          },
+          "obligatoire": {
+            "type": "boolean",
+            "title": "Obligatoire"
+          },
+          "niveau": {
+            "type": "string",
+            "title": "Niveau"
+          },
+          "capacite": {
+            "type": "string",
+            "title": "Capacite"
+          },
+          "faite": {
+            "type": "boolean",
+            "title": "Faite"
+          },
+          "mention": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mention"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "date": {
+            "type": "string",
+            "title": "Date"
+          },
+          "date_verification": {
+            "type": "string",
+            "title": "Date Verification"
+          },
+          "libelle_affichage": {
+            "type": "string",
+            "title": "Libelle Affichage"
+          },
+          "niveau_preuve": {
+            "type": "string",
+            "title": "Niveau Preuve"
+          },
+          "fraicheur": {
+            "type": "string",
+            "title": "Fraicheur"
+          }
+        },
+        "type": "object",
+        "required": [
+          "libelle",
+          "obligatoire",
+          "niveau",
+          "capacite",
+          "faite",
+          "source",
+          "date",
+          "date_verification",
+          "libelle_affichage",
+          "niveau_preuve",
+          "fraicheur"
+        ],
+        "title": "EtapePremiersPas"
+      },
+      "IdentiteDemande": {
+        "properties": {
+          "secret_connexion": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Secret Connexion"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "secret_connexion"
+        ],
+        "title": "IdentiteDemande"
+      },
+      "JournalEchange": {
+        "properties": {
+          "identite_lisible": {
+            "type": "string",
+            "title": "Identite Lisible"
+          },
+          "etat": {
+            "type": "string",
+            "title": "Etat"
+          },
+          "libelle": {
+            "type": "string",
+            "title": "Libelle"
+          },
+          "perimetre": {
+            "type": "string",
+            "title": "Perimetre"
+          },
+          "perimetre_libelle": {
+            "type": "string",
+            "title": "Perimetre Libelle"
+          },
+          "qui_doit_agir": {
+            "type": "string",
+            "title": "Qui Doit Agir"
+          },
+          "action_suivante": {
+            "type": "string",
+            "title": "Action Suivante"
+          },
+          "niveau_preuve": {
+            "type": "string",
+            "title": "Niveau Preuve"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "aucun_projet": {
+            "type": "boolean",
+            "title": "Aucun Projet"
+          },
+          "mention_filtre_projet": {
+            "type": "string",
+            "title": "Mention Filtre Projet"
+          },
+          "filtres": {
+            "items": {
+              "$ref": "#/components/schemas/ChampSaisie"
+            },
+            "type": "array",
+            "title": "Filtres"
+          },
+          "periodes_acceptees": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Periodes Acceptees"
+          },
+          "ajout_seul": {
+            "type": "string",
+            "title": "Ajout Seul"
+          },
+          "entrees": {
+            "items": {
+              "$ref": "#/components/schemas/EntreeJournal"
+            },
+            "type": "array",
+            "title": "Entrees"
+          },
+          "actions_offertes": {
+            "items": {
+              "$ref": "#/components/schemas/ActionOfferte"
+            },
+            "type": "array",
+            "title": "Actions Offertes"
+          },
+          "bandeau_demonstration": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BandeauDemonstration"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "aucun_ecran_ne_dit_prete": {
+            "type": "boolean",
+            "title": "Aucun Ecran Ne Dit Prete"
+          }
+        },
+        "type": "object",
+        "required": [
+          "identite_lisible",
+          "etat",
+          "libelle",
+          "perimetre",
+          "perimetre_libelle",
+          "qui_doit_agir",
+          "action_suivante",
+          "niveau_preuve",
+          "message",
+          "aucun_projet",
+          "mention_filtre_projet",
+          "filtres",
+          "periodes_acceptees",
+          "ajout_seul",
+          "entrees",
+          "actions_offertes",
+          "bandeau_demonstration",
+          "aucun_ecran_ne_dit_prete"
+        ],
+        "title": "JournalEchange"
+      },
+      "PersonneVisible": {
+        "properties": {
+          "reference": {
+            "type": "string",
+            "title": "Reference"
+          },
+          "identite_lisible": {
+            "type": "string",
+            "title": "Identite Lisible"
+          },
+          "nom_affiche": {
+            "type": "string",
+            "title": "Nom Affiche"
+          },
+          "identifiant": {
+            "type": "string",
+            "title": "Identifiant"
+          },
+          "etat": {
+            "type": "string",
+            "title": "Etat"
+          },
+          "libelle": {
+            "type": "string",
+            "title": "Libelle"
+          },
+          "roles": {
+            "items": {
+              "$ref": "#/components/schemas/RoleVisible"
+            },
+            "type": "array",
+            "title": "Roles"
+          },
+          "qui_doit_agir": {
+            "type": "string",
+            "title": "Qui Doit Agir"
+          },
+          "action_suivante": {
+            "type": "string",
+            "title": "Action Suivante"
+          },
+          "niveau_preuve": {
+            "type": "string",
+            "title": "Niveau Preuve"
+          },
+          "badge_simule": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BadgeSimule"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "actions_offertes": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ActionOfferte"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actions Offertes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reference",
+          "identite_lisible",
+          "nom_affiche",
+          "identifiant",
+          "etat",
+          "libelle",
+          "roles",
+          "qui_doit_agir",
+          "action_suivante",
+          "niveau_preuve"
+        ],
+        "title": "PersonneVisible"
+      },
+      "PremiersPasEchange": {
+        "properties": {
+          "identite_lisible": {
+            "type": "string",
+            "title": "Identite Lisible"
+          },
+          "etat": {
+            "type": "string",
+            "title": "Etat"
+          },
+          "libelle": {
+            "type": "string",
+            "title": "Libelle"
+          },
+          "qui_doit_agir": {
+            "type": "string",
+            "title": "Qui Doit Agir"
+          },
+          "action_suivante": {
+            "type": "string",
+            "title": "Action Suivante"
+          },
+          "niveau_preuve": {
+            "type": "string",
+            "title": "Niveau Preuve"
+          },
+          "etapes": {
+            "items": {
+              "$ref": "#/components/schemas/EtapePremiersPas"
+            },
+            "type": "array",
+            "title": "Etapes"
+          },
+          "aucun_ecran_ne_dit_prete": {
+            "type": "boolean",
+            "title": "Aucun Ecran Ne Dit Prete"
+          },
+          "demonstration_active": {
+            "type": "boolean",
+            "title": "Demonstration Active"
+          },
+          "badge_simule": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BadgeSimule"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "actions_offertes": {
+            "items": {
+              "$ref": "#/components/schemas/ActionOfferte"
+            },
+            "type": "array",
+            "title": "Actions Offertes"
+          },
+          "bandeau_demonstration": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BandeauDemonstration"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "date": {
+            "type": "string",
+            "title": "Date"
+          },
+          "fraicheur": {
+            "type": "string",
+            "title": "Fraicheur"
+          }
+        },
+        "type": "object",
+        "required": [
+          "identite_lisible",
+          "etat",
+          "libelle",
+          "qui_doit_agir",
+          "action_suivante",
+          "niveau_preuve",
+          "etapes",
+          "aucun_ecran_ne_dit_prete",
+          "demonstration_active",
+          "badge_simule",
+          "actions_offertes",
+          "bandeau_demonstration",
+          "source",
+          "date",
+          "fraicheur"
+        ],
+        "title": "PremiersPasEchange"
+      },
+      "PreuveDemande": {
+        "properties": {
+          "secret_connexion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Secret Connexion"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "PreuveDemande"
+      },
+      "ProjetVisible": {
+        "properties": {
+          "identite_lisible": {
+            "type": "string",
+            "title": "Identite Lisible"
+          },
+          "libelle": {
+            "type": "string",
+            "title": "Libelle"
+          }
+        },
+        "type": "object",
+        "required": [
+          "identite_lisible",
+          "libelle"
+        ],
+        "title": "ProjetVisible"
+      },
+      "ProjetsListeEchange": {
+        "properties": {
+          "identite_lisible": {
+            "type": "string",
+            "title": "Identite Lisible"
+          },
+          "etat": {
+            "type": "string",
+            "title": "Etat"
+          },
+          "libelle": {
+            "type": "string",
+            "title": "Libelle"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "qui_doit_agir": {
+            "type": "string",
+            "title": "Qui Doit Agir"
+          },
+          "action_suivante": {
+            "type": "string",
+            "title": "Action Suivante"
+          },
+          "actions_offertes": {
+            "items": {
+              "$ref": "#/components/schemas/ActionOfferte"
+            },
+            "type": "array",
+            "title": "Actions Offertes"
+          },
+          "projets": {
+            "items": {
+              "$ref": "#/components/schemas/ProjetVisible"
+            },
+            "type": "array",
+            "title": "Projets"
+          },
+          "creation": {
+            "$ref": "#/components/schemas/CreationProjetIndisponible"
+          },
+          "bandeau_demonstration": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BandeauDemonstration"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "niveau_preuve": {
+            "type": "string",
+            "title": "Niveau Preuve"
+          },
+          "aucun_ecran_ne_dit_prete": {
+            "type": "boolean",
+            "title": "Aucun Ecran Ne Dit Prete"
+          },
+          "demonstration_active": {
+            "type": "boolean",
+            "title": "Demonstration Active"
+          },
+          "badge_simule": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BadgeSimule"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "identite_lisible",
+          "etat",
+          "libelle",
+          "message",
+          "qui_doit_agir",
+          "action_suivante",
+          "actions_offertes",
+          "projets",
+          "creation",
+          "bandeau_demonstration",
+          "niveau_preuve",
+          "aucun_ecran_ne_dit_prete",
+          "demonstration_active"
+        ],
+        "title": "ProjetsListeEchange"
+      },
+      "RoleAttribuable": {
+        "properties": {
+          "identifiant": {
+            "type": "string",
+            "title": "Identifiant"
+          },
+          "libelle": {
+            "type": "string",
+            "title": "Libelle"
+          },
+          "portee": {
+            "type": "string",
+            "title": "Portee"
+          }
+        },
+        "type": "object",
+        "required": [
+          "identifiant",
+          "libelle",
+          "portee"
+        ],
+        "title": "RoleAttribuable"
+      },
+      "RoleDemande": {
+        "properties": {
+          "role": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Role"
+          },
+          "portee": {
+            "type": "string",
+            "title": "Portee",
+            "default": "globale"
+          },
+          "secret_connexion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Secret Connexion"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "role"
+        ],
+        "title": "RoleDemande"
+      },
+      "RoleVisible": {
+        "properties": {
+          "libelle": {
+            "type": "string",
+            "title": "Libelle"
+          },
+          "portee": {
+            "type": "string",
+            "title": "Portee"
+          }
+        },
+        "type": "object",
+        "required": [
+          "libelle",
+          "portee"
+        ],
+        "title": "RoleVisible"
+      },
+      "RolesProjetMention": {
+        "properties": {
+          "libelle": {
+            "type": "string",
+            "title": "Libelle"
+          },
+          "capacite": {
+            "type": "string",
+            "title": "Capacite"
+          }
+        },
+        "type": "object",
+        "required": [
+          "libelle",
+          "capacite"
+        ],
+        "title": "RolesProjetMention"
+      },
+      "SessionEchange": {
+        "properties": {
+          "identite_lisible": {
+            "type": "string",
+            "title": "Identite Lisible"
+          },
+          "personne": {
+            "$ref": "#/components/schemas/PersonneVisible"
+          },
+          "etat": {
+            "type": "string",
+            "title": "Etat"
+          },
+          "libelle": {
+            "type": "string",
+            "title": "Libelle"
+          },
+          "qui_doit_agir": {
+            "type": "string",
+            "title": "Qui Doit Agir"
+          },
+          "action_suivante": {
+            "type": "string",
+            "title": "Action Suivante"
+          },
+          "destination": {
+            "type": "string",
+            "title": "Destination"
+          },
+          "texte_attente": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Texte Attente"
+          },
+          "actions_offertes": {
+            "items": {
+              "$ref": "#/components/schemas/ActionOfferte"
+            },
+            "type": "array",
+            "title": "Actions Offertes"
+          },
+          "message_sans_role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message Sans Role"
+          },
+          "bandeau_demonstration": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BandeauDemonstration"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "niveau_preuve": {
+            "type": "string",
+            "title": "Niveau Preuve"
+          },
+          "aucun_ecran_ne_dit_prete": {
+            "type": "boolean",
+            "title": "Aucun Ecran Ne Dit Prete"
+          },
+          "jeton_csrf": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jeton Csrf"
+          },
+          "sso": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CapaciteIndisponible"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "annuaire": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CapaciteIndisponible"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "champ_preuve": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChampSaisie"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "identite_lisible",
+          "personne",
+          "etat",
+          "libelle",
+          "qui_doit_agir",
+          "action_suivante",
+          "destination",
+          "actions_offertes",
+          "message_sans_role",
+          "bandeau_demonstration",
+          "niveau_preuve",
+          "aucun_ecran_ne_dit_prete"
+        ],
+        "title": "SessionEchange"
+      }
+    }
+  }
+}
