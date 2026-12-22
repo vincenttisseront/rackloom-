@@ -1,7 +1,7 @@
 # Incrément I01 : socle, connexion, rôles et journal d'audit
 
 **Mode :** multi-agent (`/increment I01`)
-**Dépend de :** prompt 03 validé
+**Dépend de :** prompt 03 validé, et décision A1b validée. I01 ne choisit pas la pile exacte.
 **Parallélisable avec :** aucun (fondation)
 **Worktree :** `i01-socle`
 

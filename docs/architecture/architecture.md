@@ -16,7 +16,7 @@ L’architecture de l’ancien produit n’est pas reprise.
 
 Proposer une architecture qui sert le modèle fonctionnel et qui permet à dev-serveur, dev-interface, dev-integrations et testeur-e2e de travailler en parallèle sans conflit de fichiers.
 
-Le dépôt n’a encore aucun code applicatif. Les dossiers nommés ici seront créés à I01, après validation de ce cadrage.
+Le dépôt n’a encore aucun code applicatif. Les dossiers nommés ici seront créés à I01, après validation de ce cadrage et de la pile exacte A1b. I01 ne choisit pas les outils en silence.
 
 ---
 
@@ -59,12 +59,12 @@ Le mode démonstration n’est pas un second produit. C’est un jeu de sources 
 | Persistance applicative | Personnes, rôles, projets, versions immuables, demandes, plans, empreintes, approbations, exécutions, observations, journal, références de secrets. | Rien n’est supprimé. Ce qui est versionné est immuable. |
 | Journal d’audit | Ajout seul. Transitions, décisions, suggestions retenues ou écartées, simulations, exécutions, réglages. Aucun secret. | L’auditeur reconstitue le parcours. |
 | Coffre des secrets | Enregistrer, tester, renouveler, retirer un accès déjà présent, et les secrets de connexion. Jamais réaffiché, jamais journalisé, jamais envoyé à l’IA. | Sans accès valide : « accès requis ». |
-| Relais de sortie | Unique sortie réseau. Liste de destinations approuvées. Toute sortie y passe. | Une destination absente bloque avec un motif lisible. |
+| Relais de sortie | Unique sortie réseau externe. Liste de destinations approuvées, gérée seulement par l’administrateur de plateforme. Les communications locales entre composants restent possibles. Le serveur n’est pas un chemin de sortie alternatif. | Une destination absente bloque avec un motif lisible. |
 | Connecteur vCenter | Lecture seule. Connexion, test, inventaire, source, date. Le serveur calcule le niveau de preuve. | Les ressources autorisées se choisissent parmi les machines relevées. |
 | Connecteur GitHub | Lecture seule. Dépôt, forme, versions publiées ou étiquetées. | Déclarer une application, figer une version, refuser une branche mouvante. |
 | Connecteur IA | Facultatif. Reçoit uniquement le besoin métier et les noms déjà confirmés. Produit un brouillon. | Le parcours depuis une phrase accélère la formulation. L’application fonctionne sans IA. |
 | Filtre des secrets avant l’IA | Refuse une phrase contenant un secret avant tout envoi. | Q26. |
-| Exécuteur | Seul chemin d’écriture vers l’infrastructure. Plan identifié par empreinte, revérification au démarrage réel, instantané avant modification, « Résultat incertain » si l’écriture est inconnue. | Un seul chemin d’écriture. |
+| Exécuteur | Seul chemin d’écriture vers l’infrastructure. Plan identifié par empreinte, revérification au démarrage réel, instantané avant modification, « Résultat incertain » si l’écriture est inconnue. Pas d’accès général à la base, pas d’accès permanent aux machines, pas de commande arbitraire. | Un seul chemin d’écriture. |
 | Tâches de fond | Collecte, lectures, observation, expiration, démarrage à l’heure prévue. Droits exacts de production. | Une tâche plus étroite en production qu’en test a déjà fait échouer une collecte. |
 | Sources de démonstration | Inventaire, dépôts, accès, exécution, observations et assistant simulés. Aucune cible réelle. | Exercer le parcours. Résultat : « Terminé (simulé) ». |
 | Marquage de coexistence | Bandeau permanent si la démonstration est active. Chaque objet garde son niveau de preuve. | Q18. |
@@ -136,9 +136,9 @@ Le nouveau produit a une identité, une clé de signature et un canal de mise à
 ### 2.7 Sécurité tenue par construction
 
 - Tout secret suit les mêmes interdits : jamais réaffiché, jamais transmis à l’IA, jamais journalisé, jamais dans une URL, une erreur ou une notification. Les clés de protection ne vivent pas dans le même magasin que les secrets.
-- Toute sortie réseau passe par le relais. L’administrateur configure la liste. Une destination absente bloque.
-- L’exécuteur n’écrit que sur la machine, l’application, la version et l’environnement du plan. Revérification au démarrage réel, pas seulement à la mise en file.
-- Après « Résultat incertain », la relecture est en lecture seule. Toute nouvelle écriture est une action humaine autorisée.
+- Toute sortie réseau externe passe par le relais. Les communications locales entre composants restent possibles. Le serveur n’ouvre aucune sortie externe de remplacement. Seul l’administrateur de plateforme gère la liste. Une destination absente bloque.
+- L’exécuteur n’écrit que sur la machine, l’application, la version et l’environnement du plan. Revérification au démarrage réel, pas seulement à la mise en file. Il n’a pas d’accès général à la base, seulement l’accès de l’exécution en cours, aucun accès permanent aux machines, et aucune commande arbitraire.
+- Après « Résultat incertain », la réconciliation est en lecture seule. Elle ne relance jamais automatiquement une écriture. Toute nouvelle écriture est une action humaine autorisée.
 - La vérification de certificat n’est désactivable que pour vCenter. La clé d’hôte de la machine n’est jamais ignorée.
 - Les jetons vCenter et GitHub sont en lecture seulement.
 - Le journal est unique, en ajout seul, filtré par périmètre.
@@ -178,6 +178,7 @@ Prédicats du calcul serveur, et de lui seul :
 
 - « Succès » seulement si les onze conditions du cahier §6.1 sont vraies ;
 - « Conforme » ou « Écart » seulement pour une observation réelle et récente de la version en service ;
+- la fraîcheur est une politique serveur par source, distincte de la fréquence de collecte, du statut de conformité et du droit d’exécuter une mise en service ;
 - « opérationnelle » seulement si la vérification de l’intégration est réelle et récente ;
 - aucun écran ne dit l’appliance « prête » tant qu’aucun projet n’existe, ou tant qu’une étape obligatoire n’est pas réellement faite ;
 - « Simulé » seulement pour ce que la démonstration produit ; une lecture ou une mise en service réelle garde ses libellés réels.
@@ -196,7 +197,7 @@ Lorsque I01 aura livré le socle, la préparation devra, dans cet ordre :
 4. charger les données de démonstration du socle, puis des incréments déjà fusionnés ;
 5. vérifier que le serveur et l’interface répondent, sinon échouer.
 
-Chaque worktree a sa base, son coffre local et ses ports. Une collision de port fait échouer la préparation.
+Chaque worktree a sa base, son coffre local et ses ports. Une collision de port fait échouer la préparation. Seuls des secrets de test y sont utilisés. Aucun secret réel n’y est copié.
 
 Les secrets de démonstration restent hors Git, hors journal, hors écran après saisie.
 
@@ -225,49 +226,67 @@ Erreurs historiques à ne pas reproduire, sans reprendre l’architecture de l�
 
 ---
 
-## 6. Choix que Vincent doit valider explicitement
+## 6. Choix d’architecture
 
-Les 26 décisions produit restent validées. Les choix ci-dessous sont d’architecture. Chacun a une réponse par défaut.
+Les 26 décisions produit restent validées. A1a, A2 à A7 et A9 à A19 sont validés par Vincent, avec les précisions ci-dessous. A8 reprend la politique de fraîcheur demandée. A1b reste ouvert : I01 ne commence qu’après sa validation.
 
-**A1. Pile de construction.** Défaut : interface web typée, serveur HTTP typé, base relationnelle locale. Les noms d’outils exacts seront ceux de I01, sans reprendre les modules de l’ancien produit.
+**A1a. Principe de pile. Validé.** Interface web typée, serveur HTTP typé, base relationnelle locale, contrat d’échange partagé, appliance utilisable sans ligne de commande, source unique côté serveur pour les états, actions et libellés.
 
-**A2. Découpage des processus.** Défaut : exécuteur, relais et tâches de fond distincts du serveur. L’exécuteur n’administre pas la base. Le relais est la seule sortie réseau.
+**A1b. Pile exacte. À décider avant I01.** Langage et environnement d’exécution, outil de construction de l’interface, serveur HTTP, base relationnelle, outil de migration, outil de tests navigateur, mécanisme d’installation et de démarrage. Voir §6.1. I01 ne choisit aucun de ces outils en silence.
 
-**A3. Isolation de l’exécuteur.** Défaut : processus isolé, sans privilège, avec seulement l’accès de l’exécution en cours.
+**A2. Découpage des processus. Validé.** Exécuteur, relais et tâches de fond distincts du serveur. L’exécuteur n’administre pas la base. Le relais concerne toutes les sorties réseau externes. Les communications locales entre composants restent possibles. Le serveur ne devient pas un chemin de sortie réseau alternatif.
 
-**A4. Contrat d’échange.** Défaut : schéma unique, produit avec le serveur. `contrat/echange/` appartient à dev-serveur.
+**A3. Isolation de l’exécuteur. Validé.** Processus isolé, sans privilège. Pas d’accès général à la base. Seulement l’accès de l’exécution en cours. Aucune commande arbitraire. Aucun accès permanent aux machines.
 
-**A5. Arborescence des zones.** Défaut : `serveur/`, `interface/`, `integrations/`, `tests/e2e/`, `tests/jeux/`, `contrat/`. I01 les crée.
+**A4. Contrat d’échange. Validé.** Schéma unique, produit avec le serveur. `contrat/echange/` appartient à dev-serveur.
 
-**A6. Propriétaire du schéma d’échange.** Défaut : dev-serveur, modification seulement après accord de l’orchestrateur en phase 3.
+**A5. Arborescence des zones. Validé.** `serveur/`, `interface/`, `integrations/`, `tests/e2e/`, `tests/jeux/`, `contrat/`. I01 les crée.
 
-**A7. Durée de validité du plan.** Défaut : 24 heures, affichées avec le plan. Expiration sans prolongation silencieuse. Une observation devenue périmée bloque même un plan encore dans sa durée.
+**A6. Propriétaire du schéma d’échange. Validé.** dev-serveur. Toute modification du contrat est annoncée aux agents concernés, après accord de l’orchestrateur en phase 3.
 
-**A8. Fraîcheur d’une observation de machine.** Défaut : une observation cesse d’être récente après 60 minutes. Au-delà : « Lecture périmée depuis le… ». Hors démonstration, une mise en service réelle est alors bloquée.
+**A7. Durée de validité du plan. Validé comme politique du premier lot.** 24 heures, affichées avec le plan. Expiration sans prolongation silencieuse. Une observation devenue périmée bloque même un plan encore dans sa durée. Politique serveur, jamais recopiée dans l’interface.
 
-**A9. Identité de mise à jour.** Défaut : identité, clé et canal distincts. Aucune publication sur l’ancien canal. Aucune migration. Une appliance v0.29.0 ne voit aucune version du nouveau produit.
+**A8. Fraîcheur par source. Politique du premier lot, mise à jour selon la relecture.** Pas de seuil global de 60 minutes. La collecte vCenter du premier lot est horaire. Une observation vCenter reste récente pendant 2 heures. Au-delà : « Lecture périmée depuis le… ». Une observation simulée ou périmée bloque toute mise en service réelle. Le seuil n’est pas configurable dans le premier lot. Il est défini côté serveur et réutilisé par l’interface, les contrôles et les tests. Fréquence de collecte, fraîcheur acceptable, statut de conformité et possibilité d’exécuter restent distincts.
 
-**A10. Emplacement de la clé de signature.** Défaut : hors dépôt, hors interface, hors journal. Le dépôt public ne contient aucune clé privée.
+**A9. Identité de mise à jour. Validé.** Identité, clé et canal distincts. Aucune publication sur l’ancien canal. Aucune migration. Une appliance v0.29.0 ne voit aucune version du nouveau produit.
 
-**A11. Worktrees.** Défaut : sur un dépôt sans socle, la préparation réussit et indique qu’il n’y a rien à installer. Dès que I01 a livré le socle, elle installe les dépendances, charge les données de démonstration et vérifie, ou échoue. I01 porte le critère CA5 : un nouveau worktree se prépare sans intervention manuelle, avec dépendances et données de démonstration.
+**A10. Emplacement de la clé de signature. Validé.** La clé privée reste hors dépôt, hors interface, hors journal. Seule la clé publique de vérification peut être intégrée à l’appliance ou au canal de confiance.
 
-**A12. Ports et persistance par worktree.** Défaut : chaque worktree a sa base, son coffre local et ses ports. Collision : échec, pas de partage silencieux.
+**A11. Worktrees. Validé.** Sur un dépôt sans socle, la préparation réussit et indique qu’il n’y a rien à installer. Dès que I01 a livré le socle, elle installe les dépendances, charge les données de démonstration et vérifie, ou échoue. I01 porte le critère CA5.
 
-**A13. Certificats.** Déjà tranché par Q25. Rappel seulement.
+**A12. Ports et persistance par worktree. Validé.** Chaque worktree a sa base, son coffre de test et ses ports isolés. Collision : échec, pas de partage silencieux. Seuls des secrets de test. Aucun secret réel n’est copié dans un worktree.
 
-**A14. Premier livrable d’installation.** Défaut : I01 pose connexion locale, premier compte, « Premiers pas », journal, catalogue, démonstration. L’installation guidée et la mise à jour restent dans l’architecture ; leur écran dit « non vérifié » tant qu’ils n’ont pas été exercés. Aucune ISO n’est promise par ce cadrage.
+**A13. Certificats. Validé.** Déjà tranché par Q25. Rappel seulement.
 
-**A15. Secrets d’intégration.** Défaut : mêmes interdits que l’accès machine du coffre.
+**A14. Premier livrable d’installation. Validé.** I01 pose connexion locale, premier compte, « Premiers pas », journal, catalogue, démonstration. L’installation guidée et la mise à jour restent « non vérifié » tant qu’elles n’ont pas été exercées. Aucune ISO n’est promise par ce cadrage.
 
-**A16. Clé d’hôte de la machine.** Défaut : jamais ignorée. Une clé inconnue ou changée bloque. La confirmation d’une clé nouvelle est une action humaine autorisée, auditée.
+**A15. Secrets d’intégration. Validé.** Mêmes interdits que l’accès machine du coffre.
 
-**A17. Liste du relais.** Défaut : l’administrateur configure les intégrations et la liste. Ajout ou retrait audité. Destination absente : blocage.
+**A16. Clé d’hôte de la machine. Validé.** Jamais ignorée. Une clé inconnue ou changée bloque. La confirmation est humaine, explicite et auditée.
 
-**A18. Relecture après « Résultat incertain ».** Défaut : lecture seule.
+**A17. Liste du relais. Validé.** Seul l’administrateur de plateforme gère la liste des destinations autorisées. Ajout ou retrait audité. Destination absente : l’opération est bloquée avec un motif lisible.
 
-**A19. Exception de certificat pour la machine.** Défaut : non. L’exception est seulement vCenter.
+**A18. Réconciliation après « Résultat incertain ». Validé.** Lecture seule. Elle ne relance jamais automatiquement une écriture.
+
+**A19. Exception de certificat pour la machine. Validé.** Non. L’exception est seulement vCenter, conformément à Q25. Aucune exception pour une machine, GitHub, l’IA, les notifications ou les mises à jour.
 
 Aucune de ces réponses ne donne la main à l’IA, n’ajoute de second chemin d’écriture, ni ne mélange les niveaux de preuve.
+
+### 6.1 A1b. Pile exacte, encore à valider
+
+I01 ne commence pas tant que A1b n’est pas validé. Les options ci-dessous n’engagent aucun outil.
+
+| Élément | Options étudiées | Recommandation | Conséquence |
+|---|---|---|---|
+| Langage et environnement | Python 3.12 ; Go ; TypeScript côté serveur | Python 3.12 | Typage, tests et bibliothèques d’infrastructure déjà adaptés à une appliance hors ligne. Go simplifie le binaire, au prix d’un écosystème d’intégrations plus étroit. TypeScript unifie le langage, au prix d’un serveur moins habituel pour l’exécution et le coffre. |
+| Interface | Vue 3 + TypeScript + outil de construction SPA ; React + TypeScript ; pages serveur | Vue 3, TypeScript, construction SPA | L’interface consomme le contrat serveur sans recalculer les états. Les pages serveur mélangeraient affichage et calcul. |
+| Serveur HTTP | FastAPI ; autre serveur HTTP typé Python ; serveur Go | FastAPI | Schéma d’échange typé, erreurs strictes, contrat exportable vers l’interface et les tests. |
+| Base relationnelle | PostgreSQL locale ; SQLite | PostgreSQL locale | Journal en ajout seul, sessions, worktrees isolés et tâches concurrentes tiennent mieux qu’avec un fichier unique. SQLite simplifie l’appliance, au prix des écritures concurrentes. |
+| Migrations | Alembic ; migrations SQL manuelles | Alembic | Chaque changement de schéma est versionné et rejouable dans un worktree. |
+| Tests navigateur | Playwright ; Cypress | Playwright | Parcours de bout en bout, plusieurs navigateurs, contrôle d’accessibilité. |
+| Installation et démarrage | Services système sur l’appliance ; Compose seulement en développement | Services système en production ; Compose admis pour le développement et les worktrees | L’appliance démarre sans ligne de commande pour le parcours courant. L’ISO n’est pas promise par I01. |
+
+**Choix à valider.** Retenir la recommandation, ou nommer une autre combinaison parmi les options étudiées. Tant que ce choix n’est pas écrit, I01 reste bloqué.
 
 ---
 
@@ -284,7 +303,7 @@ Aucune de ces réponses ne donne la main à l’IA, n’ajoute de second chemin 
 | 7 | Secrets jamais transmis à l’IA, affichés après saisie ou écrits au journal | §2, §2.7 |
 | 8 | Démonstration coexistable avec le réel, sans mélange des preuves | §2.5 |
 | 9 | Zones pour les quatre agents | `docs/architecture/zones.md` |
-| 10 | États, actions et libellés : source unique côté serveur | §3 |
+| 10 | États, actions et libellés : source unique côté serveur | §3, A1a |
 | 11 | Worktrees préparables avec dépendances et données de démonstration | §4, A11 : sans socle, la préparation réussit et dit qu’il n’y a rien à installer ; après I01, elle installe, charge et vérifie, ou échoue. CA5 de I01. |
 | 12 | Aucun code | Ce cadrage seulement |
 

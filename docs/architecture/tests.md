@@ -164,7 +164,7 @@ I09 livre le parcours de démonstration jusqu’à « Terminé (simulé) ». Le 
 | I10 | Observation simulée ; retour arrière non offert comme réel | Retour arrière réel : non vérifié | Observation, droits de production | Lecture périmée au-delà du seuil |
 | I11 | Chiffres recalculés ; simulé séparé | Canaux réels : non vérifié | — | Niveau réel des intégrations |
 
-Défauts chiffrés repris de l’architecture, à valider avec A7 et A8 : plan valide 24 heures ; observation de machine récente 60 minutes. Les tests avancent l’horloge. Ils n’inventent pas un second seuil.
+Politiques serveur du premier lot : plan valide 24 heures ; observation vCenter récente pendant 2 heures, la collecte étant horaire. Au-delà de 2 heures : « Lecture périmée depuis le… ». Une observation simulée ou périmée bloque une mise en service réelle. Les tests avancent l’horloge. Ils n’inventent pas un second seuil, et ils ne rendent pas le seuil configurable.
 
 ---
 
