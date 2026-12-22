@@ -419,37 +419,17 @@ def creer_application(
             raise objet_inexistant()
         return personne
 
-    def _exiger_admin_comptes(session: Any, personne: Personne, *, ecriture: bool) -> None:
-        if peut_gerer_comptes(personne):
-            return
-        # Dans le périmètre plateforme sans le droit : refus explicite, journalisé.
-        # Hors périmètre : l'objet n'existe pas. Les comptes sont un objet d'administration.
-        if est_auditeur_global(personne):
-            ajouter(
-                session,
-                horloge_app,
-                action="refusee",
-                objet="Comptes",
-                personne=personne,
-                detail=libelle("motif.droit_insuffisant"),
-            )
-            raise droit_insuffisant(auditeur=True)
-        if ecriture:
-            ajouter(
-                session,
-                horloge_app,
-                action="refusee",
-                objet="Comptes",
-                personne=personne,
-                detail=libelle("motif.droit_insuffisant"),
-            )
-        raise objet_inexistant()
+    def _exiger_lecture_comptes(personne: Personne) -> None:
+        # Hors administrateur, y compris l'auditeur : l'objet n'existe pas.
+        # Une lecture n'ajoute pas d'entrée au journal.
+        if not peut_gerer_comptes(personne):
+            raise objet_inexistant()
 
     @app.get("/api/comptes", response_model=ComptesListeEchange)
     def comptes(request: Request) -> dict[str, Any]:
         with session_bd() as session:
             _ligne, personne = _session_courante(request, session, csrf=False)
-            _exiger_admin_comptes(session, personne, ecriture=False)
+            _exiger_lecture_comptes(personne)
             actif = demonstration_active(session, integrations_app)
             liste = []
             for cible in lister_comptes(session):
@@ -514,7 +494,7 @@ def creer_application(
     def lire_compte(reference: str, request: Request) -> dict[str, Any]:
         with session_bd() as session:
             _ligne, personne = _session_courante(request, session, csrf=False)
-            _exiger_admin_comptes(session, personne, ecriture=False)
+            _exiger_lecture_comptes(personne)
             cible = _compte_ou_404(session, reference)
             fiche = enveloppe_personne(cible)
             fiche["actions_offertes"] = actions_compte(

@@ -207,7 +207,7 @@ def test_role_projet_et_operateur_refuses(client: TestClient) -> None:
     assert "non disponible" in projet.json()["motif"]
 
 
-def test_auditeur_lecture_comptes_journalise_le_refus(client: TestClient) -> None:
+def test_auditeur_lecture_comptes_objet_inexistant_sans_journal(client: TestClient) -> None:
     amorcer(client)
     connecter(client, "camille@rackloom.demo.invalid", SECRET_ADMIN)
     creation = client.post(
@@ -221,8 +221,9 @@ def test_auditeur_lecture_comptes_journalise_le_refus(client: TestClient) -> Non
         headers=entete_csrf(client),
     )
     assert creation.status_code == 200, creation.text
+    reference = creation.json()["reference"]
     client.post(
-        f"/api/comptes/{creation.json()['reference']}/roles",
+        f"/api/comptes/{reference}/roles",
         json={"role": "Auditeur", "portee": "globale", "secret_connexion": SECRET_ADMIN},
         headers=entete_csrf(client),
     )
@@ -231,14 +232,15 @@ def test_auditeur_lecture_comptes_journalise_le_refus(client: TestClient) -> Non
     assert audit.status_code == 200
 
     refus = client.get("/api/comptes")
-    assert refus.status_code == 403
-    assert (
-        refus.json()["motif"]
-        == "L'auditeur ne fait que lire. Un administrateur de plateforme peut agir."
-    )
+    assert refus.status_code == 404
+    assert refus.json()["motif"] == "L'objet n'existe pas."
     assert "comptes" not in refus.json()
     assert SECRET_ADMIN not in refus.text
     assert SECRET_AUTRE not in refus.text
+    fiche = client.get(f"/api/comptes/{reference}")
+    assert fiche.status_code == 404
+    assert fiche.json()["motif"] == "L'objet n'existe pas."
+    assert "Alex Martin" not in fiche.text
 
     journal_auditeur = client.get("/api/journal")
     assert journal_auditeur.status_code == 200
@@ -256,8 +258,7 @@ def test_auditeur_lecture_comptes_journalise_le_refus(client: TestClient) -> Non
         for entree in journal.json()["entrees"]
         if entree["action"] == "action refusée" and entree["personne"] == "Alex Martin"
     ]
-    assert refusees
-    assert refusees[0]["objet"] == "Comptes"
+    assert refusees == []
     texte = journal.text
     assert SECRET_ADMIN not in texte
     assert SECRET_AUTRE not in texte
@@ -279,10 +280,15 @@ def test_personne_sans_role_ne_voit_pas_les_comptes(client: TestClient) -> None:
     assert creation.status_code == 200
     client.post("/api/deconnexion", headers=entete_csrf(client))
     connecter(client, "sans@rackloom.demo.invalid", SECRET_AUTRE)
+    reference = creation.json()["reference"]
     refus = client.get("/api/comptes")
     assert refus.status_code == 404
     assert refus.json()["motif"] == "L'objet n'existe pas."
     assert "comptes" not in refus.json()
+    fiche = client.get(f"/api/comptes/{reference}")
+    assert fiche.status_code == 404
+    assert fiche.json()["motif"] == "L'objet n'existe pas."
+    assert "Sans Role" not in fiche.text
     client.post("/api/deconnexion", headers=entete_csrf(client))
     connecter(client, "camille@rackloom.demo.invalid", SECRET_ADMIN)
     entrees = client.get("/api/journal").json()["entrees"]
@@ -325,11 +331,39 @@ def test_auditeur_ne_cree_pas_de_compte(client: TestClient) -> None:
         headers=entete_csrf(client),
     )
     assert refus.status_code == 403
+    assert (
+        refus.json()["motif"]
+        == "L'auditeur ne fait que lire. Un administrateur de plateforme peut agir."
+    )
     journal = client.get("/api/journal")
     assert journal.status_code == 200
-    actions = [e["action"] for e in journal.json()["entrees"]]
-    assert "action refusée" in actions
-    assert "preuve d'identité refusée" not in actions or True
+    refusees = [
+        entree
+        for entree in journal.json()["entrees"]
+        if entree["action"] == "action refusée" and entree["personne"] == "Alex Martin"
+    ]
+    assert refusees
+    assert refusees[0]["objet"] == "Comptes"
+
+    attribution = client.post(
+        f"/api/comptes/{creation.json()['reference']}/roles",
+        json={"role": "Auditeur", "portee": "globale", "secret_connexion": SECRET_AUTRE},
+        headers=entete_csrf(client),
+    )
+    assert attribution.status_code == 403
+    assert (
+        attribution.json()["motif"]
+        == "L'auditeur ne fait que lire. Un administrateur de plateforme peut agir."
+    )
+    journal_apres = client.get("/api/journal")
+    refusees_roles = [
+        entree
+        for entree in journal_apres.json()["entrees"]
+        if entree["action"] == "action refusée"
+        and entree["personne"] == "Alex Martin"
+        and entree["objet"] == "Rôles"
+    ]
+    assert refusees_roles
 
 
 def test_demonstration_bandeau_et_preuve(client: TestClient, integrations) -> None:
