@@ -10,10 +10,10 @@ from rackloom.horloge import (
     Horloge,
     HorlogeSysteme,
     formater_lisible,
-    formater_verification,
     parser_instant,
 )
 from rackloom.integrations import FaitsBranchements, PortIntegrations
+from rackloom.preuve import libelle_date
 
 
 def appliance_dite_prete(*, projets_existants: int, etapes_obligatoires_faites: bool) -> bool:
@@ -32,11 +32,8 @@ def _instant_lecture(valeur: str | None, horloge: Horloge) -> datetime:
     return parser_instant(valeur) or horloge.maintenant()
 
 
-def _affichage(niveau: str, instant: datetime, *, lecture_reussie: bool) -> str:
-    marque = (
-        libelle("premiers_pas.verifie_le") if lecture_reussie else libelle("premiers_pas.lu_le")
-    )
-    return f"{niveau}, {marque} {formater_verification(instant)}"
+def _affichage(niveau: str, instant: datetime, *, niveau_preuve: str) -> str:
+    return f"{niveau}, {libelle_date(niveau_preuve, instant)}"
 
 
 def _etape(
@@ -49,6 +46,9 @@ def _etape(
     lecture_reussie: bool,
     mention: str | None = None,
 ) -> dict[str, Any]:
+    # I01 : toute lecture de Premiers pas reste réel non vérifié.
+    niveau_preuve = libelle("preuve.reel_non_verifie")
+    date_preuve = libelle_date(niveau_preuve, instant)
     etape: dict[str, Any] = {
         "libelle": libelle_etape,
         "obligatoire": obligatoire,
@@ -57,9 +57,9 @@ def _etape(
         "faite": False,
         "source": source,
         "date": formater_lisible(instant),
-        "date_verification": formater_verification(instant),
-        "libelle_affichage": _affichage(niveau, instant, lecture_reussie=lecture_reussie),
-        "niveau_preuve": libelle("preuve.reel_non_verifie"),
+        "date_verification": date_preuve,
+        "libelle_affichage": _affichage(niveau, instant, niveau_preuve=niveau_preuve),
+        "niveau_preuve": niveau_preuve,
         "fraicheur": libelle("integration.non_verifie")
         if not lecture_reussie
         else libelle("preuve.reel_non_verifie"),

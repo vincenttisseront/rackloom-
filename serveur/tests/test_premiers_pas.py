@@ -61,7 +61,13 @@ def test_premiers_pas_liste_les_manques_reels() -> None:
         _affirmer_etape_honnete(etape)
     projet = corps["etapes"][3]
     assert projet["niveau"] == "Aucun projet n'existe"
-    assert projet["libelle_affichage"] == "Aucun projet n'existe, vérifié le 22/12 à 15:20"
+    assert projet["niveau_preuve"] == "réel non vérifié"
+    assert projet["date_verification"] == "Relevé le 22/12 à 15:20 (non vérifié)"
+    assert projet["libelle_affichage"] == (
+        "Aucun projet n'existe, Relevé le 22/12 à 15:20 (non vérifié)"
+    )
+    assert "Vérifié le" not in projet["libelle_affichage"]
+    assert "vérifié le" not in projet["libelle_affichage"]
     assert projet["source"] == "Registre des projets de l'appliance"
     assert projet["date"] == "22/12/2026 15:20"
 
@@ -105,9 +111,16 @@ def test_api_premiers_pas_source_date_jamais_fait(
         assert etape["faite"] is False
         assert etape["niveau"] != "fait"
         assert "fait" not in etape["niveau"]
+        assert etape["niveau_preuve"] == "réel non vérifié"
+        assert etape["date_verification"].startswith("Relevé le ")
+        assert etape["date_verification"].endswith(" (non vérifié)")
+        assert "Vérifié le" not in etape["date_verification"]
+        assert "vérifié le" not in etape["libelle_affichage"]
+        assert "Vérifié le" not in etape["libelle_affichage"]
     assert corps["etapes"][0]["niveau"] == "non configuré"
     assert corps["etapes"][3]["niveau"] == "Aucun projet n'existe"
-    assert "vérifié le" in corps["etapes"][3]["libelle_affichage"]
+    assert "Relevé le" in corps["etapes"][3]["libelle_affichage"]
+    assert "(non vérifié)" in corps["etapes"][3]["libelle_affichage"]
 
 
 def test_api_lecture_impossible_sans_niveau_invente(

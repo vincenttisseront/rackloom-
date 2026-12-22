@@ -71,8 +71,10 @@ LIBELLES: dict[str, str] = {
     "premiers_pas.ia_facultative": "L'appliance fonctionne sans IA",
     "premiers_pas.aucun_projet": "Aucun projet n'existe",
     "premiers_pas.interdit_prete": "Aucun écran n'annonce l'appliance utilisable sans projet",
-    "premiers_pas.verifie_le": "vérifié le",
-    "premiers_pas.lu_le": "lu le",
+    "date.verifie_le": "Vérifié le",
+    "date.releve_le": "Relevé le",
+    "date.non_verifie": "(non vérifié)",
+    "date.simule_le": "Simulé le",
     "source.faits_integration": "Faits d'intégration de l'appliance",
     "source.projets_appliance": "Registre des projets de l'appliance",
     # Intégrations
@@ -152,6 +154,10 @@ LIBELLES: dict[str, str] = {
     "suite.confirmer_identite": "Confirmer votre identité, puis recommencer l'action",
     "suite.lire_marquage": "Lire le marquage ; ne pas prendre le simulé pour du réel",
     "suite.lire_historique": "Lire l'historique",
+    "suite.aucune_action": "Aucune action attendue de votre part",
+    "suite.completer_brouillon": "Compléter le brouillon",
+    "suite.attribuer_ressources": "attribuer les ressources",
+    "attente.prefixe": "En attente de",
     # Motifs
     "motif.objet_inexistant": "L'objet n'existe pas.",
     "motif.droit_insuffisant": "Cette action n'est pas permise. Un administrateur de plateforme peut agir.",

@@ -220,10 +220,14 @@ def test_sans_role_utilisateur_projet_n_est_pas_sans_role(client: TestClient) ->
     assert connexion.status_code == 200
     corps = connexion.json()
     assert corps["message_sans_role"] is None
-    assert corps["destination"] == "Référent"
+    assert corps["destination"] == "role_projet"
+    assert corps["action_suivante"] != "Référent"
+    assert corps["qui_doit_agir"] != corps["action_suivante"]
     assert "aucun rôle" not in (corps["destination"] or "")
     session = client.get("/api/session")
     assert session.json()["message_sans_role"] is None
+    assert session.json()["destination"] == "role_projet"
+    assert session.json()["action_suivante"] != "Référent"
     refus = client.get("/api/sans-role")
     assert refus.status_code == 404
     assert refus.json()["motif"] == "L'objet n'existe pas."

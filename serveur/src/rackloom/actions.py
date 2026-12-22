@@ -135,10 +135,7 @@ def destination_libelle(personne: Personne) -> str:
     if dest == "journal":
         return libelle("destination.journal")
     if dest == "role_projet":
-        liens = roles_projet_actifs(personne)
-        if liens:
-            return _libelle_role(liens[0].role)
-        return libelle("portee.projet")
+        return "role_projet"
     return libelle("destination.sans_role")
 
 

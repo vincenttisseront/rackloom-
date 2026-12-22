@@ -102,3 +102,19 @@ class ReglageAppliance(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True, default=1)
     demonstration_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+
+
+class SituationMembreFixture(Base):
+    """Fixture de test I01. Aucune API produit n'écrit cette table. Aucun projet réel."""
+
+    __tablename__ = "situation_membre_fixture"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    personne_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("personne.id"), nullable=False, unique=True
+    )
+    cas: Mapped[str] = mapped_column(String(32), nullable=False)
+    action_suivante: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    autre_nom: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    autre_role_libelle: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    posee_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

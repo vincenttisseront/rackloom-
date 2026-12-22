@@ -1374,9 +1374,9 @@
           }
         }
       },
-      "patch": {
+      "delete": {
         "summary": "Journal Interdit",
-        "operationId": "journal_interdit_api_journal_patch",
+        "operationId": "journal_interdit_api_journal_delete",
         "parameters": [
           {
             "name": "reference",
@@ -1402,7 +1402,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "title": "Response Journal Interdit Api Journal Patch"
+                  "title": "Response Journal Interdit Api Journal Delete"
                 }
               }
             }
@@ -1461,7 +1461,7 @@
       },
       "put": {
         "summary": "Journal Interdit",
-        "operationId": "journal_interdit_api_journal_patch",
+        "operationId": "journal_interdit_api_journal_delete",
         "parameters": [
           {
             "name": "reference",
@@ -1487,7 +1487,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "title": "Response Journal Interdit Api Journal Patch"
+                  "title": "Response Journal Interdit Api Journal Delete"
                 }
               }
             }
@@ -1544,9 +1544,9 @@
           }
         }
       },
-      "delete": {
+      "patch": {
         "summary": "Journal Interdit",
-        "operationId": "journal_interdit_api_journal_patch",
+        "operationId": "journal_interdit_api_journal_delete",
         "parameters": [
           {
             "name": "reference",
@@ -1572,7 +1572,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "title": "Response Journal Interdit Api Journal Patch"
+                  "title": "Response Journal Interdit Api Journal Delete"
                 }
               }
             }
@@ -1708,9 +1708,9 @@
           }
         }
       },
-      "patch": {
+      "delete": {
         "summary": "Journal Interdit",
-        "operationId": "journal_interdit_api_journal__reference__patch",
+        "operationId": "journal_interdit_api_journal__reference__delete",
         "parameters": [
           {
             "name": "reference",
@@ -1736,7 +1736,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "title": "Response Journal Interdit Api Journal  Reference  Patch"
+                  "title": "Response Journal Interdit Api Journal  Reference  Delete"
                 }
               }
             }
@@ -1795,7 +1795,7 @@
       },
       "put": {
         "summary": "Journal Interdit",
-        "operationId": "journal_interdit_api_journal__reference__patch",
+        "operationId": "journal_interdit_api_journal__reference__delete",
         "parameters": [
           {
             "name": "reference",
@@ -1821,7 +1821,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "title": "Response Journal Interdit Api Journal  Reference  Patch"
+                  "title": "Response Journal Interdit Api Journal  Reference  Delete"
                 }
               }
             }
@@ -1878,9 +1878,9 @@
           }
         }
       },
-      "delete": {
+      "patch": {
         "summary": "Journal Interdit",
-        "operationId": "journal_interdit_api_journal__reference__patch",
+        "operationId": "journal_interdit_api_journal__reference__delete",
         "parameters": [
           {
             "name": "reference",
@@ -1906,7 +1906,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "title": "Response Journal Interdit Api Journal  Reference  Patch"
+                  "title": "Response Journal Interdit Api Journal  Reference  Delete"
                 }
               }
             }
@@ -3688,6 +3688,17 @@
           "destination": {
             "type": "string",
             "title": "Destination"
+          },
+          "texte_attente": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Texte Attente"
           },
           "actions_offertes": {
             "items": {

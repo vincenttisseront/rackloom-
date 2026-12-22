@@ -166,6 +166,7 @@ class SessionEchange(BaseModel):
     qui_doit_agir: str
     action_suivante: str
     destination: str
+    texte_attente: str | None = None
     actions_offertes: list[ActionOfferte]
     message_sans_role: str | None
     bandeau_demonstration: BandeauDemonstration | None

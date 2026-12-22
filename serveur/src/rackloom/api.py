@@ -47,6 +47,7 @@ from rackloom.configuration import Configuration, charger
 from rackloom.demonstration import changer as changer_demonstration
 from rackloom.demonstration import etat as etat_demonstration
 from rackloom.droits import (
+    a_un_role_projet,
     est_admin,
     est_auditeur_global,
     peut_gerer_comptes,
@@ -96,6 +97,7 @@ from rackloom.sessions import (
     lire_session,
     ouvrir,
 )
+from rackloom.situation_membre import pour_session as situation_membre
 from rackloom.base import session_bd
 
 
@@ -204,6 +206,28 @@ def creer_application(
     def _bandeau(session: Any) -> dict[str, Any] | None:
         return bandeau(demonstration_active(session, integrations_app))
 
+    def _champs_session(session: Any, personne: Personne) -> dict[str, Any]:
+        destination = destination_libelle(personne)
+        membre_seul = (
+            a_un_role_projet(personne)
+            and not est_admin(personne)
+            and not est_auditeur_global(personne)
+        )
+        if membre_seul:
+            situation = situation_membre(session, personne)
+            return {
+                "destination": "role_projet",
+                "qui_doit_agir": situation["qui_doit_agir"],
+                "action_suivante": situation["action_suivante"],
+                "texte_attente": situation["texte_attente"],
+            }
+        return {
+            "destination": destination,
+            "qui_doit_agir": personne.nom_affiche,
+            "action_suivante": destination,
+            "texte_attente": None,
+        }
+
     def _poser_cookies(reponse: Response, *, session_jeton: str | None, csrf: str) -> None:
         reponse.set_cookie(COOKIE_CSRF, csrf, httponly=False, samesite="lax", path="/")
         if session_jeton:
@@ -306,14 +330,16 @@ def creer_application(
             )
             jeton, csrf, _ligne = ouvrir(session, horloge_app, personne)
             actif = demonstration_active(session, integrations_app)
+            champs = _champs_session(session, personne)
             corps = {
                 "identite_lisible": personne.nom_affiche,
                 "personne": enveloppe_personne(personne),
                 "etat": "ouverte",
                 "libelle": libelle("session.ouverte"),
-                "qui_doit_agir": personne.nom_affiche,
-                "action_suivante": destination_libelle(personne),
-                "destination": destination_libelle(personne),
+                "qui_doit_agir": champs["qui_doit_agir"],
+                "action_suivante": champs["action_suivante"],
+                "destination": champs["destination"],
+                "texte_attente": champs["texte_attente"],
                 "actions_offertes": actions_session(personne, demonstration_active=actif),
                 "message_sans_role": message_sans_role(personne),
                 "bandeau_demonstration": bandeau(actif),
@@ -351,14 +377,16 @@ def creer_application(
         with session_bd() as session:
             _ligne, personne = _session_courante(request, session, csrf=False)
             actif = demonstration_active(session, integrations_app)
+            champs = _champs_session(session, personne)
             return {
                 "identite_lisible": personne.nom_affiche,
                 "personne": enveloppe_personne(personne),
                 "etat": "ouverte",
                 "libelle": libelle("session.ouverte"),
-                "qui_doit_agir": personne.nom_affiche,
-                "action_suivante": destination_libelle(personne),
-                "destination": destination_libelle(personne),
+                "qui_doit_agir": champs["qui_doit_agir"],
+                "action_suivante": champs["action_suivante"],
+                "destination": champs["destination"],
+                "texte_attente": champs["texte_attente"],
                 "actions_offertes": actions_session(personne, demonstration_active=actif),
                 "message_sans_role": message_sans_role(personne),
                 "bandeau_demonstration": bandeau(actif),

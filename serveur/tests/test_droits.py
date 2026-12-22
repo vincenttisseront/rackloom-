@@ -80,7 +80,7 @@ def test_utilisateur_projet_n_est_pas_sans_role() -> None:
     assert peut_voir_ecran_sans_role(referent) is False
     assert message_sans_role(referent) is None
     assert destination_apres_connexion(referent) == "role_projet"
-    assert destination_libelle(referent) == "Référent"
+    assert destination_libelle(referent) == "role_projet"
     assert peut_voir_liste_projets(referent) is False
     fiche = enveloppe_personne(referent)
     assert fiche["libelle"] == "Actif"

@@ -31,6 +31,12 @@ def test_catalogue_contient_les_libelles_i01_et_d_honnetete() -> None:
     ]
     assert export["libelles"]["source.faits_integration"] == "Faits d'intégration de l'appliance"
     assert export["libelles"]["source.projets_appliance"] == "Registre des projets de l'appliance"
+    assert export["libelles"]["date.verifie_le"] == "Vérifié le"
+    assert export["libelles"]["date.releve_le"] == "Relevé le"
+    assert export["libelles"]["date.non_verifie"] == "(non vérifié)"
+    assert export["libelles"]["date.simule_le"] == "Simulé le"
+    assert export["libelles"]["suite.aucune_action"] == "Aucune action attendue de votre part"
+    assert "premiers_pas.verifie_le" not in export["libelles"]
 
 
 def test_catalogue_contient_les_libelles_de_champs_et_filtres() -> None:
