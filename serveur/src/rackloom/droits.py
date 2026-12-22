@@ -2,14 +2,33 @@
 
 from __future__ import annotations
 
-from rackloom.modeles import Personne, RoleGlobal
+from rackloom.modeles import Personne, RoleGlobal, RoleProjet
 
 ROLE_ADMIN = "administrateur_plateforme"
 ROLE_AUDITEUR = "auditeur"
+ROLES_PROJET = frozenset({"auditeur", "referent", "operateur", "approbateur"})
 
 
 def roles_actifs(personne: Personne) -> list[str]:
+    """Rôles globaux encore attribués."""
     return [role.role for role in personne.roles if role.retire_le is None]
+
+
+def roles_projet_actifs(personne: Personne) -> list[RoleProjet]:
+    liens = getattr(personne, "roles_projet", None) or []
+    return [lien for lien in liens if lien.retire_le is None]
+
+
+def a_un_role_global(personne: Personne) -> bool:
+    return bool(roles_actifs(personne))
+
+
+def a_un_role_projet(personne: Personne) -> bool:
+    return bool(roles_projet_actifs(personne))
+
+
+def a_un_role(personne: Personne) -> bool:
+    return a_un_role_global(personne) or a_un_role_projet(personne)
 
 
 def est_admin(personne: Personne) -> bool:
@@ -21,7 +40,11 @@ def est_auditeur_global(personne: Personne) -> bool:
 
 
 def sans_role(personne: Personne) -> bool:
-    return not roles_actifs(personne)
+    return not a_un_role(personne)
+
+
+def peut_voir_ecran_sans_role(personne: Personne) -> bool:
+    return sans_role(personne)
 
 
 def peut_lire_journal(personne: Personne) -> bool:
@@ -41,6 +64,8 @@ def destination_apres_connexion(personne: Personne) -> str:
         return "premiers_pas"
     if est_auditeur_global(personne):
         return "journal"
+    if a_un_role_projet(personne):
+        return "role_projet"
     return "sans_role"
 
 

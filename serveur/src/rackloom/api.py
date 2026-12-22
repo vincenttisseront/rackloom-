@@ -51,6 +51,7 @@ from rackloom.droits import (
     est_auditeur_global,
     peut_gerer_comptes,
     peut_lire_journal,
+    peut_voir_ecran_sans_role,
     peut_voir_premiers_pas,
 )
 from rackloom.erreurs import (
@@ -161,7 +162,8 @@ def creer_application(
         return request.headers.get(ENTETE_CSRF) or request.headers.get("X-Jeton-CSRF")
 
     def _exiger_csrf_anonyme(request: Request, session: Any) -> None:
-        jeton = _csrf_entete(request) or request.cookies.get(COOKIE_CSRF)
+        # Le cookie est envoyé automatiquement : seul l'en-tête prouve l'intention.
+        jeton = _csrf_entete(request)
         if not csrf_anonyme_valide(session, jeton):
             raise ErreurMetier(
                 motif=libelle("motif.csrf"),
@@ -735,6 +737,8 @@ def creer_application(
     def sans_role(request: Request) -> dict[str, Any]:
         with session_bd() as session:
             _ligne, personne = _session_courante(request, session, csrf=False)
+            if not peut_voir_ecran_sans_role(personne):
+                raise objet_inexistant()
             return {
                 "identite_lisible": personne.nom_affiche,
                 "etat": "sans_role",

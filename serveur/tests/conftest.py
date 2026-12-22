@@ -51,7 +51,7 @@ def client(horloge: HorlogeFigee, integrations: IntegrationsMemoire) -> Iterator
     reinitialiser_moteur()
     moteur_local = moteur()
     with moteur_local.begin() as connexion:
-        connexion.execute(text("TRUNCATE journal_entree, session_auth, jeton_csrf_anonyme, role_global, personne, reglage_appliance CASCADE"))
+        connexion.execute(text("TRUNCATE journal_entree, session_auth, jeton_csrf_anonyme, role_projet, role_global, personne, reglage_appliance CASCADE"))
         connexion.execute(
             text("INSERT INTO reglage_appliance (id, demonstration_active) VALUES (1, false)")
         )

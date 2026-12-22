@@ -11,9 +11,25 @@ from rackloom.droits import (
     est_admin,
     est_auditeur_global,
     roles_actifs,
+    roles_projet_actifs,
     sans_role,
 )
 from rackloom.modeles import Personne
+
+LIBELLE_ROLE = {
+    "administrateur_plateforme": "role.administrateur_plateforme",
+    "auditeur": "role.auditeur",
+    "referent": "role.referent",
+    "operateur": "role.operateur",
+    "approbateur": "role.approbateur",
+}
+
+
+def _libelle_role(role: str) -> str:
+    cle = LIBELLE_ROLE.get(role)
+    if cle is None:
+        return libelle("libelle.absent")
+    return libelle(cle)
 
 
 def actions_accueil(*, amorcee: bool) -> list[dict[str, str]]:
@@ -67,20 +83,19 @@ def enveloppe_personne(personne: Personne) -> dict[str, Any]:
     for lien in personne.roles:
         if lien.retire_le is not None:
             continue
-        if lien.role == ROLE_ADMIN:
-            roles.append(
-                {
-                    "libelle": libelle("role.administrateur_plateforme"),
-                    "portee": libelle("portee.globale"),
-                }
-            )
-        elif lien.role == "auditeur":
-            roles.append(
-                {
-                    "libelle": libelle("role.auditeur"),
-                    "portee": libelle("portee.globale"),
-                }
-            )
+        roles.append(
+            {
+                "libelle": _libelle_role(lien.role),
+                "portee": libelle("portee.globale"),
+            }
+        )
+    for lien in roles_projet_actifs(personne):
+        roles.append(
+            {
+                "libelle": _libelle_role(lien.role),
+                "portee": libelle("portee.projet"),
+            }
+        )
     etat_compte = "retire" if personne.etat != "actif" else "actif"
     libelle_etat = libelle("compte.retire") if etat_compte == "retire" else libelle("compte.actif")
     if etat_compte == "actif" and not roles:
@@ -118,6 +133,11 @@ def destination_libelle(personne: Personne) -> str:
         return libelle("destination.premiers_pas")
     if dest == "journal":
         return libelle("destination.journal")
+    if dest == "role_projet":
+        liens = roles_projet_actifs(personne)
+        if liens:
+            return _libelle_role(liens[0].role)
+        return libelle("portee.projet")
     return libelle("destination.sans_role")
 
 

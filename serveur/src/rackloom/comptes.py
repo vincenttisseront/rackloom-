@@ -3,9 +3,8 @@
 from __future__ import annotations
 
 import uuid
-from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session, selectinload
 
 from rackloom.catalogue import libelle
@@ -24,9 +23,17 @@ from rackloom.secrets import hasher_secret, secret_acceptable, secret_correspond
 from rackloom.sessions import charger_personne, fermer_toutes
 
 
+# Verrou transactionnel d'appliance : un seul amorçage à la fois.
+VERROU_AMORCAGE = 1_010_001
+
+
+def _options_personne():
+    return (selectinload(Personne.roles), selectinload(Personne.roles_projet))
+
+
 def personnes_toutes(session: Session) -> list[Personne]:
     return list(
-        session.scalars(select(Personne).options(selectinload(Personne.roles)).order_by(Personne.nom_affiche))
+        session.scalars(select(Personne).options(*_options_personne()).order_by(Personne.nom_affiche))
     )
 
 
@@ -38,10 +45,21 @@ def appliance_amorcee(session: Session) -> bool:
     return compter_personnes(session) > 0
 
 
+def verrouiller_amorcage(session: Session) -> None:
+    """Sérialise l'amorçage côté PostgreSQL. Un simple comptage ne suffit pas."""
+    session.execute(text("SELECT pg_advisory_xact_lock(:cle)"), {"cle": VERROU_AMORCAGE})
+    ligne = session.execute(text("SELECT id FROM reglage_appliance WHERE id = 1 FOR UPDATE")).first()
+    if ligne is None:
+        session.execute(
+            text("INSERT INTO reglage_appliance (id, demonstration_active) VALUES (1, false)")
+        )
+        session.execute(text("SELECT id FROM reglage_appliance WHERE id = 1 FOR UPDATE"))
+
+
 def trouver_par_identifiant(session: Session, identifiant: str) -> Personne | None:
     return session.scalar(
         select(Personne)
-        .options(selectinload(Personne.roles))
+        .options(*_options_personne())
         .where(Personne.identifiant == identifiant)
     )
 
@@ -91,13 +109,6 @@ def creer_premier_compte(
     secret: str,
     confirmation: str,
 ) -> Personne:
-    if appliance_amorcee(session):
-        raise ErreurMetier(
-            motif=libelle("motif.deja_amorcee"),
-            qui_doit_agir=libelle("acteur.personne"),
-            action_suivante=libelle("suite.se_connecter"),
-            statut=409,
-        )
     _exiger_champs(
         **{
             "Nom affiché": nom_affiche,
@@ -107,6 +118,14 @@ def creer_premier_compte(
         }
     )
     _valider_secret(secret, confirmation)
+    verrouiller_amorcage(session)
+    if appliance_amorcee(session):
+        raise ErreurMetier(
+            motif=libelle("motif.deja_amorcee"),
+            qui_doit_agir=libelle("acteur.personne"),
+            action_suivante=libelle("suite.se_connecter"),
+            statut=409,
+        )
     maintenant = horloge.maintenant()
     personne = Personne(
         id=uuid.uuid4(),

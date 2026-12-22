@@ -26,6 +26,7 @@ class Personne(Base):
     retire_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     roles: Mapped[list[RoleGlobal]] = relationship(back_populates="personne")
+    roles_projet: Mapped[list[RoleProjet]] = relationship(back_populates="personne")
 
 
 class RoleGlobal(Base):
@@ -40,6 +41,23 @@ class RoleGlobal(Base):
     retire_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     personne: Mapped[Personne] = relationship(back_populates="roles")
+
+
+class RoleProjet(Base):
+    """Rôle de projet. I01 ne l'attribue pas : aucun projet n'existe encore."""
+
+    __tablename__ = "role_projet"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    personne_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("personne.id"), nullable=False
+    )
+    projet_nom: Mapped[str] = mapped_column(String(200), nullable=False)
+    role: Mapped[str] = mapped_column(String(64), nullable=False)
+    attribue_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    retire_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    personne: Mapped[Personne] = relationship(back_populates="roles_projet")
 
 
 class SessionAuth(Base):

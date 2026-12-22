@@ -23,6 +23,7 @@ def _personne(*roles: str) -> Personne:
         )
         for role in roles
     ]
+    personne.roles_projet = []
     return personne
 
 

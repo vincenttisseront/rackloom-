@@ -66,7 +66,7 @@ def ouvrir(
 def charger_personne(session: Session, personne_id: uuid.UUID) -> Personne | None:
     return session.scalar(
         select(Personne)
-        .options(selectinload(Personne.roles))
+        .options(selectinload(Personne.roles), selectinload(Personne.roles_projet))
         .where(Personne.id == personne_id)
     )
 
