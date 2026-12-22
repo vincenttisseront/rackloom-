@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from rackloom.catalogue import ROLES_CATALOGUE, libelle
+from rackloom.catalogue import ROLES_CATALOGUE, libelle, periodes_journal
 
 
 def champ(
@@ -13,10 +13,11 @@ def champ(
     *,
     secret: bool = False,
     obligatoire: bool = True,
+    valeurs: list[str] | None = None,
 ) -> dict[str, Any]:
     origine_manquante = libelle("origine.manquante")
     origine_saisie = libelle("origine.saisie_par_vous")
-    return {
+    corps: dict[str, Any] = {
         "nom": nom,
         "libelle": libelle(cle_libelle),
         "origine": origine_manquante,
@@ -25,6 +26,9 @@ def champ(
         "secret": secret,
         "obligatoire": obligatoire,
     }
+    if valeurs is not None:
+        corps["valeurs"] = valeurs
+    return corps
 
 
 def champs_amorcage() -> list[dict[str, Any]]:
@@ -63,7 +67,7 @@ def champs_filtres_journal() -> list[dict[str, Any]]:
         champ("projet", "filtre.projet", obligatoire=False),
         champ("depuis", "filtre.depuis", obligatoire=False),
         champ("jusqu_a", "filtre.jusqu_a", obligatoire=False),
-        champ("periode", "filtre.periode", obligatoire=False),
+        champ("periode", "filtre.periode", obligatoire=False, valeurs=periodes_journal()),
     ]
 
 

@@ -9,8 +9,9 @@ from typing import Any
 from sqlalchemy import Select, func, select
 from sqlalchemy.orm import Session
 
-from rackloom.catalogue import ACTIONS_JOURNAL, action_offerte, libelle
+from rackloom.catalogue import ACTIONS_JOURNAL, action_offerte, libelle, periodes_journal
 from rackloom.champs import champs_filtres_journal
+from rackloom.erreurs import ErreurMetier
 from rackloom.horloge import Horloge, formater_lisible
 from rackloom.modeles import JournalEntree, Personne
 
@@ -52,6 +53,55 @@ def ajouter(
     return entree
 
 
+def _debut_jour(instant: datetime) -> datetime:
+    return instant.replace(hour=0, minute=0, second=0, microsecond=0)
+
+
+def resoudre_periode(
+    periode: str | None,
+    maintenant: datetime,
+) -> tuple[datetime | None, datetime | None]:
+    if periode is None:
+        return None, None
+    demande = periode.strip()
+    if not demande:
+        return None, None
+    acceptees = {valeur.casefold(): valeur for valeur in periodes_journal()}
+    if demande.casefold() not in acceptees:
+        raise ErreurMetier(
+            motif=libelle("motif.periode_inconnue"),
+            qui_doit_agir=libelle("acteur.personne"),
+            action_suivante=libelle("suite.lire_journal"),
+            statut=422,
+        )
+    canon = acceptees[demande.casefold()]
+    debut_aujourdhui = _debut_jour(maintenant)
+    if canon == libelle("periode.aujourdhui"):
+        return debut_aujourdhui, maintenant
+    if canon == libelle("periode.hier"):
+        debut_hier = debut_aujourdhui - timedelta(days=1)
+        fin_hier = debut_aujourdhui - timedelta(microseconds=1)
+        return debut_hier, fin_hier
+    if canon == libelle("periode.sept_jours"):
+        return maintenant - timedelta(days=7), maintenant
+    return maintenant - timedelta(days=30), maintenant
+
+
+def _borner(
+    actuel_depuis: datetime | None,
+    actuel_jusqu_a: datetime | None,
+    periode_depuis: datetime | None,
+    periode_jusqu_a: datetime | None,
+) -> tuple[datetime | None, datetime | None]:
+    depuis = actuel_depuis
+    jusqu_a = actuel_jusqu_a
+    if periode_depuis is not None:
+        depuis = periode_depuis if depuis is None else max(depuis, periode_depuis)
+    if periode_jusqu_a is not None:
+        jusqu_a = periode_jusqu_a if jusqu_a is None else min(jusqu_a, periode_jusqu_a)
+    return depuis, jusqu_a
+
+
 def _filtrer(
     requete: Select[tuple[JournalEntree]],
     *,
@@ -83,9 +133,13 @@ def lister(
     projet: str | None = None,
     depuis: datetime | None = None,
     jusqu_a: datetime | None = None,
+    periode: str | None = None,
 ) -> dict[str, Any]:
     maintenant = horloge.maintenant()
-    if depuis is None and jusqu_a is None and not any([personne, action, projet]):
+    periode_depuis, periode_jusqu_a = resoudre_periode(periode, maintenant)
+    depuis, jusqu_a = _borner(depuis, jusqu_a, periode_depuis, periode_jusqu_a)
+    filtre_periode = bool(periode and periode.strip())
+    if depuis is None and jusqu_a is None and not any([personne, action, projet, filtre_periode]):
         depuis = maintenant - PERIODE_DEFAUT
     total = session.scalar(select(func.count()).select_from(JournalEntree)) or 0
     requete = select(JournalEntree).order_by(JournalEntree.horodatage.desc())
@@ -102,7 +156,10 @@ def lister(
         message = libelle("journal.aucun_projet")
         entrees = []
     elif not entrees:
-        message = libelle("journal.vide") if total == 0 else libelle("journal.filtre_vide")
+        if filtre_periode or personne or action or depuis or jusqu_a:
+            message = libelle("journal.filtre_vide")
+        else:
+            message = libelle("journal.vide") if total == 0 else libelle("journal.filtre_vide")
     else:
         message = None
     return {
@@ -119,6 +176,7 @@ def lister(
         "filtre_projet_disponible": True,
         "mention_filtre_projet": libelle("journal.aucun_projet"),
         "filtres": champs_filtres_journal(),
+        "periodes_acceptees": periodes_journal(),
         "entrees": [serialiser(entree, detail=False) for entree in entrees],
         "ajout_seul": libelle("journal.ajout_seul"),
     }

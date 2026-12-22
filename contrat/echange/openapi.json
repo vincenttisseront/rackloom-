@@ -1293,6 +1293,22 @@
               ],
               "title": "Jusqu A"
             }
+          },
+          {
+            "name": "periode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Periode"
+            }
           }
         ],
         "responses": {
@@ -1358,9 +1374,9 @@
           }
         }
       },
-      "put": {
+      "patch": {
         "summary": "Journal Interdit",
-        "operationId": "journal_interdit_api_journal_put",
+        "operationId": "journal_interdit_api_journal_patch",
         "parameters": [
           {
             "name": "reference",
@@ -1386,7 +1402,92 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "title": "Response Journal Interdit Api Journal Put"
+                  "title": "Response Journal Interdit Api Journal Patch"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      },
+      "put": {
+        "summary": "Journal Interdit",
+        "operationId": "journal_interdit_api_journal_patch",
+        "parameters": [
+          {
+            "name": "reference",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reference"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "title": "Response Journal Interdit Api Journal Patch"
                 }
               }
             }
@@ -1445,7 +1546,7 @@
       },
       "delete": {
         "summary": "Journal Interdit",
-        "operationId": "journal_interdit_api_journal_put",
+        "operationId": "journal_interdit_api_journal_patch",
         "parameters": [
           {
             "name": "reference",
@@ -1471,92 +1572,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "title": "Response Journal Interdit Api Journal Put"
-                }
-              }
-            }
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErreurEchange"
-                }
-              }
-            },
-            "description": "Unauthorized"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErreurEchange"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErreurEchange"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErreurEchange"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErreurEchange"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          }
-        }
-      },
-      "patch": {
-        "summary": "Journal Interdit",
-        "operationId": "journal_interdit_api_journal_put",
-        "parameters": [
-          {
-            "name": "reference",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Reference"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "title": "Response Journal Interdit Api Journal Put"
+                  "title": "Response Journal Interdit Api Journal Patch"
                 }
               }
             }
@@ -1692,9 +1708,9 @@
           }
         }
       },
-      "put": {
+      "patch": {
         "summary": "Journal Interdit",
-        "operationId": "journal_interdit_api_journal__reference__put",
+        "operationId": "journal_interdit_api_journal__reference__patch",
         "parameters": [
           {
             "name": "reference",
@@ -1720,7 +1736,92 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "title": "Response Journal Interdit Api Journal  Reference  Put"
+                  "title": "Response Journal Interdit Api Journal  Reference  Patch"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      },
+      "put": {
+        "summary": "Journal Interdit",
+        "operationId": "journal_interdit_api_journal__reference__patch",
+        "parameters": [
+          {
+            "name": "reference",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reference"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "title": "Response Journal Interdit Api Journal  Reference  Patch"
                 }
               }
             }
@@ -1779,7 +1880,7 @@
       },
       "delete": {
         "summary": "Journal Interdit",
-        "operationId": "journal_interdit_api_journal__reference__put",
+        "operationId": "journal_interdit_api_journal__reference__patch",
         "parameters": [
           {
             "name": "reference",
@@ -1805,92 +1906,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "title": "Response Journal Interdit Api Journal  Reference  Put"
-                }
-              }
-            }
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErreurEchange"
-                }
-              }
-            },
-            "description": "Unauthorized"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErreurEchange"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErreurEchange"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErreurEchange"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErreurEchange"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          }
-        }
-      },
-      "patch": {
-        "summary": "Journal Interdit",
-        "operationId": "journal_interdit_api_journal__reference__put",
-        "parameters": [
-          {
-            "name": "reference",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Reference"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "title": "Response Journal Interdit Api Journal  Reference  Put"
+                  "title": "Response Journal Interdit Api Journal  Reference  Patch"
                 }
               }
             }
@@ -2511,6 +2527,20 @@
           "obligatoire": {
             "type": "boolean",
             "title": "Obligatoire"
+          },
+          "valeurs": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valeurs"
           }
         },
         "type": "object",
@@ -3037,6 +3067,30 @@
               }
             ],
             "title": "Mention"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "date": {
+            "type": "string",
+            "title": "Date"
+          },
+          "date_verification": {
+            "type": "string",
+            "title": "Date Verification"
+          },
+          "libelle_affichage": {
+            "type": "string",
+            "title": "Libelle Affichage"
+          },
+          "niveau_preuve": {
+            "type": "string",
+            "title": "Niveau Preuve"
+          },
+          "fraicheur": {
+            "type": "string",
+            "title": "Fraicheur"
           }
         },
         "type": "object",
@@ -3045,7 +3099,13 @@
           "obligatoire",
           "niveau",
           "capacite",
-          "faite"
+          "faite",
+          "source",
+          "date",
+          "date_verification",
+          "libelle_affichage",
+          "niveau_preuve",
+          "fraicheur"
         ],
         "title": "EtapePremiersPas"
       },
@@ -3124,6 +3184,13 @@
             "type": "array",
             "title": "Filtres"
           },
+          "periodes_acceptees": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Periodes Acceptees"
+          },
           "ajout_seul": {
             "type": "string",
             "title": "Ajout Seul"
@@ -3171,6 +3238,7 @@
           "aucun_projet",
           "mention_filtre_projet",
           "filtres",
+          "periodes_acceptees",
           "ajout_seul",
           "entrees",
           "actions_offertes",
@@ -3331,6 +3399,18 @@
                 "type": "null"
               }
             ]
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "date": {
+            "type": "string",
+            "title": "Date"
+          },
+          "fraicheur": {
+            "type": "string",
+            "title": "Fraicheur"
           }
         },
         "type": "object",
@@ -3346,7 +3426,10 @@
           "demonstration_active",
           "badge_simule",
           "actions_offertes",
-          "bandeau_demonstration"
+          "bandeau_demonstration",
+          "source",
+          "date",
+          "fraicheur"
         ],
         "title": "PremiersPasEchange"
       },

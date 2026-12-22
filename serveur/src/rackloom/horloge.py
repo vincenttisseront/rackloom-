@@ -36,3 +36,21 @@ def formater_lisible(instant: datetime) -> str:
     if instant.tzinfo is None:
         instant = instant.replace(tzinfo=UTC)
     return instant.astimezone(UTC).strftime("%d/%m/%Y %H:%M")
+
+
+def formater_verification(instant: datetime) -> str:
+    if instant.tzinfo is None:
+        instant = instant.replace(tzinfo=UTC)
+    return instant.astimezone(UTC).strftime("%d/%m à %H:%M")
+
+
+def parser_instant(valeur: str | None) -> datetime | None:
+    if not valeur:
+        return None
+    try:
+        instant = datetime.fromisoformat(valeur)
+    except ValueError:
+        return None
+    if instant.tzinfo is None:
+        instant = instant.replace(tzinfo=UTC)
+    return instant.astimezone(UTC)

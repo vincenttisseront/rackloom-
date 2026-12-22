@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from rackloom.configuration import racine_worktree
-from rackloom.horloge import formater
+from rackloom.horloge import Horloge, HorlogeSysteme, formater
 
 
 @dataclass(frozen=True)
@@ -33,6 +33,10 @@ class FaitsBranchements:
     github_branche: bool
     ia_branchee: bool
     date: str
+    lecture_reussie: bool = True
+    vcenter_date: str | None = None
+    github_date: str | None = None
+    ia_date: str | None = None
 
 
 class PortIntegrations(Protocol):
@@ -107,11 +111,19 @@ class IntegrationsLocales:
             from rackloom_integrations.facade import lire_faits_integrations
 
             brut: dict[str, Any] = lire_faits_integrations()
+            date = str(brut.get("date") or formater(datetime.now(UTC)))
+            vcenter = brut.get("vcenter") or {}
+            github = brut.get("github") or {}
+            ia = brut.get("ia") or {}
             return FaitsBranchements(
-                vcenter_branche=bool((brut.get("vcenter") or {}).get("branche")),
-                github_branche=bool((brut.get("github") or {}).get("branche")),
-                ia_branchee=bool((brut.get("ia") or {}).get("branche")),
-                date=str(brut.get("date") or formater(datetime.now(UTC))),
+                vcenter_branche=bool(vcenter.get("branche")),
+                github_branche=bool(github.get("branche")),
+                ia_branchee=bool(ia.get("branche")),
+                date=date,
+                lecture_reussie=True,
+                vcenter_date=str(vcenter.get("date") or date),
+                github_date=str(github.get("date") or date),
+                ia_date=str(ia.get("date") or date),
             )
         except Exception:
             maintenant = formater(datetime.now(UTC))
@@ -120,20 +132,29 @@ class IntegrationsLocales:
                 github_branche=False,
                 ia_branchee=False,
                 date=maintenant,
+                lecture_reussie=False,
+                vcenter_date=maintenant,
+                github_date=maintenant,
+                ia_date=maintenant,
             )
 
 
 class IntegrationsMemoire:
     """Double de test : faits seulement."""
 
-    def __init__(self) -> None:
+    def __init__(self, horloge: Horloge | None = None) -> None:
         self.actives = False
         self.confirmer = True
+        self.lecture_branchements_reussie = True
+        self._horloge = horloge or HorlogeSysteme()
+
+    def _maintenant(self) -> str:
+        return formater(self._horloge.maintenant())
 
     def lire_demonstration(self) -> FaitsDemonstration:
         return FaitsDemonstration(
             sources_demonstration_actives=self.actives,
-            date=formater(datetime.now(UTC)),
+            date=self._maintenant(),
             motif=None,
         )
 
@@ -142,14 +163,14 @@ class IntegrationsMemoire:
             return FaitsChangementDemonstration(
                 succes=False,
                 sources_demonstration_actives=self.actives,
-                date=formater(datetime.now(UTC)),
+                date=self._maintenant(),
                 motif="Les sources de démonstration n'ont pas confirmé le changement.",
             )
         self.actives = True
         return FaitsChangementDemonstration(
             succes=True,
             sources_demonstration_actives=True,
-            date=formater(datetime.now(UTC)),
+            date=self._maintenant(),
             motif=None,
         )
 
@@ -158,23 +179,28 @@ class IntegrationsMemoire:
             return FaitsChangementDemonstration(
                 succes=False,
                 sources_demonstration_actives=self.actives,
-                date=formater(datetime.now(UTC)),
+                date=self._maintenant(),
                 motif="Les sources de démonstration n'ont pas confirmé le changement.",
             )
         self.actives = False
         return FaitsChangementDemonstration(
             succes=True,
             sources_demonstration_actives=False,
-            date=formater(datetime.now(UTC)),
+            date=self._maintenant(),
             motif=None,
         )
 
     def lire_branchements(self) -> FaitsBranchements:
+        date = self._maintenant()
         return FaitsBranchements(
             vcenter_branche=False,
             github_branche=False,
             ia_branchee=False,
-            date=formater(datetime.now(UTC)),
+            date=date,
+            lecture_reussie=self.lecture_branchements_reussie,
+            vcenter_date=date,
+            github_date=date,
+            ia_date=date,
         )
 
 

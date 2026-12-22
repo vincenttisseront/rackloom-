@@ -396,6 +396,7 @@ def creer_application(
                 integrations_app,
                 demonstration_active=actif,
                 projets_existants=0,
+                horloge=horloge_app,
             )
             corps["actions_offertes"] = actions_session(personne, demonstration_active=actif)
             corps["bandeau_demonstration"] = bandeau(actif)
@@ -607,6 +608,7 @@ def creer_application(
         projet: str | None = None,
         depuis: str | None = None,
         jusqu_a: str | None = None,
+        periode: str | None = None,
     ) -> dict[str, Any]:
         with session_bd() as session:
             _ligne, acteur = _session_courante(request, session, csrf=False)
@@ -619,6 +621,7 @@ def creer_application(
                 projet=projet,
                 depuis=_parse_date(depuis),
                 jusqu_a=_parse_date(jusqu_a),
+                periode=periode,
             )
             actif = demonstration_active(session, integrations_app)
             corps["actions_offertes"] = [

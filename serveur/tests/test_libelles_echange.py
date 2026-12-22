@@ -69,6 +69,13 @@ def test_journal_filtres_detail_et_date_lisible(client: TestClient) -> None:
     assert "Projet" in libelles
     assert "Depuis" in libelles
     assert "Jusqu'à" in libelles
+    assert "Période" in libelles
+    assert journal["periodes_acceptees"] == [
+        "Aujourd'hui",
+        "Hier",
+        "7 derniers jours",
+        "30 derniers jours",
+    ]
     entree = journal["entrees"][0]
     assert entree["actions_offertes"][0]["libelle"] == "Voir le détail"
     assert entree["identite_lisible"]

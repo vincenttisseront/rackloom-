@@ -42,8 +42,8 @@ def horloge() -> HorlogeFigee:
 
 
 @pytest.fixture
-def integrations() -> IntegrationsMemoire:
-    return IntegrationsMemoire()
+def integrations(horloge: HorlogeFigee) -> IntegrationsMemoire:
+    return IntegrationsMemoire(horloge=horloge)
 
 
 @pytest.fixture

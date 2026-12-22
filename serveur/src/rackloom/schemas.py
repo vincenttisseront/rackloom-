@@ -65,6 +65,7 @@ class ChampSaisie(BaseModel):
     origine_si_saisie_libelle: str
     secret: bool
     obligatoire: bool
+    valeurs: list[str] | None = None
 
 
 class RoleAttribuable(BaseModel):
@@ -183,6 +184,12 @@ class EtapePremiersPas(BaseModel):
     capacite: str
     faite: bool
     mention: str | None = None
+    source: str
+    date: str
+    date_verification: str
+    libelle_affichage: str
+    niveau_preuve: str
+    fraicheur: str
 
 
 class CreationProjetIndisponible(BaseModel):
@@ -228,6 +235,9 @@ class PremiersPasEchange(BaseModel):
     badge_simule: BadgeSimule | None
     actions_offertes: list[ActionOfferte]
     bandeau_demonstration: BandeauDemonstration | None
+    source: str
+    date: str
+    fraicheur: str
 
 
 class EntreeJournal(BaseModel):
@@ -263,6 +273,7 @@ class JournalEchange(BaseModel):
     aucun_projet: bool
     mention_filtre_projet: str
     filtres: list[ChampSaisie]
+    periodes_acceptees: list[str]
     ajout_seul: str
     entrees: list[EntreeJournal]
     actions_offertes: list[ActionOfferte]

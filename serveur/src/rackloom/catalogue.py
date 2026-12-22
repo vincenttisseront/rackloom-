@@ -31,6 +31,10 @@ LIBELLES: dict[str, str] = {
     "filtre.periode": "Période",
     "filtre.depuis": "Depuis",
     "filtre.jusqu_a": "Jusqu'à",
+    "periode.aujourdhui": "Aujourd'hui",
+    "periode.hier": "Hier",
+    "periode.sept_jours": "7 derniers jours",
+    "periode.trente_jours": "30 derniers jours",
     "ecran.comptes": "Comptes",
     "ecran.projets": "Projets",
     "projets.aucun": "Aucun projet n'existe",
@@ -67,6 +71,10 @@ LIBELLES: dict[str, str] = {
     "premiers_pas.ia_facultative": "L'appliance fonctionne sans IA",
     "premiers_pas.aucun_projet": "Aucun projet n'existe",
     "premiers_pas.interdit_prete": "Aucun écran n'annonce l'appliance utilisable sans projet",
+    "premiers_pas.verifie_le": "vérifié le",
+    "premiers_pas.lu_le": "lu le",
+    "source.faits_integration": "Faits d'intégration de l'appliance",
+    "source.projets_appliance": "Registre des projets de l'appliance",
     # Intégrations
     "integration.non_configure": "non configuré",
     "integration.configuree": "configurée",
@@ -182,6 +190,9 @@ LIBELLES: dict[str, str] = {
     "motif.csrf": "La demande n'a pas pu être acceptée. Recommencez depuis l'écran.",
     "motif.saisie_incomplete": "La saisie est incomplète.",
     "motif.hors_i01": "non disponible",
+    "motif.periode_inconnue": (
+        "Cette période n'est pas reconnue. Choisissez une période proposée."
+    ),
     # Preuve
     "preuve.reel_verifie": "réel vérifié",
     "preuve.reel_non_verifie": "réel non vérifié",
@@ -258,6 +269,18 @@ ROLES_CATALOGUE: list[dict[str, str]] = [
     },
 ]
 
+PERIODES_JOURNAL: tuple[str, ...] = (
+    "periode.aujourdhui",
+    "periode.hier",
+    "periode.sept_jours",
+    "periode.trente_jours",
+)
+
+
+def periodes_journal() -> list[str]:
+    return [libelle(cle) for cle in PERIODES_JOURNAL]
+
+
 ACTIONS_JOURNAL = {
     "amorcage": "journal.action.amorcage",
     "connexion": "journal.action.connexion",
@@ -287,9 +310,8 @@ def catalogue_export() -> dict[str, Any]:
         "texte_generique": TEXTE_GENERIQUE,
         "libelles": dict(LIBELLES),
         "roles": ROLES_CATALOGUE,
-        "actions_journal": {
-            cle: libelle(valeur) for cle, valeur in ACTIONS_JOURNAL.items()
-        },
+        "actions_journal": {cle: libelle(valeur) for cle, valeur in ACTIONS_JOURNAL.items()},
+        "periodes_journal": periodes_journal(),
         "interdit_ecran": [
             "prête",
             "job",

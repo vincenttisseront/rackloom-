@@ -23,6 +23,14 @@ def test_catalogue_contient_les_libelles_i01_et_d_honnetete() -> None:
     assert export["libelles"]["motif.objet_inexistant"] == "L'objet n'existe pas."
     assert export["libelles"]["acteur.personne"] == "La personne"
     assert export["libelles"]["suite.revenir_perimetre"] == "Revenir à un écran de son périmètre."
+    assert export["periodes_journal"] == [
+        "Aujourd'hui",
+        "Hier",
+        "7 derniers jours",
+        "30 derniers jours",
+    ]
+    assert export["libelles"]["source.faits_integration"] == "Faits d'intégration de l'appliance"
+    assert export["libelles"]["source.projets_appliance"] == "Registre des projets de l'appliance"
 
 
 def test_catalogue_contient_les_libelles_de_champs_et_filtres() -> None:
@@ -40,6 +48,10 @@ def test_catalogue_contient_les_libelles_de_champs_et_filtres() -> None:
         "Période",
         "Depuis",
         "Jusqu'à",
+        "Aujourd'hui",
+        "Hier",
+        "7 derniers jours",
+        "30 derniers jours",
         "saisie par vous",
         "manquante",
         "SSO",
