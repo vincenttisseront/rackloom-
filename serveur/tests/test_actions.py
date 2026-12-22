@@ -51,4 +51,6 @@ def test_administrateur_offre_comptes_journal_et_demonstration() -> None:
     libelles = [a["libelle"] for a in actions]
     assert "Créer un compte" in libelles
     assert "Premiers pas" in libelles
+    assert "Projets" in libelles
     assert "Activer le mode démonstration" in libelles
+    assert "Créer un premier projet" not in libelles

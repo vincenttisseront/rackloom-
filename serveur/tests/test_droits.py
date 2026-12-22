@@ -9,6 +9,7 @@ from rackloom.droits import (
     a_un_role_projet,
     destination_apres_connexion,
     peut_voir_ecran_sans_role,
+    peut_voir_liste_projets,
     sans_role,
 )
 from rackloom.modeles import Personne, RoleGlobal, RoleProjet
@@ -58,6 +59,7 @@ def test_administrateur_a_un_role_global_et_n_est_pas_sans_role() -> None:
     assert message_sans_role(admin) is None
     assert destination_apres_connexion(admin) == "premiers_pas"
     assert destination_libelle(admin) == "Premiers pas"
+    assert peut_voir_liste_projets(admin) is True
 
 
 def test_auditeur_global_n_est_pas_sans_role() -> None:
@@ -67,6 +69,7 @@ def test_auditeur_global_n_est_pas_sans_role() -> None:
     assert peut_voir_ecran_sans_role(auditeur) is False
     assert message_sans_role(auditeur) is None
     assert destination_libelle(auditeur) == "Journal d'audit"
+    assert peut_voir_liste_projets(auditeur) is False
 
 
 def test_utilisateur_projet_n_est_pas_sans_role() -> None:
@@ -78,6 +81,7 @@ def test_utilisateur_projet_n_est_pas_sans_role() -> None:
     assert message_sans_role(referent) is None
     assert destination_apres_connexion(referent) == "role_projet"
     assert destination_libelle(referent) == "Référent"
+    assert peut_voir_liste_projets(referent) is False
     fiche = enveloppe_personne(referent)
     assert fiche["libelle"] == "Actif"
     assert fiche["roles"] == [{"libelle": "Référent", "portee": "Un projet"}]
@@ -91,3 +95,4 @@ def test_personne_sans_role_recoit_le_message_du_catalogue() -> None:
     assert message is not None
     assert "aucun rôle" in message
     assert destination_libelle(personne) == "Sans rôle"
+    assert peut_voir_liste_projets(personne) is False

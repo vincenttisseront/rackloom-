@@ -15,6 +15,11 @@ def test_catalogue_contient_les_libelles_i01_et_d_honnetete() -> None:
     assert export["libelles"]["badge.simule"] == "Simulé"
     assert "prête" not in export["libelles"]["premiers_pas.incomplet"]
     assert LIBELLES["journal.action.amorcage"] == "création du premier compte"
+    assert export["libelles"]["ecran.projets"] == "Projets"
+    assert export["libelles"]["projets.aucun"] == "Aucun projet n'existe"
+    assert export["libelles"]["projets.creation"] == "Créer un premier projet"
+    assert export["libelles"]["action.ouvrir_projets"] == "Projets"
+    assert "prête" not in export["libelles"]["projets.aucun"]
 
 
 def test_catalogue_contient_les_libelles_de_champs_et_filtres() -> None:

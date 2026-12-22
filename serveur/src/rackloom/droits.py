@@ -55,6 +55,11 @@ def peut_voir_premiers_pas(personne: Personne) -> bool:
     return est_admin(personne)
 
 
+def peut_voir_liste_projets(personne: Personne) -> bool:
+    """I01 : seul l'administrateur voit l'état vide. Les autres : l'objet n'existe pas."""
+    return est_admin(personne)
+
+
 def peut_gerer_comptes(personne: Personne) -> bool:
     return est_admin(personne)
 

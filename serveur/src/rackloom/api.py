@@ -52,6 +52,7 @@ from rackloom.droits import (
     peut_gerer_comptes,
     peut_lire_journal,
     peut_voir_ecran_sans_role,
+    peut_voir_liste_projets,
     peut_voir_premiers_pas,
 )
 from rackloom.erreurs import (
@@ -65,6 +66,7 @@ from rackloom.integrations import IntegrationsLocales, PortIntegrations
 from rackloom.journal import ajouter, lire as lire_entree, lister as lister_journal, serialiser
 from rackloom.modeles import Personne, ReglageAppliance
 from rackloom.premiers_pas import construire as construire_premiers_pas
+from rackloom.projets import construire_liste as construire_liste_projets
 from rackloom.schemas import (
     AccueilEchange,
     AmorcageDemande,
@@ -79,6 +81,7 @@ from rackloom.schemas import (
     JournalEchange,
     PremiersPasEchange,
     PreuveDemande,
+    ProjetsListeEchange,
     RoleDemande,
     SessionEchange,
 )
@@ -394,6 +397,18 @@ def creer_application(
                 demonstration_active=actif,
                 projets_existants=0,
             )
+            corps["actions_offertes"] = actions_session(personne, demonstration_active=actif)
+            corps["bandeau_demonstration"] = bandeau(actif)
+            return corps
+
+    @app.get("/api/projets", response_model=ProjetsListeEchange)
+    def projets(request: Request) -> dict[str, Any]:
+        with session_bd() as session:
+            _ligne, personne = _session_courante(request, session, csrf=False)
+            if not peut_voir_liste_projets(personne):
+                raise objet_inexistant()
+            actif = demonstration_active(session, integrations_app)
+            corps = construire_liste_projets(demonstration_active=actif)
             corps["actions_offertes"] = actions_session(personne, demonstration_active=actif)
             corps["bandeau_demonstration"] = bandeau(actif)
             return corps

@@ -185,6 +185,36 @@ class EtapePremiersPas(BaseModel):
     mention: str | None = None
 
 
+class CreationProjetIndisponible(BaseModel):
+    libelle: str
+    capacite: str
+    niveau: str
+    niveau_libelle: str
+    actions_offertes: list[ActionOfferte] = []
+
+
+class ProjetVisible(BaseModel):
+    identite_lisible: str
+    libelle: str
+
+
+class ProjetsListeEchange(BaseModel):
+    identite_lisible: str
+    etat: str
+    libelle: str
+    message: str | None
+    qui_doit_agir: str
+    action_suivante: str
+    actions_offertes: list[ActionOfferte]
+    projets: list[ProjetVisible]
+    creation: CreationProjetIndisponible
+    bandeau_demonstration: BandeauDemonstration | None
+    niveau_preuve: str
+    aucun_ecran_ne_dit_prete: bool
+    demonstration_active: bool
+    badge_simule: BadgeSimule | None = None
+
+
 class PremiersPasEchange(BaseModel):
     identite_lisible: str
     etat: str

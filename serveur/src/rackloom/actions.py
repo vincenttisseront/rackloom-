@@ -44,6 +44,7 @@ def actions_session(personne: Personne, *, demonstration_active: bool) -> list[d
         offertes.extend(
             [
                 action_offerte("ouvrir_premiers_pas"),
+                action_offerte("ouvrir_projets"),
                 action_offerte("creer_compte"),
                 action_offerte("attribuer_role"),
                 action_offerte("retirer_role"),

@@ -32,6 +32,10 @@ LIBELLES: dict[str, str] = {
     "filtre.depuis": "Depuis",
     "filtre.jusqu_a": "Jusqu'à",
     "ecran.comptes": "Comptes",
+    "ecran.projets": "Projets",
+    "projets.aucun": "Aucun projet n'existe",
+    "projets.vide": "Aucun projet n'existe",
+    "projets.creation": "Créer un premier projet",
     "motif.connexion_echouee_sans_point": "La connexion a échoué",
     "journal.filtre_vide_sans_point": "Aucune entrée ne correspond à ces filtres",
     # Compte
@@ -113,6 +117,7 @@ LIBELLES: dict[str, str] = {
     "action.activer_demonstration": "Activer le mode démonstration",
     "action.desactiver_demonstration": "Désactiver le mode démonstration",
     "action.ouvrir_premiers_pas": "Premiers pas",
+    "action.ouvrir_projets": "Projets",
     # Personne sans rôle
     "sans_role.message": (
         "Vous n'avez encore aucun rôle. Vous ne voyez aucune donnée de projet. "
@@ -131,6 +136,7 @@ LIBELLES: dict[str, str] = {
     "suite.se_connecter": "Se connecter",
     "suite.se_reconnecter": "Se reconnecter",
     "suite.lire_premiers_pas": "Lire le premier manque affiché",
+    "suite.creation_projet_indisponible": "Lire que la création de projet est non disponible",
     "suite.attribuer_role": "Attribuer un rôle, ou ouvrir « Premiers pas »",
     "suite.lire_journal": "Filtrer, ou ouvrir le détail d'une entrée",
     "suite.s_adresser_admin": "S'adresser à un administrateur de plateforme",

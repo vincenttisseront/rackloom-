@@ -647,6 +647,74 @@
         }
       }
     },
+    "/api/projets": {
+      "get": {
+        "summary": "Projets",
+        "operationId": "projets_api_projets_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjetsListeEchange"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/comptes": {
       "get": {
         "summary": "Comptes",
@@ -1290,9 +1358,9 @@
           }
         }
       },
-      "delete": {
+      "put": {
         "summary": "Journal Interdit",
-        "operationId": "journal_interdit_api_journal_delete",
+        "operationId": "journal_interdit_api_journal_put",
         "parameters": [
           {
             "name": "reference",
@@ -1318,7 +1386,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "title": "Response Journal Interdit Api Journal Delete"
+                  "title": "Response Journal Interdit Api Journal Put"
                 }
               }
             }
@@ -1375,9 +1443,9 @@
           }
         }
       },
-      "put": {
+      "delete": {
         "summary": "Journal Interdit",
-        "operationId": "journal_interdit_api_journal_delete",
+        "operationId": "journal_interdit_api_journal_put",
         "parameters": [
           {
             "name": "reference",
@@ -1403,7 +1471,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "title": "Response Journal Interdit Api Journal Delete"
+                  "title": "Response Journal Interdit Api Journal Put"
                 }
               }
             }
@@ -1462,7 +1530,7 @@
       },
       "patch": {
         "summary": "Journal Interdit",
-        "operationId": "journal_interdit_api_journal_delete",
+        "operationId": "journal_interdit_api_journal_put",
         "parameters": [
           {
             "name": "reference",
@@ -1488,7 +1556,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "title": "Response Journal Interdit Api Journal Delete"
+                  "title": "Response Journal Interdit Api Journal Put"
                 }
               }
             }
@@ -1624,9 +1692,9 @@
           }
         }
       },
-      "delete": {
+      "put": {
         "summary": "Journal Interdit",
-        "operationId": "journal_interdit_api_journal__reference__delete",
+        "operationId": "journal_interdit_api_journal__reference__put",
         "parameters": [
           {
             "name": "reference",
@@ -1652,7 +1720,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "title": "Response Journal Interdit Api Journal  Reference  Delete"
+                  "title": "Response Journal Interdit Api Journal  Reference  Put"
                 }
               }
             }
@@ -1709,9 +1777,9 @@
           }
         }
       },
-      "put": {
+      "delete": {
         "summary": "Journal Interdit",
-        "operationId": "journal_interdit_api_journal__reference__delete",
+        "operationId": "journal_interdit_api_journal__reference__put",
         "parameters": [
           {
             "name": "reference",
@@ -1737,7 +1805,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "title": "Response Journal Interdit Api Journal  Reference  Delete"
+                  "title": "Response Journal Interdit Api Journal  Reference  Put"
                 }
               }
             }
@@ -1796,7 +1864,7 @@
       },
       "patch": {
         "summary": "Journal Interdit",
-        "operationId": "journal_interdit_api_journal__reference__delete",
+        "operationId": "journal_interdit_api_journal__reference__put",
         "parameters": [
           {
             "name": "reference",
@@ -1822,7 +1890,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "title": "Response Journal Interdit Api Journal  Reference  Delete"
+                  "title": "Response Journal Interdit Api Journal  Reference  Put"
                 }
               }
             }
@@ -2734,6 +2802,42 @@
         ],
         "title": "ConnexionDemande"
       },
+      "CreationProjetIndisponible": {
+        "properties": {
+          "libelle": {
+            "type": "string",
+            "title": "Libelle"
+          },
+          "capacite": {
+            "type": "string",
+            "title": "Capacite"
+          },
+          "niveau": {
+            "type": "string",
+            "title": "Niveau"
+          },
+          "niveau_libelle": {
+            "type": "string",
+            "title": "Niveau Libelle"
+          },
+          "actions_offertes": {
+            "items": {
+              "$ref": "#/components/schemas/ActionOfferte"
+            },
+            "type": "array",
+            "title": "Actions Offertes",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "libelle",
+          "capacite",
+          "niveau",
+          "niveau_libelle"
+        ],
+        "title": "CreationProjetIndisponible"
+      },
       "DemonstrationDemande": {
         "properties": {
           "secret_connexion": {
@@ -3263,6 +3367,125 @@
         "additionalProperties": false,
         "type": "object",
         "title": "PreuveDemande"
+      },
+      "ProjetVisible": {
+        "properties": {
+          "identite_lisible": {
+            "type": "string",
+            "title": "Identite Lisible"
+          },
+          "libelle": {
+            "type": "string",
+            "title": "Libelle"
+          }
+        },
+        "type": "object",
+        "required": [
+          "identite_lisible",
+          "libelle"
+        ],
+        "title": "ProjetVisible"
+      },
+      "ProjetsListeEchange": {
+        "properties": {
+          "identite_lisible": {
+            "type": "string",
+            "title": "Identite Lisible"
+          },
+          "etat": {
+            "type": "string",
+            "title": "Etat"
+          },
+          "libelle": {
+            "type": "string",
+            "title": "Libelle"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "qui_doit_agir": {
+            "type": "string",
+            "title": "Qui Doit Agir"
+          },
+          "action_suivante": {
+            "type": "string",
+            "title": "Action Suivante"
+          },
+          "actions_offertes": {
+            "items": {
+              "$ref": "#/components/schemas/ActionOfferte"
+            },
+            "type": "array",
+            "title": "Actions Offertes"
+          },
+          "projets": {
+            "items": {
+              "$ref": "#/components/schemas/ProjetVisible"
+            },
+            "type": "array",
+            "title": "Projets"
+          },
+          "creation": {
+            "$ref": "#/components/schemas/CreationProjetIndisponible"
+          },
+          "bandeau_demonstration": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BandeauDemonstration"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "niveau_preuve": {
+            "type": "string",
+            "title": "Niveau Preuve"
+          },
+          "aucun_ecran_ne_dit_prete": {
+            "type": "boolean",
+            "title": "Aucun Ecran Ne Dit Prete"
+          },
+          "demonstration_active": {
+            "type": "boolean",
+            "title": "Demonstration Active"
+          },
+          "badge_simule": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BadgeSimule"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "identite_lisible",
+          "etat",
+          "libelle",
+          "message",
+          "qui_doit_agir",
+          "action_suivante",
+          "actions_offertes",
+          "projets",
+          "creation",
+          "bandeau_demonstration",
+          "niveau_preuve",
+          "aucun_ecran_ne_dit_prete",
+          "demonstration_active"
+        ],
+        "title": "ProjetsListeEchange"
       },
       "RoleAttribuable": {
         "properties": {
