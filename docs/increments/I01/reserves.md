@@ -2,7 +2,7 @@
 
 Date : 22 décembre 2026.  
 Branche : `cursor/i01-socle-085d`.  
-Source : recette I01 du HEAD `62fbd0c`, `docs/increments/I01/recette.md`.
+Source : recette I01 du HEAD `151dd54`, `docs/increments/I01/recette.md`.
 
 Ces constats sont mineurs, ou ils appartiennent à un incrément suivant. Ils ne sont pas corrigés dans la dernière correction I01. Aucun n’autorise une fusion à lui seul. La fusion de la pull request #137 n’est autorisée qu’après une recette sans constat bloquant ni majeur, et seulement lorsque le coordinateur le demande.
 
@@ -30,6 +30,8 @@ Les deux constats majeurs de `62fbd0c` ne figurent pas ici : libellé de date se
 | 18 | Plusieurs actions suivantes restent hors catalogue | mineur | dev-serveur | I01, hors de cette dernière correction |
 | 19 | Actions offertes répétées dans l’en-tête et sur l’écran | mineur | dev-interface | I11 |
 | 20 | L’écran Comptes affiche « non disponible » sans nommer la capacité | mineur | dev-interface | I02 |
-| 21 | `spec.md` ne nomme pas encore CA11, CA12 et CA13 | mineur | orchestrateur | I01, hors de cette dernière correction |
+| 21 | `spec.md` ne nomme pas encore CA11, CA12, CA13 et CA14 | mineur | orchestrateur | I01, hors de cette dernière correction |
+| 22 | CA2 peut échouer au rechargement : deux boutons « Se déconnecter » | mineur | testeur-e2e, avec le doublon déjà suivi en 19 | I11 |
+| 23 | Le filtre Période « Hier » vide la liste mais laisse le détail d’une entrée du jour | mineur | dev-interface | I11 |
 
 ISO, premier démarrage et mise à jour d’appliance restent non vérifiés. Aucune de ces capacités n’est annoncée comme vérifiée.

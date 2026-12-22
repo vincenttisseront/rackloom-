@@ -2,199 +2,123 @@
 
 Date : 22 décembre 2026.  
 Branche : `cursor/i01-socle-085d`.  
-HEAD recetté : `62fbd0c`.  
+HEAD recetté : `151dd54`.  
 Base : `main` à `a3194ab`.
 
 Cette recette n’a corrigé aucun constat. Aucune fusion. I02 n’est pas lancé.
 
-Elle remplace la recette du HEAD `9018e0d`. Les corrections des trois réserves majeures ont été faites avant cette passe, pas pendant.
+Elle remplace la recette du HEAD `62fbd0c`. Les deux constats majeurs ont été corrigés avant cette passe, pas pendant.
 
-GitHub Actions est désactivé sur le dépôt. L’absence de contrôles CI est attendue. Les preuves de cette recette sont les tests locaux du worktree. Une proposition de CI, non activée, est dans `docs/architecture/ci-proposee.md`.
+GitHub Actions est désactivé sur le dépôt. L’absence de contrôles CI est attendue. Les preuves sont les tests locaux du worktree. Une proposition de CI, non activée, est dans `docs/architecture/ci-proposee.md`.
 
 ## Verdict
 
 **Accepté avec réserves.**
 
-Les treize parcours Playwright CA1 à CA13 ont réussi, jusqu’au résultat final affiché. Les trois réserves majeures de `9018e0d` tiennent corrigées pour ce qui était demandé : source et date sur Premiers pas, filtre Période réellement appliqué, `/projets` selon le profil. Aucun constat bloquant. Deux constats majeurs nouveaux restent : Premiers pas dit « vérifié le » pour une lecture « réel non vérifié », et le membre de projet arrive sur un écran vide.
+Aucun constat bloquant. Aucun constat majeur restant. Les deux majeurs de `62fbd0c` tiennent corrigés. Les réserves encore ouvertes sont mineures ; elles sont inscrites dans `docs/increments/I01/reserves.md`.
 
-La pull request #137 reste ouverte, sans fusion.
+La pull request #137 reste ouverte, sans fusion. La fusion n’est autorisée qu’après cette recette sans bloquant ni majeur, et seulement lorsque le coordinateur la demandera.
 
-## Trois réserves demandées
+## Deux majeurs demandés
 
-| # | Réserve | Résultat |
+| # | Majeur | Résultat |
 |---|---|---|
-| 1 | Premiers pas : source et date de dernière vérification ; jamais « fait » ; état calculé côté serveur | Tenu pour la présence. Chaque étape porte source, date et « réel non vérifié ». `faite` reste faux. Reste le constat majeur 1 sur le mot « vérifié le ». |
-| 2 | Filtre Période appliqué côté serveur, liste réellement changée, y compris période sans entrée | Tenu. « Hier » vide la liste et affiche « Aucune entrée ne correspond à ces filtres. » CA13 et relecture live. |
-| 3 | `/projets` : sans rôle, administrateur, membre de projet | Tenu. Sans rôle : message catalogue. Administrateur : « Aucun projet n'existe ». Membre : « L'objet n'existe pas. » CA11 et relecture live. |
+| 1 | Libellé de date selon le niveau de preuve | Tenu. En I01, Premiers pas affiche « Relevé le … (non vérifié) », jamais « Vérifié le ». Aucune étape n’est dite faite. Le libellé vient du catalogue serveur. Les trois niveaux ont un test serveur et un test d’écran. |
+| 2 | Qui doit agir et action suivante | Tenu. Les deux champs sont distincts. Un libellé de rôle n’est plus l’action. Le membre voit un écran, jamais vide. |
 
 ## Commandes de recette
 
 | Commande | Résultat |
 |---|---|
-| pytest serveur | 63 réussis |
+| pytest serveur | 74 réussis |
 | pytest intégrations avec `.env` du worktree | 16 réussis |
-| `pnpm test` et `pnpm typecheck` dans `interface/` | 34 réussis, types corrects |
-| Playwright CA1–CA13 | 13 réussis |
-| CA5 rejoué | code 0, worktree temporaire retiré |
+| `pnpm test` et `pnpm typecheck` dans `interface/` | 43 réussis, types corrects |
+| Playwright CA1–CA14 | 14 réussis au second passage |
+| CA5 | code 0, worktree temporaire retiré |
 
-Aucun test `skip`, `fixme` ou `xfail`.
+Aucun test `skip`, `fixme` ou `xfail`. Le premier passage Playwright a échoué sur CA2, puis le rejeu et le second passage ont réussi. Constat mineur 22.
 
 ## Constats corrigés
 
-### 1. Premiers pas porte une source et une date
+### 1. Le libellé de date suit le niveau de preuve
 
-Ancien constat majeur. Chaque étape affiche une source lisible et la date de lecture. L’état est calculé côté serveur. Aucune étape n’est dite faite.
+Ancien constat majeur. Une lecture réel non vérifié s’affiche « Relevé le … (non vérifié) ». « Vérifié le » et « Simulé le » existent au catalogue. Aucune lecture I01 n’est réel vérifié ni simulée.
 
-### 2. Le filtre Période change la liste
+### 2. Le membre de projet n’arrive plus sur un écran vide
 
-Ancien constat majeur. `GET /api/journal?periode=` applique Aujourd’hui, Hier, 7 derniers jours ou 30 derniers jours. Une période sans entrée affiche le message catalogue.
-
-### 3. `/projets` selon le profil
-
-Ancien constat majeur, d’abord lu dans le code. CA11 ouvre l’écran pour une personne sans rôle, un administrateur et un membre de projet. La personne sans rôle voit pourquoi elle ne voit rien et à qui s’adresser. L’administrateur voit l’état vide.
+Ancien constat majeur. `qui_doit_agir` et `action_suivante` sont séparés. L’action n’est pas « Référent ». Le cas I01 sans situation de fixture dit « Aucune action attendue de votre part ». CA14 ouvre aussi les deux autres cas, posés par fixture de test.
 
 ## Constats encore ouverts
 
-Aucun constat bloquant.
+Aucun constat bloquant. Aucun constat majeur.
 
-### Majeurs
-
-#### 1. Premiers pas dit « vérifié le » pour une lecture non vérifiée
-
-- Où : `serveur/src/rackloom/premiers_pas.py`, `PremiersPas.vue`, `GET /api/premiers-pas`.
-- Faux : chaque étape affiche par exemple « non configuré, vérifié le 22/12 à 15:03 », puis « réel non vérifié ». La lecture a une source et une date. Elle n’est pas une vérification réelle et récente.
-- Zone : dev-serveur, puis dev-interface.
-- Correction attendue : une lecture non vérifiée s’affiche comme une lecture, par exemple « lu le ». « vérifié le » reste réservé à une vérification réelle. Le niveau de preuve reste visible.
-
-#### 2. Le membre de projet arrive sur un écran vide
-
-- Où : connexion d’un membre de projet, `GET /api/session` (`destination` et `action_suivante` = « Référent »), `App.vue`.
-- Faux : l’écran d’arrivée ne montre ni objet, ni qui doit agir, ni action suivante lisible. « Référent » est un libellé de rôle.
-- Zone : dev-serveur, puis dev-interface.
-- Correction attendue : après connexion, le membre voit un état lisible, qui doit agir, et une action suivante qui n’est pas le nom du rôle. En I01, aucun projet n’est visible.
+Les mineurs 1 à 21 étaient déjà inscrits avant cette passe. Les mineurs 22 et 23 sont nouveaux. Aucun n’a été corrigé pendant la recette.
 
 ### Mineurs
 
-#### 3. Premiers pas répète niveau, dates et niveau de preuve
+| # | Constat | Zone | Incrément |
+|---|---|---|---|
+| 1 | Premiers pas répète niveau, dates et niveau de preuve | dev-interface, et dev-serveur si la source d’écran doit suivre l’objet lu | I11 |
+| 2 | `/projets` d’une personne sans rôle affiche l’objet Sans rôle | dev-interface | I02 |
+| 3 | Filtre des secrets du journal inopérant | dev-serveur | I05 |
+| 4 | Jetons CSRF anonymes ni expirés ni consommés | dev-serveur | I01, hors de cette dernière correction |
+| 5 | Écriture hors périmètre d’une personne sans rôle ou d’un membre de projet répond 403 | dev-serveur | I02 |
+| 6 | `TRUNCATE` du journal non bloqué | dev-serveur | I01, hors de cette dernière correction |
+| 7 | Lecture anonyme du mode démonstration offre une action d’administration | dev-serveur | I01, hors de cette dernière correction |
+| 8 | CA3 ne balaie qu’une liste courte de libellés | testeur-e2e | I01, hors de cette dernière correction |
+| 9 | Le détail de journal du test n’exige pas le nom d’objet | testeur-e2e | I01, hors de cette dernière correction |
+| 10 | Un test serveur saute « échec de connexion » | dev-serveur | I01, hors de cette dernière correction |
+| 11 | La préparation Playwright avale les erreurs de schéma et de catalogue | testeur-e2e | I01, hors de cette dernière correction |
+| 12 | Identifiants d’opération OpenAPI dupliqués pour l’interdiction du journal | dev-serveur | I01, hors de cette dernière correction |
+| 13 | La liste du journal n’affiche pas le niveau de preuve | dev-interface | I11 |
+| 14 | Le journal attribue l’action à l’auditeur, même lu par l’administrateur | dev-serveur | I11 |
+| 15 | ISO et mise à jour d’appliance absentes comme non vérifiées | dev-serveur, puis dev-interface | I11 |
+| 16 | Le bouton de filtre du journal n’est pas une action offerte | dev-serveur, puis dev-interface | I11 |
+| 17 | Les tests d’écran figés lisent encore `MagasinFige` | dev-interface | I01, hors de cette dernière correction |
+| 18 | Plusieurs actions suivantes restent hors catalogue | dev-serveur | I01, hors de cette dernière correction |
+| 19 | Actions offertes répétées dans l’en-tête et sur l’écran | dev-interface | I11 |
+| 20 | L’écran Comptes affiche « non disponible » sans nommer la capacité | dev-interface | I02 |
+| 21 | `spec.md` ne nomme pas encore CA11 à CA14 | orchestrateur | I01, hors de cette dernière correction |
+| 22 | CA2 peut échouer au rechargement : deux boutons « Se déconnecter » | testeur-e2e, avec le doublon déjà suivi en 19 | I11 |
+| 23 | Le filtre Période « Hier » vide la liste mais laisse le détail d’une entrée du jour | dev-interface | I11 |
 
-- Zone : dev-interface, et dev-serveur si la source d’écran doit suivre l’objet lu.
-
-#### 4. `/projets` d’une personne sans rôle affiche l’objet Sans rôle
-
-- Où : URL `/projets`, titre « Sans rôle ». Le message prévu est visible. `GET /api/projets` répond 404.
-- Zone : dev-interface.
-- Correction attendue : garder l’explication sans rôle, et distinguer l’objet demandé ou ramener à l’écran sans rôle.
-
-#### 5. Filtre des secrets du journal inopérant
-
-- Où : `serveur/src/rackloom/journal.py`.
-- Zone : dev-serveur.
-
-#### 6. Jetons CSRF anonymes ni expirés ni consommés
-
-- Zone : dev-serveur.
-
-#### 7. Écriture hors périmètre d’une personne sans rôle ou d’un membre de projet répond 403
-
-- Zone : dev-serveur.
-
-#### 8. `TRUNCATE` du journal non bloqué
-
-- Zone : dev-serveur.
-
-#### 9. Lecture anonyme du mode démonstration offre une action d’administration
-
-- Zone : dev-serveur.
-
-#### 10. CA3 ne balaie qu’une liste courte de libellés
-
-- Zone : testeur-e2e.
-
-#### 11. Le détail de journal du test n’exige pas le nom d’objet
-
-- Zone : testeur-e2e.
-
-#### 12. Un test serveur saute « échec de connexion »
-
-- Zone : dev-serveur.
-
-#### 13. La préparation Playwright avale les erreurs de schéma et de catalogue
-
-- Zone : testeur-e2e.
-
-#### 14. Identifiants d’opération OpenAPI dupliqués pour l’interdiction du journal
-
-- Zone : dev-serveur.
-
-#### 15. La liste du journal n’affiche pas le niveau de preuve
-
-- Zone : dev-interface.
-
-#### 16. Le journal attribue l’action à l’auditeur, même lu par l’administrateur
-
-- Zone : dev-serveur.
-
-#### 17. ISO et mise à jour d’appliance absentes comme non vérifiées
-
-- Elles ne sont pas dites vérifiées. Elles ne sont pas non plus dites « non vérifié » là où on pourrait les chercher.
-- Zone : dev-serveur, puis dev-interface.
-
-#### 18. Le bouton de filtre du journal n’est pas une action offerte
-
-- Zone : dev-serveur, puis dev-interface.
-
-#### 19. Les tests d’écran figés lisent encore `MagasinFige`
-
-- Zone : dev-interface.
-
-#### 20. Plusieurs actions suivantes restent hors catalogue
-
-- Zone : dev-serveur.
-
-#### 21. Actions offertes répétées dans l’en-tête et sur l’écran
-
-- Zone : dev-interface.
-
-#### 22. L’écran Comptes affiche « non disponible » sans nommer la capacité
-
-- Zone : dev-interface.
-
-#### 23. `spec.md` ne nomme pas encore CA11, CA12 et CA13
-
-- Les trois parcours existent et ont réussi. La spec figée s’arrête à CA10.
-- Zone : orchestrateur.
+Le détail de chaque constat est dans `docs/increments/I01/reserves.md`.
 
 ## Critères d’acceptation
 
-| CA | Test | Résultat recette |
-|---|---|---|
-| CA1 | premier compte, connexion, compte, rôle, journal | réussi |
-| CA2 | chaque action produit une entrée lisible | réussi |
-| CA3 | aucun code interne | réussi ; balayage encore court (constat 10) |
-| CA4 | jamais « prête » | réussi |
-| CA5 | worktree neuf préparé sans intervention | réussi, rejoué |
-| CA6 | personne sans rôle informée | réussi |
-| CA7 | mode démonstration marqué | réussi |
-| CA8 | rôle inchangé sans preuve récente | réussi |
-| CA9 | SSO et annuaire « non disponible » | réussi |
-| CA10 | second amorçage séquentiel refusé | réussi |
-| CA11 | `/projets` pour trois profils | réussi |
-| CA12 | Premiers pas : source et date | réussi ; constat 1 sur « vérifié le » |
-| CA13 | filtre Période du journal | réussi |
+| CA | Résultat |
+|---|---|
+| CA1 | réussi |
+| CA2 | réussi au second passage et au rejeu ; flake au premier passage (constat 22) |
+| CA3 | réussi ; balayage encore court (constat 8) |
+| CA4 | réussi |
+| CA5 | réussi |
+| CA6 | réussi |
+| CA7 | réussi |
+| CA8 | réussi |
+| CA9 | réussi |
+| CA10 | réussi |
+| CA11 | réussi |
+| CA12 | réussi ; « Relevé le … (non vérifié) » |
+| CA13 | réussi ; constat 23 sur le détail restant |
+| CA14 | réussi ; trois arrivées du membre |
 
 ## Réel vérifié, simulé, non vérifié
 
 | Capacité | Classement |
 |---|---|
 | Premier compte, connexion locale, déconnexion | Réel vérifié sur l’appliance de test. Pas une preuve ISO. |
-| Premiers pas, source, date, jamais « prête », jamais « fait » | Réel vérifié. Libellé « vérifié le » : constat 1. |
+| Premiers pas, source, « Relevé le … (non vérifié) », jamais « prête », jamais « fait », jamais « Vérifié le » | Réel vérifié. |
+| Libellés « Vérifié le » et « Simulé le » | Présents au catalogue. Non affichés en live I01. Exercés par tests serveur et d’écran figés. |
 | Comptes, rôles globaux, preuve récente | Réel vérifié. |
-| Personne sans rôle | Réel vérifié. Message catalogue, y compris sur `/projets`. |
+| Personne sans rôle | Réel vérifié par CA6 et CA11. Écran non rouvert après la dernière remise à neuf. |
 | `/projets` administrateur | Réel vérifié : état vide, création « non disponible ». |
-| `/projets` membre de projet | Réel vérifié pour le refus serveur. Le rôle vient d’une fixture de test. Arrivée après connexion : constat 2. |
-| Journal d’audit, filtre Période, ajout seul par l’API | Réel vérifié. `TRUNCATE` non bloqué. |
+| `/projets` membre de projet | Réel vérifié pour le refus serveur. Le rôle vient d’une fixture de test. |
+| Arrivée du membre, « Aucune action attendue de votre part » | Réel vérifié à l’écran. Rôle de fixture. |
+| Arrivée du membre, « Compléter le brouillon » et attente d’une autre personne | Exercé par CA14 et par fixture de test. À vérifier en réel avec I02. |
+| Journal d’audit, filtre Période, ajout seul par l’API | Réel vérifié. `TRUNCATE` non bloqué. Le détail hors filtre reste affiché (constat 23). |
 | Mode démonstration, bandeau | Réel vérifié. |
-| Préparation de worktree | Réel vérifié par CA5 rejoué. |
+| Préparation de worktree | Réel vérifié par CA5. |
 | Secrets live hors Git | Réel vérifié. |
 | Données `*.demo.invalid` | Simulé comme jeu de démonstration. |
 | vCenter, GitHub, IA, projets I02, exécution | Non livré. Non vérifié. |
@@ -203,4 +127,4 @@ Aucun constat bloquant.
 
 ## Suite
 
-Les constats encore ouverts appartiennent à une phase de correction ultérieure, par zone propriétaire. Cette recette ne les applique pas. La pull request reste ouverte, sans fusion. I02 ne commence pas.
+Les constats encore ouverts sont mineurs. Cette recette ne les applique pas. La pull request reste ouverte, sans fusion. I02 ne commence pas.
