@@ -19,6 +19,7 @@ Proposer une architecture qui sert le modèle fonctionnel et permet à plusieurs
 - Coffre des secrets : jamais réaffichés, jamais transmis à l'IA, jamais journalisés.
 - Sorties réseau via un relais à liste de destinations approuvées.
 - Mode démonstration complet, dont tous les résultats sont marqués « simulé ».
+- Le nouveau Rackloom utilise une clé de signature et un canal de mise à jour distincts de l'ancien : une appliance v0.29.0 ne doit jamais se voir proposer une version du nouveau produit.
 
 ## Contenu attendu
 

@@ -31,3 +31,4 @@ Les sous-agents démarrent sans l'historique de la conversation. Tout ce qu'ils 
 - `docs/produit/` : cahier fonctionnel, modèle, vocabulaire (prompts 01 et 02) ;
 - `docs/architecture/` : architecture et zones de propriété (prompt 03) ;
 - `docs/increments/IXX/` : `spec.md`, `contrat.md`, `rapport-*.md`, `synthese.md` pour chaque incrément.
+- `docs/reference/` : référence historique (audit de la v0.24.0) : erreurs à ne pas reproduire. Ne pas reprendre l'architecture ni les références internes.
