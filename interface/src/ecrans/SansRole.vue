@@ -38,7 +38,7 @@ onMounted(async () => {
     <PanneauErreur :erreur="erreur" />
     <template v-if="objet">
       <EnTeteObjet :objet="objet" />
-      <p>{{ objet.message_sans_role ?? objet.libelle }}</p>
+      <p>{{ objet.message_sans_role || objet.libelle }}</p>
       <p>{{ objet.action_suivante }}</p>
       <ActionsOffertes :actions="objet.actions_offertes ?? []" @choisir="(a) => emit('action', a)" />
     </template>

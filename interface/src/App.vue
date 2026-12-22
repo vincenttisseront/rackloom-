@@ -188,21 +188,15 @@ async function confirmerDemo(): Promise<void> {
   generationEcran.value += 1;
 }
 
-function apresRefusSansRole(refus: ErreurLisible): void {
-  erreur.value = refus;
-  const destination = session.value?.destination;
-  if (!destination) return;
-  const cible = ecranDepuisDestination(destination, session.value?.etat);
-  if (cible !== "sans-role") naviguer(cible);
-}
-
 function naviguer(destination: string): void {
+  erreur.value = null;
   const cible = ecranDepuisDestination(destination);
   ecran.value = cible;
   poserChemin(cible);
 }
 
 function surRetourHistorique(): void {
+  erreur.value = null;
   if (session.value) appliquerEcranSession();
 }
 
@@ -272,7 +266,6 @@ onUnmounted(() => {
         :key="generationEcran"
         @action="traiterAction"
         @bandeau="majBandeau"
-        @refus="apresRefusSansRole"
       />
       <Projets
         v-else-if="ecran === 'projets'"
@@ -286,7 +279,6 @@ onUnmounted(() => {
         :key="`sans-role-${generationEcran}`"
         @action="traiterAction"
         @bandeau="majBandeau"
-        @refus="apresRefusSansRole"
       />
       <section v-if="actionDemo" class="carte preuve">
         <p>{{ actionDemo.libelle }}</p>
