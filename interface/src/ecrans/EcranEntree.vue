@@ -13,6 +13,7 @@ const props = defineProps<{ accueil: ReponseAccueil }>();
 const emit = defineEmits<{
   amorcage: [];
   connexion: [destination: string];
+  echec: [];
 }>();
 
 const modele = reactive<Record<string, string>>({
@@ -39,6 +40,7 @@ async function soumettreAmorcage(): Promise<void> {
     modele.secret = "";
     modele.confirmation = "";
     erreur.value = resultat.erreur;
+    emit("echec");
     return;
   }
   modele.nom_affiche = "";
@@ -55,6 +57,7 @@ async function soumettreConnexion(): Promise<void> {
   modele.secret = "";
   if (resultat.ok === false) {
     erreur.value = resultat.erreur;
+    emit("echec");
     return;
   }
   emit("connexion", resultat.valeur.destination);

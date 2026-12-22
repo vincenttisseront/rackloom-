@@ -12,6 +12,9 @@ RACKLOOM_BASE_TEST=postgresql+psycopg://rackloom@127.0.0.1:5432/rackloom_i01_tes
 # Politique serveur : session expirée après 30 minutes d'inactivité.
 RACKLOOM_SESSION_INACTIVITE_MINUTES=30
 
+# Politique serveur : jeton d'écriture anonyme valable 15 minutes, usage unique.
+RACKLOOM_CSRF_ANONYME_MINUTES=15
+
 # Isolation du worktree. Les intégrations lisent les mêmes variables.
 RACKLOOM_WORKTREE=
 RACKLOOM_DONNEES=

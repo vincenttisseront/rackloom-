@@ -132,19 +132,21 @@ describe("/projets selon le profil", () => {
     window.history.replaceState({}, "", "/");
   });
 
-  it("montre le message sans rôle sur /projets, sans Premiers pas ni état vide administrateur", async () => {
+  it("montre l'absence de l'objet Projets sur /projets, jamais l'objet Sans rôle", async () => {
     clientMock.lireSession.mockResolvedValue({ ok: true, valeur: sessionSansRole() });
     clientMock.lireSansRole.mockResolvedValue({ ok: true, valeur: objetSansRole() });
     clientMock.lireProjets.mockResolvedValue({ ok: false, erreur: refusInexistant });
     const wrapper = mount(App);
     await flushPromises();
-    expect(wrapper.text()).toContain(messageSansRole);
-    expect(wrapper.text()).toContain(libelleCatalogue("suite.s_adresser_admin"));
-    expect(wrapper.text()).not.toContain(refusInexistant.motif);
+    expect(wrapper.text()).toContain(refusInexistant.motif);
+    expect(wrapper.text()).toContain(refusInexistant.qui_doit_agir);
+    expect(wrapper.text()).toContain(refusInexistant.action_suivante);
+    expect(wrapper.text()).not.toContain(messageSansRole);
     expect(wrapper.text()).not.toContain(libelleCatalogue("projets.aucun"));
     expect(wrapper.text()).not.toContain(libelleCatalogue("premiers_pas.vcenter"));
     expect(wrapper.text()).not.toContain(libelleCatalogue("premiers_pas.ecran"));
-    expect(clientMock.lireProjets).not.toHaveBeenCalled();
+    expect(clientMock.lireProjets).toHaveBeenCalled();
+    expect(clientMock.lireSansRole).not.toHaveBeenCalled();
     expect(window.location.pathname).toBe("/projets");
     wrapper.unmount();
   });

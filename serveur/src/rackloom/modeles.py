@@ -80,6 +80,7 @@ class JetonCsrfAnonyme(Base):
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     jeton_hash: Mapped[str] = mapped_column(String(128), unique=True, nullable=False)
     cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    consomme_le: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class JournalEntree(Base):

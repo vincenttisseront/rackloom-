@@ -8,7 +8,7 @@ import type {
   ErreurLisible,
   ReponseComptes,
 } from "../echange/types";
-import { cleAction, exigePreuve } from "../echange/actions";
+import { actionsObjet, cleAction, exigePreuve } from "../echange/actions";
 import EnTeteObjet from "../composants/EnTeteObjet.vue";
 import PanneauErreur from "../composants/PanneauErreur.vue";
 import ActionsOffertes from "../composants/ActionsOffertes.vue";
@@ -44,6 +44,21 @@ let confirmationEnVol = false;
 const champPreuve = computed<ChampSaisie | null>(
   () => liste.value?.champ_preuve ?? fiche.value?.champ_preuve ?? null,
 );
+
+const actionsListe = computed(() =>
+  actionsObjet(liste.value?.actions_offertes).filter((action) => {
+    const cle = cleAction(action);
+    if (cle === "creer_compte") return false;
+    if (fiche.value && CLES_FICHE.has(cle)) return false;
+    return true;
+  }),
+);
+
+const actionsCreation = computed(() =>
+  actionsObjet(liste.value?.actions_offertes).filter((action) => cleAction(action) === "creer_compte"),
+);
+
+const actionsFiche = computed(() => actionsObjet(fiche.value?.actions_offertes));
 
 const rolesAttribuables = computed(
   () => liste.value?.roles_attribuables ?? fiche.value?.roles_attribuables ?? null,
@@ -241,15 +256,9 @@ onMounted(() => {
           :champs="(liste.champs_creation ?? []) as ChampSaisie[]"
           :modele="creation"
         />
-        <ActionsOffertes
-          :actions="(liste.actions_offertes ?? []).filter((a) => cleAction(a) === 'creer_compte')"
-          @choisir="creer"
-        />
+        <ActionsOffertes :actions="actionsCreation" @choisir="creer" />
       </form>
-      <ActionsOffertes
-        :actions="(liste.actions_offertes ?? []).filter((a) => cleAction(a) !== 'creer_compte')"
-        @choisir="choisirListe"
-      />
+      <ActionsOffertes :actions="actionsListe" @choisir="choisirListe" />
     </template>
   </section>
 
@@ -266,7 +275,7 @@ onMounted(() => {
         </option>
       </select>
     </label>
-    <ActionsOffertes :actions="fiche.actions_offertes ?? []" @choisir="choisirFiche" />
+    <ActionsOffertes :actions="actionsFiche" @choisir="choisirFiche" />
     <form v-if="actionEnCours" class="preuve" @submit.prevent="confirmerAction">
       <p>{{ actionEnCours.libelle }}</p>
       <label v-if="champPreuve">

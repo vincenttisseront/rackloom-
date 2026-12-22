@@ -127,6 +127,17 @@ def test_echec_connexion_ne_revele_pas_l_identifiant(client: TestClient) -> None
     assert reponse.status_code == 401
     assert reponse.json()["motif"] == "La connexion a échoué."
     assert "inconnu" not in reponse.json()["motif"]
+    connexion_admin = connecter(client, "camille@rackloom.demo.invalid", SECRET_ADMIN)
+    assert connexion_admin.status_code == 200
+    journal = client.get("/api/journal")
+    assert journal.status_code == 200
+    actions = [entree["action"] for entree in journal.json()["entrees"]]
+    assert "échec de connexion" in actions
+    echecs = [entree for entree in journal.json()["entrees"] if entree["action"] == "échec de connexion"]
+    assert echecs
+    assert echecs[0]["objet"]
+    assert "n-importe-quoi" not in journal.text
+    assert SECRET_ADMIN not in journal.text
 
 
 def test_personne_sans_role(client: TestClient) -> None:
@@ -330,11 +341,9 @@ def test_auditeur_ne_cree_pas_de_compte(client: TestClient) -> None:
         },
         headers=entete_csrf(client),
     )
-    assert refus.status_code == 403
-    assert (
-        refus.json()["motif"]
-        == "L'auditeur ne fait que lire. Un administrateur de plateforme peut agir."
-    )
+    assert refus.status_code == 404
+    assert refus.json()["motif"] == "L'objet n'existe pas."
+    assert "administration" not in refus.json()["motif"].lower()
     journal = client.get("/api/journal")
     assert journal.status_code == 200
     refusees = [
@@ -350,11 +359,8 @@ def test_auditeur_ne_cree_pas_de_compte(client: TestClient) -> None:
         json={"role": "Auditeur", "portee": "globale", "secret_connexion": SECRET_AUTRE},
         headers=entete_csrf(client),
     )
-    assert attribution.status_code == 403
-    assert (
-        attribution.json()["motif"]
-        == "L'auditeur ne fait que lire. Un administrateur de plateforme peut agir."
-    )
+    assert attribution.status_code == 404
+    assert attribution.json()["motif"] == "L'objet n'existe pas."
     journal_apres = client.get("/api/journal")
     refusees_roles = [
         entree
@@ -458,8 +464,12 @@ def test_journal_enregistre_retrait_role_compte_et_demonstration(client: TestCli
         headers=entete_csrf(client),
     )
     client.post("/api/deconnexion", headers=entete_csrf(client))
+    echec = connecter(client, "camille@rackloom.demo.invalid", "secret-incorrect-12")
+    assert echec.status_code == 401
     connecter(client, "camille@rackloom.demo.invalid", SECRET_ADMIN)
-    actions = [e["action"] for e in client.get("/api/journal").json()["entrees"]]
+    journal = client.get("/api/journal")
+    assert journal.status_code == 200
+    actions = [e["action"] for e in journal.json()["entrees"]]
     for attendu in [
         "retrait de rôle",
         "retrait de compte",
@@ -468,9 +478,8 @@ def test_journal_enregistre_retrait_role_compte_et_demonstration(client: TestCli
         "déconnexion",
         "échec de connexion",
     ]:
-        if attendu == "échec de connexion":
-            continue
         assert attendu in actions
+    assert "secret-incorrect-12" not in journal.text
 
 
 def test_accueil_pendant_session_conserve_le_csrf_de_session(client: TestClient) -> None:

@@ -2,7 +2,7 @@
 import { onMounted, ref } from "vue";
 import { client } from "../echange/client";
 import type { ActionOfferte, ErreurLisible, ReponsePremiersPas } from "../echange/types";
-import { cleAction } from "../echange/actions";
+import { actionsObjet } from "../echange/actions";
 import EnTeteObjet from "../composants/EnTeteObjet.vue";
 import PanneauErreur from "../composants/PanneauErreur.vue";
 import ActionsOffertes from "../composants/ActionsOffertes.vue";
@@ -63,9 +63,9 @@ onMounted(() => {
         <p v-if="etape.mention">{{ etape.mention }}</p>
         <p v-if="etape.capacite" class="indisponible">{{ etape.capacite }}</p>
         <Capacite v-for="cap in etape.capacites ?? []" :key="cap.identifiant" :capacite="cap" />
-        <ActionsOffertes :actions="etape.actions_offertes ?? []" @choisir="choisir" />
+        <ActionsOffertes :actions="actionsObjet(etape.actions_offertes)" @choisir="choisir" />
       </article>
-      <ActionsOffertes :actions="objet.actions_offertes ?? []" @choisir="choisir" />
+      <ActionsOffertes :actions="actionsObjet(objet.actions_offertes)" @choisir="choisir" />
     </template>
   </section>
 </template>

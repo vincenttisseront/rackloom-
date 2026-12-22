@@ -5,7 +5,7 @@ const url = urlInterfaceSiPresente();
 
 export default defineConfig({
   testDir: ".",
-  testMatch: /ca\d{2}-.*\.spec\.ts/,
+  testMatch: /(ca\d{2}|i01b-ca\d{2})-.*\.spec\.ts/,
   fullyParallel: false,
   workers: 1,
   retries: 0,

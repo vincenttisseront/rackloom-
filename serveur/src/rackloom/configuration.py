@@ -17,6 +17,7 @@ class Configuration:
     origine_interface: str
     base: str
     session_inactivite_minutes: int
+    csrf_anonyme_minutes: int
     racine: Path
     fichier_secrets_demonstration: Path | None
 
@@ -50,6 +51,7 @@ def charger() -> Configuration:
         session_inactivite_minutes=int(
             os.environ.get("RACKLOOM_SESSION_INACTIVITE_MINUTES", "30")
         ),
+        csrf_anonyme_minutes=int(os.environ.get("RACKLOOM_CSRF_ANONYME_MINUTES", "15")),
         racine=racine_worktree(),
         fichier_secrets_demonstration=Path(secrets).expanduser() if secrets else None,
     )

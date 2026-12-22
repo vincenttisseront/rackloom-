@@ -124,6 +124,7 @@ LIBELLES: dict[str, str] = {
     "action.retirer_role": "Retirer un rôle",
     "action.consulter_journal": "Journal d'audit",
     "action.voir_detail": "Voir le détail",
+    "action.filtrer": "Filtrer",
     "action.activer_demonstration": "Activer le mode démonstration",
     "action.desactiver_demonstration": "Désactiver le mode démonstration",
     "action.ouvrir_premiers_pas": "Premiers pas",
@@ -194,6 +195,7 @@ LIBELLES: dict[str, str] = {
         "Migration impossible. Les données existantes n'ont pas été modifiées."
     ),
     "motif.csrf": "La demande n'a pas pu être acceptée. Recommencez depuis l'écran.",
+    "motif.secret_journal": "L'ajout au journal a été refusé.",
     "motif.saisie_incomplete": "La saisie est incomplète.",
     "motif.hors_i01": "non disponible",
     "motif.periode_inconnue": (

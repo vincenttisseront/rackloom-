@@ -10,7 +10,7 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from rackloom.configuration import INTERDIT_SQLITE, Configuration, charger
-from rackloom.erreurs import ErreurMetier
+from rackloom.erreurs import AjoutJournalRefuse, ErreurMetier
 from rackloom.modeles import Base
 
 _MOTEUR: Engine | None = None
@@ -49,6 +49,10 @@ def session_bd() -> Iterator[Session]:
     try:
         yield session
         session.commit()
+    except AjoutJournalRefuse:
+        # Un secret n'entre jamais au journal, même dans une entrée partielle.
+        session.rollback()
+        raise
     except ErreurMetier:
         # Les refus et échecs journalisés doivent rester même si l'écriture métier est refusée.
         session.commit()

@@ -54,8 +54,11 @@ function affirmerActionNEstPasUnRole(actionSuivante: string): void {
 
 async function ouvrirArriveeMembre(page: Page): Promise<Record<string, unknown>> {
   await expect(
-    page.getByRole("button", { name: libelleDuCatalogue("Se déconnecter") }).first(),
+    page.getByRole("button", { name: libelleDuCatalogue("Se déconnecter") }),
     "le membre de projet est connecté sur son écran d'arrivée",
+  ).toHaveCount(1);
+  await expect(
+    page.getByRole("button", { name: libelleDuCatalogue("Se déconnecter") }),
   ).toBeVisible();
   const session = await lireEchange(page, "/api/session");
   expect(session.statut, "la session du membre de projet est lisible").toBe(200);

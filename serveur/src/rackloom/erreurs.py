@@ -58,3 +58,7 @@ def droit_insuffisant(*, auditeur: bool = False) -> ErreurMetier:
         statut=403,
         journaliser_refus=True,
     )
+
+
+class AjoutJournalRefuse(ErreurMetier):
+    """L'ajout est refusé avant écriture. La transaction ne doit rien conserver."""

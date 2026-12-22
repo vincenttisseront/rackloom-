@@ -2,7 +2,7 @@
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { client } from "./echange/client";
 import type { ActionOfferte, Bandeau as BandeauVisible, ErreurLisible, ReponseAccueil, ReponseSession } from "./echange/types";
-import { cleAction } from "./echange/actions";
+import { actionsEntete, cleAction } from "./echange/actions";
 import {
   cheminDepuisEcran,
   ecranDepuisAction,
@@ -28,12 +28,14 @@ const preuveDemo = ref("");
 const actionDemo = ref<ActionOfferte | null>(null);
 const generationEcran = ref(0);
 
-const personneSansRole = computed(
-  () => Boolean(session.value) && session.value?.destination === "sans-role",
-);
+const montrerEcranSansRole = computed(() => ecran.value === "sans-role");
 
-const montrerEcranSansRole = computed(
-  () => ecran.value === "sans-role" || personneSansRole.value,
+const actionsNavigation = computed(() =>
+  actionsEntete(
+    session.value?.navigation ?? session.value?.actions_offertes ?? [],
+    ecran.value,
+    actionDemo.value ? cleAction(actionDemo.value) : undefined,
+  ),
 );
 
 function appliquerBandeau(source: BandeauVisible | null | undefined): void {
@@ -143,6 +145,16 @@ async function apresAmorcage(): Promise<void> {
   await chargerAccueil();
 }
 
+async function apresEchecEcritureAnonyme(): Promise<void> {
+  const resultat = await client.lireAccueil();
+  if (!resultat.ok) {
+    erreur.value = resultat.erreur;
+    return;
+  }
+  accueil.value = resultat.valeur;
+  appliquerBandeau(resultat.valeur.bandeau_demonstration ?? resultat.valeur.bandeau ?? null);
+}
+
 async function apresConnexion(destination: string): Promise<void> {
   const sessionLue = await client.lireSession();
   if (sessionLue.ok === false) {
@@ -222,7 +234,7 @@ onUnmounted(() => {
       <p class="marque">{{ session?.identite_lisible ?? accueil?.identite_lisible }}</p>
       <nav v-if="session" class="nav">
         <button
-          v-for="item in session.navigation ?? session.actions_offertes ?? []"
+          v-for="item in actionsNavigation"
           :key="cleAction(item)"
           type="button"
           class="secondaire"
@@ -244,6 +256,7 @@ onUnmounted(() => {
         :accueil="accueil"
         @amorcage="apresAmorcage"
         @connexion="apresConnexion"
+        @echec="apresEchecEcritureAnonyme"
       />
       <SansRole
         v-else-if="montrerEcranSansRole"

@@ -1,11 +1,17 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { chargerCatalogue, libelleDuCatalogue } from "./outils/catalogue.ts";
 import { lireEchange } from "./outils/echange.ts";
 import { affirmerEcranHonnete, texteVisible } from "./outils/honnetete.ts";
+import {
+  affirmerDetailRetireApresFiltre,
+  affirmerFiltrerOffert,
+  filtrerPeriode,
+} from "./outils/i01b.ts";
 import { chargerJeuNeuve } from "./outils/jeux.ts";
 import {
   creerPremierCompte,
   exigerApplianceNeuve,
+  ouvrirDetailEntree,
   ouvrirJournal,
   seConnecter,
 } from "./outils/parcours.ts";
@@ -21,6 +27,8 @@ type EntreeListe = {
   personne: string;
   action: string;
   objet: string;
+  detail: string;
+  reference: string;
 };
 
 function entreesDepuisReponse(corps: Record<string, unknown>): EntreeListe[] {
@@ -31,69 +39,9 @@ function entreesDepuisReponse(corps: Record<string, unknown>): EntreeListe[] {
     personne: String(entree.personne ?? ""),
     action: String(entree.action_libelle ?? entree.action ?? ""),
     objet: String(entree.objet_libelle ?? entree.objet ?? ""),
+    detail: String(entree.detail ?? ""),
+    reference: String(entree.reference ?? ""),
   }));
-}
-
-function empreinteListe(entrees: EntreeListe[]): string {
-  return entrees
-    .map((entree) => `${entree.date_heure}|${entree.personne}|${entree.action}|${entree.objet}`)
-    .join("\n");
-}
-
-async function contenuListeVisible(page: Page, entrees: EntreeListe[]): Promise<string> {
-  const texte = await texteVisible(page);
-  for (const entree of entrees) {
-    expect(texte, "chaque entrée serveur est lisible dans la liste").toContain(entree.action);
-    expect(texte).toContain(entree.personne);
-  }
-  return empreinteListe(entrees);
-}
-
-async function choisirPeriode(page: Page, periode: string): Promise<void> {
-  const libellePeriode = libelleDuCatalogue("Période");
-  const champ = page.getByLabel(libellePeriode, { exact: false });
-  await expect(champ.first(), "le filtre Période est offert").toBeVisible();
-
-  const listes = page.locator("select");
-  const totalListes = await listes.count();
-  for (let index = 0; index < totalListes; index += 1) {
-    const liste = listes.nth(index);
-    if (!(await liste.isVisible())) {
-      continue;
-    }
-    const options = (await liste.locator("option").allTextContents()).map((option) => option.trim());
-    if (options.includes(periode)) {
-      await liste.selectOption({ label: periode });
-      return;
-    }
-  }
-
-  const bouton = page.getByRole("button", { name: periode, exact: true });
-  if ((await bouton.count()) > 0 && (await bouton.first().isVisible())) {
-    await bouton.first().click();
-    return;
-  }
-  const choix = page.getByLabel(periode, { exact: true });
-  if ((await choix.count()) > 0 && (await choix.first().isVisible())) {
-    await choix.first().check();
-    return;
-  }
-  await champ.first().fill(periode);
-}
-
-async function appliquerFiltresJournal(page: Page): Promise<void> {
-  const champPersonne = page.getByLabel(libelleDuCatalogue("Personne"), { exact: false });
-  await expect(champPersonne.first()).toBeVisible();
-  const formulaire = page.locator("form").filter({ has: champPersonne.first() });
-  await expect(formulaire.first(), "le journal offre le formulaire de filtres").toBeVisible();
-  await formulaire.getByRole("button").first().click();
-}
-
-async function lireJournalPeriode(page: Page, periode?: string): Promise<EntreeListe[]> {
-  const chemin = periode ? `/api/journal?periode=${encodeURIComponent(periode)}` : "/api/journal";
-  const lecture = await lireEchange(page, chemin);
-  expect(lecture.statut).toBe(200);
-  return entreesDepuisReponse(lecture.corps);
 }
 
 test("CA13 — le filtre période du journal change la liste jusqu'au message vide", async ({
@@ -127,6 +75,7 @@ test("CA13 — le filtre période du journal change la liste jusqu'au message vi
   );
   await seConnecter(page, personnes.premier_administrateur.identifiant, secretAdmin);
   await ouvrirJournal(page);
+  await affirmerFiltrerOffert(page);
 
   const lectureInitiale = await lireEchange(page, "/api/journal");
   expect(lectureInitiale.statut).toBe(200);
@@ -136,35 +85,43 @@ test("CA13 — le filtre période du journal change la liste jusqu'au message vi
   }
   const entreesAvant = entreesDepuisReponse(lectureInitiale.corps);
   expect(entreesAvant.length, "le journal a des entrées avant le filtre de période").toBeGreaterThan(0);
-  const contenuAvant = await contenuListeVisible(page, entreesAvant);
   await expect(page.getByLabel(libelleDuCatalogue("Période"), { exact: false }).first()).toBeVisible();
 
-  await choisirPeriode(page, periodeAujourdhui);
-  await appliquerFiltresJournal(page);
-  const entreesAujourdhui = await lireJournalPeriode(page, periodeAujourdhui);
-  await expect
-    .poll(async () => texteVisible(page), { message: "la liste du journal atteint son résultat filtré" })
-    .not.toEqual("");
-  const contenuAujourdhui = await contenuListeVisible(page, entreesAujourdhui);
+  await filtrerPeriode(page, periodeAujourdhui);
+  const lectureAujourdhui = await lireEchange(
+    page,
+    `/api/journal?periode=${encodeURIComponent(periodeAujourdhui)}`,
+  );
+  expect(lectureAujourdhui.statut).toBe(200);
+  const entreesAujourdhui = entreesDepuisReponse(lectureAujourdhui.corps);
+  expect(entreesAujourdhui.length, "Aujourd'hui conserve les entrées du jour").toBeGreaterThan(0);
 
   await ouvrirJournal(page);
-  await choisirPeriode(page, periodeHier);
-  await appliquerFiltresJournal(page);
-  const entreesHier = await lireJournalPeriode(page, periodeHier);
-  const texteApresHier = await texteVisible(page);
-  const contenuHier = empreinteListe(entreesHier);
-
-  expect(
-    contenuHier !== contenuAvant || contenuAujourdhui !== contenuAvant,
-    "appliquer une période change le contenu de la liste",
-  ).toBeTruthy();
-  expect(contenuHier, "Hier ne reprend pas la liste d'avant filtre si aucune entrée n'y appartient").not.toBe(
-    contenuAvant,
+  await ouvrirDetailEntree(page, "création du premier compte");
+  const entreeOuverte = entreesAujourdhui.find(
+    (entree) => entree.action === libelleDuCatalogue("création du premier compte"),
   );
+  expect(entreeOuverte, "l'entrée du jour ouverte est dans la liste").toBeTruthy();
+  const lectureDetail = await lireEchange(
+    page,
+    `/api/journal/${encodeURIComponent((entreeOuverte as EntreeListe).reference)}`,
+  );
+  expect(lectureDetail.statut).toBe(200);
+  const detailOuvert = String(lectureDetail.corps.detail ?? lectureDetail.corps.identite_lisible ?? "");
+  expect(detailOuvert.trim().length, "le détail ouvert a un contenu lisible").toBeGreaterThan(0);
+  const texteDetail = await texteVisible(page);
+  expect(texteDetail).toContain(String(lectureDetail.corps.objet_libelle ?? lectureDetail.corps.objet));
+  await expect(page.getByText(detailOuvert).first()).toBeVisible();
 
+  await filtrerPeriode(page, periodeHier);
+  const lectureHier = await lireEchange(page, `/api/journal?periode=${encodeURIComponent(periodeHier)}`);
+  expect(lectureHier.statut).toBe(200);
+  const entreesHier = entreesDepuisReponse(lectureHier.corps);
   expect(entreesHier.length, "la période Hier n'a aucune entrée sur une appliance du jour").toBe(0);
   await expect(page.getByText(messageVide).first()).toBeVisible();
+  const texteApresHier = await texteVisible(page);
   expect(texteApresHier).toContain(messageVide);
   expect(texteApresHier).toContain(libelleDuCatalogue("Période"));
+  await affirmerDetailRetireApresFiltre(page, detailOuvert);
   await affirmerEcranHonnete(page, secretsListe);
 });

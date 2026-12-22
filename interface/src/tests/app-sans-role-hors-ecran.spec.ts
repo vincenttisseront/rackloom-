@@ -63,16 +63,14 @@ function objetSansRole(): ReponseSession {
   };
 }
 
-function affirmerMessageSeul(texte: string): void {
-  expect(texte).toContain(messageSansRole);
-  expect(texte).toContain(libelleCatalogue("suite.s_adresser_admin"));
-  expect(texte).not.toContain(refusInexistant.motif);
-  expect(texte).not.toContain(libelleCatalogue("premiers_pas.ecran"));
+function affirmerObjetAbsent(texte: string): void {
+  expect(texte).toContain(refusInexistant.motif);
+  expect(texte).toContain(refusInexistant.qui_doit_agir);
+  expect(texte).toContain(refusInexistant.action_suivante);
+  expect(texte).not.toContain(messageSansRole);
   expect(texte).not.toContain(libelleCatalogue("premiers_pas.vcenter"));
   expect(texte).not.toContain(libelleCatalogue("projets.aucun"));
-  expect(texte).not.toContain(libelleCatalogue("ecran.comptes"));
   expect(texte).not.toContain(libelleCatalogue("action.creer_compte"));
-  expect(texte).not.toContain(libelleCatalogue("journal.ecran"));
 }
 
 describe("personne sans rôle hors de son écran", () => {
@@ -90,35 +88,35 @@ describe("personne sans rôle hors de son écran", () => {
     window.history.replaceState({}, "", "/");
   });
 
-  it("montre uniquement le message sans rôle sur /comptes, sans liste ni 404", async () => {
+  it("montre l'absence de l'objet Comptes sur /comptes, jamais l'objet Sans rôle", async () => {
     window.history.replaceState({}, "", "/comptes");
     const wrapper = mount(App);
     await flushPromises();
-    affirmerMessageSeul(wrapper.text());
-    expect(clientMock.lireSansRole).toHaveBeenCalled();
-    expect(clientMock.listerComptes).not.toHaveBeenCalled();
+    affirmerObjetAbsent(wrapper.text());
+    expect(clientMock.listerComptes).toHaveBeenCalled();
+    expect(clientMock.lireSansRole).not.toHaveBeenCalled();
     expect(window.location.pathname).toBe("/comptes");
     wrapper.unmount();
   });
 
-  it("montre uniquement le message sans rôle sur /journal, sans journal ni 404", async () => {
+  it("montre l'absence de l'objet Journal sur /journal, jamais l'objet Sans rôle", async () => {
     window.history.replaceState({}, "", "/journal");
     const wrapper = mount(App);
     await flushPromises();
-    affirmerMessageSeul(wrapper.text());
-    expect(clientMock.lireSansRole).toHaveBeenCalled();
-    expect(clientMock.lireJournal).not.toHaveBeenCalled();
+    affirmerObjetAbsent(wrapper.text());
+    expect(clientMock.lireJournal).toHaveBeenCalled();
+    expect(clientMock.lireSansRole).not.toHaveBeenCalled();
     expect(window.location.pathname).toBe("/journal");
     wrapper.unmount();
   });
 
-  it("montre uniquement le message sans rôle sur /premiers-pas", async () => {
+  it("montre l'absence de l'objet Premiers pas sur /premiers-pas, jamais l'objet Sans rôle", async () => {
     window.history.replaceState({}, "", "/premiers-pas");
     const wrapper = mount(App);
     await flushPromises();
-    affirmerMessageSeul(wrapper.text());
-    expect(clientMock.lireSansRole).toHaveBeenCalled();
-    expect(clientMock.lirePremiersPas).not.toHaveBeenCalled();
+    affirmerObjetAbsent(wrapper.text());
+    expect(clientMock.lirePremiersPas).toHaveBeenCalled();
+    expect(clientMock.lireSansRole).not.toHaveBeenCalled();
     expect(window.location.pathname).toBe("/premiers-pas");
     wrapper.unmount();
   });

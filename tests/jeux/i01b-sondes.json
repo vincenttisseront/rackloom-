@@ -1,0 +1,34 @@
+{
+  "identifiant_jeu": "i01b-sondes",
+  "usage": "CA-I01b-1 à CA-I01b-17, sondes de consolidation sans secret réel",
+  "appliance": {
+    "mode_demonstration": "inactif_sauf_mention",
+    "projets": []
+  },
+  "interdits": {
+    "projets": ["Finance", "Paie"],
+    "secrets_reels": true
+  },
+  "duree_jeton_anonyme_minutes": 15,
+  "sondes": {
+    "jeton_reutilise_apres_ecriture": "refusé",
+    "jeton_expire": "refusé",
+    "ecriture_sans_role": "L'objet n'existe pas.",
+    "ecriture_membre": "L'objet n'existe pas.",
+    "demonstration_sans_session": "aucune action d'administration",
+    "secret_au_journal": "ajout refusé, valeur absente",
+    "truncate_journal": "échec, entrées toujours présentes",
+    "journal_administrateur": "qui doit agir = nom affiché de l'administrateur",
+    "filtre_hier_apres_detail": "liste vide, détail retiré"
+  },
+  "personnes": {
+    "administrateur": "admin.socle@rackloom.demo.invalid",
+    "auditeur": "auditeur.socle@rackloom.demo.invalid",
+    "sans_role": "sans-role.socle@rackloom.demo.invalid",
+    "membre_projet": "membre.projet.socle@rackloom.demo.invalid"
+  },
+  "secrets": {
+    "origine": "generes_localement_hors_git",
+    "fichier_local": "tests/jeux/.local/secrets-appliance-neuve.json"
+  }
+}

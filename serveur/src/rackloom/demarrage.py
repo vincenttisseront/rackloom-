@@ -36,12 +36,19 @@ def verifier_migrations_non_destructives(configuration: Configuration) -> None:
         if getattr(module, "non_destructive", False) is not True:
             raise DemarrageImpossible(libelle("motif.migration_impossible"))
         texte = Path(revision.path).read_text(encoding="utf-8").lower()
-        for interdit in ("drop table", "drop column", "truncate ", "delete from"):
-            if interdit in texte and "downgrade" not in texte.split(interdit)[0][-40:]:
-                # Une suppression dans upgrade est interdite.
-                avant_downgrade = texte.split("def downgrade")[0]
-                if interdit in avant_downgrade:
-                    raise DemarrageImpossible(libelle("motif.migration_impossible"))
+        avant_downgrade = texte.split("def downgrade")[0]
+        for interdit in ("drop table", "drop column", "delete from"):
+            if interdit in avant_downgrade:
+                raise DemarrageImpossible(libelle("motif.migration_impossible"))
+        for ligne in avant_downgrade.splitlines():
+            compacte = " ".join(ligne.split())
+            if "truncate" not in compacte:
+                continue
+            # Un déclencheur qui bloque TRUNCATE est additif. Un TRUNCATE réel ne l'est pas.
+            if "before truncate" in compacte or "on truncate" in compacte:
+                continue
+            if compacte.startswith("truncate") or " truncate " in f" {compacte} ":
+                raise DemarrageImpossible(libelle("motif.migration_impossible"))
 
 
 def appliquer_migrations(configuration: Configuration | None = None) -> None:

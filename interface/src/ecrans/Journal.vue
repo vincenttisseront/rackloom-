@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref } from "vue";
 import { client } from "../echange/client";
 import type {
   ActionOfferte,
@@ -8,6 +8,7 @@ import type {
   ErreurLisible,
   ReponseJournal,
 } from "../echange/types";
+import { actionFiltreJournal, actionsObjetJournal } from "../echange/actions";
 import EnTeteObjet from "../composants/EnTeteObjet.vue";
 import PanneauErreur from "../composants/PanneauErreur.vue";
 import ActionsOffertes from "../composants/ActionsOffertes.vue";
@@ -30,6 +31,15 @@ const filtres = reactive<Record<string, string>>({
   periode: "",
 });
 
+const actionFiltre = computed(() => actionFiltreJournal(journal.value?.actions_offertes));
+const actionsObjetRestantes = computed(() => actionsObjetJournal(journal.value?.actions_offertes));
+
+function retirerDetailHorsListe(entrees: EntreeJournal[]): void {
+  if (!detail.value) return;
+  const encoreListee = entrees.some((entree) => entree.reference === detail.value?.reference);
+  if (!encoreListee) detail.value = null;
+}
+
 async function charger(): Promise<void> {
   const demande: {
     personne?: string;
@@ -49,10 +59,12 @@ async function charger(): Promise<void> {
   if (resultat.ok === false) {
     erreur.value = resultat.erreur;
     journal.value = null;
+    detail.value = null;
     return;
   }
   erreur.value = null;
   journal.value = resultat.valeur;
+  retirerDetailHorsListe(resultat.valeur.entrees);
   emit(
     "bandeau",
     Boolean(resultat.valeur.bandeau?.visible),
@@ -111,7 +123,7 @@ onMounted(() => {
           </select>
           <input v-else v-model="filtres[champ.nom]" type="text" :name="champ.nom" />
         </label>
-        <button type="submit" class="bouton">{{ journal.libelle }}</button>
+        <button v-if="actionFiltre" type="submit" class="bouton">{{ actionFiltre.libelle }}</button>
       </form>
       <p v-if="journal.entrees.length === 0">{{ journal.message ?? journal.message_liste_vide }}</p>
       <table v-else>
@@ -121,6 +133,7 @@ onMounted(() => {
             <td>{{ entree.personne }}</td>
             <td>{{ entree.action ?? entree.action_libelle }}</td>
             <td>{{ entree.objet ?? entree.objet_libelle }}</td>
+            <td v-if="entree.niveau_preuve">{{ entree.niveau_preuve }}</td>
             <td>
               <button
                 v-if="entree.actions_offertes?.[0]"
@@ -130,19 +143,11 @@ onMounted(() => {
               >
                 {{ entree.actions_offertes[0].libelle }}
               </button>
-              <button
-                v-else
-                type="button"
-                class="bouton secondaire"
-                @click="ouvrir(entree)"
-              >
-                {{ entree.identite_lisible }}
-              </button>
             </td>
           </tr>
         </tbody>
       </table>
-      <ActionsOffertes :actions="journal.actions_offertes ?? []" @choisir="choisir" />
+      <ActionsOffertes :actions="actionsObjetRestantes" @choisir="choisir" />
     </template>
   </section>
   <section v-if="detail" class="carte">

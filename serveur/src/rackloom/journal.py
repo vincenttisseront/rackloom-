@@ -11,12 +11,12 @@ from sqlalchemy.orm import Session
 
 from rackloom.catalogue import ACTIONS_JOURNAL, action_offerte, libelle, periodes_journal
 from rackloom.champs import champs_filtres_journal
-from rackloom.erreurs import ErreurMetier
+from rackloom.erreurs import AjoutJournalRefuse, ErreurMetier
 from rackloom.horloge import Horloge, formater_lisible
 from rackloom.modeles import JournalEntree, Personne
+from rackloom.secrets import texte_porte_secret
 
 PERIODE_DEFAUT = timedelta(days=30)
-SECRETS_INTERDITS = ("secret", "jeton", "mot de passe", "password")
 
 
 def ajouter(
@@ -31,11 +31,13 @@ def ajouter(
     niveau_preuve: str | None = None,
 ) -> JournalEntree:
     nom = personne_nom or (personne.nom_affiche if personne is not None else libelle("personne.non_identifiee"))
-    texte = f"{detail} {objet} {nom}"
-    for interdit in SECRETS_INTERDITS:
-        if interdit in texte.lower() and "secret de connexion" not in detail.lower():
-            # Le détail ne doit jamais porter un secret saisi. Les libellés parlent de preuve, pas de la valeur.
-            pass
+    if texte_porte_secret(detail) or texte_porte_secret(objet) or texte_porte_secret(nom):
+        raise AjoutJournalRefuse(
+            motif=libelle("motif.secret_journal"),
+            qui_doit_agir=libelle("acteur.personne"),
+            action_suivante=libelle("suite.lire_journal"),
+            statut=409,
+        )
     entree = JournalEntree(
         id=uuid.uuid4(),
         horodatage=horloge.maintenant(),
@@ -134,6 +136,7 @@ def lister(
     depuis: datetime | None = None,
     jusqu_a: datetime | None = None,
     periode: str | None = None,
+    lecteur: Personne | None = None,
 ) -> dict[str, Any]:
     maintenant = horloge.maintenant()
     periode_depuis, periode_jusqu_a = resoudre_periode(periode, maintenant)
@@ -168,7 +171,7 @@ def lister(
         "libelle": libelle("journal.ecran"),
         "perimetre": libelle("journal.perimetre.plateforme"),
         "perimetre_libelle": libelle("journal.perimetre.plateforme"),
-        "qui_doit_agir": libelle("acteur.auditeur"),
+        "qui_doit_agir": _qui_doit_agir(lecteur),
         "action_suivante": libelle("suite.lire_journal"),
         "niveau_preuve": libelle("preuve.reel_non_verifie"),
         "message": message,
@@ -177,9 +180,20 @@ def lister(
         "mention_filtre_projet": libelle("journal.aucun_projet"),
         "filtres": champs_filtres_journal(),
         "periodes_acceptees": periodes_journal(),
-        "entrees": [serialiser(entree, detail=False) for entree in entrees],
+        "entrees": [serialiser(entree, detail=False, lecteur=lecteur) for entree in entrees],
         "ajout_seul": libelle("journal.ajout_seul"),
+        "actions_offertes": actions_journal(),
     }
+
+
+def _qui_doit_agir(lecteur: Personne | None) -> str:
+    if lecteur is not None:
+        return lecteur.nom_affiche
+    return libelle("acteur.personne")
+
+
+def actions_journal() -> list[dict[str, str]]:
+    return [action_offerte("filtrer"), action_offerte("voir_detail")]
 
 
 def lire(session: Session, reference: str) -> JournalEntree | None:
@@ -190,7 +204,12 @@ def lire(session: Session, reference: str) -> JournalEntree | None:
     return session.get(JournalEntree, identifiant)
 
 
-def serialiser(entree: JournalEntree, *, detail: bool) -> dict[str, Any]:
+def serialiser(
+    entree: JournalEntree,
+    *,
+    detail: bool,
+    lecteur: Personne | None = None,
+) -> dict[str, Any]:
     corps = {
         "reference": str(entree.id),
         "identite_lisible": entree.objet_libelle or entree.personne_nom,
@@ -205,7 +224,7 @@ def serialiser(entree: JournalEntree, *, detail: bool) -> dict[str, Any]:
         "niveau_preuve": entree.niveau_preuve,
         "etat": "ajout_seul",
         "libelle": entree.action_libelle,
-        "qui_doit_agir": libelle("acteur.auditeur"),
+        "qui_doit_agir": _qui_doit_agir(lecteur),
         "action_suivante": libelle("suite.lire_journal"),
         "actions_offertes": [action_offerte("voir_detail")],
     }

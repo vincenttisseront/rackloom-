@@ -138,7 +138,8 @@ test("CA12 — Premiers pas affiche une source et une date de lecture selon le n
   await affirmerEcranHonnete(page, secretsListe);
 
   await page.goto(new URL("/projets", page.url()).toString(), { waitUntil: "domcontentloaded" });
-  await expect(page.getByRole("button", { name: libelleDuCatalogue("Se déconnecter") }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: libelleDuCatalogue("Se déconnecter") })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: libelleDuCatalogue("Se déconnecter") })).toBeVisible();
   await affirmerDateVerificationHonneteSiPresente(page);
   await affirmerEcranHonnete(page, secretsListe);
 

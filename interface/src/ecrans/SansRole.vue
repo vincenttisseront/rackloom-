@@ -2,6 +2,7 @@
 import { onMounted, ref } from "vue";
 import { client } from "../echange/client";
 import type { ActionOfferte, ErreurLisible, ReponseSession } from "../echange/types";
+import { actionsObjet } from "../echange/actions";
 import EnTeteObjet from "../composants/EnTeteObjet.vue";
 import PanneauErreur from "../composants/PanneauErreur.vue";
 import ActionsOffertes from "../composants/ActionsOffertes.vue";
@@ -40,7 +41,7 @@ onMounted(async () => {
       <EnTeteObjet :objet="objet" />
       <p>{{ objet.message_sans_role || objet.libelle }}</p>
       <p>{{ objet.action_suivante }}</p>
-      <ActionsOffertes :actions="objet.actions_offertes ?? []" @choisir="(a) => emit('action', a)" />
+      <ActionsOffertes :actions="actionsObjet(objet.actions_offertes)" @choisir="(a) => emit('action', a)" />
     </template>
   </section>
 </template>

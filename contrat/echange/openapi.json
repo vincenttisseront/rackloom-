@@ -1374,112 +1374,9 @@
           }
         }
       },
-      "delete": {
-        "summary": "Journal Interdit",
-        "operationId": "journal_interdit_api_journal_delete",
-        "parameters": [
-          {
-            "name": "reference",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Reference"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "title": "Response Journal Interdit Api Journal Delete"
-                }
-              }
-            }
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErreurEchange"
-                }
-              }
-            },
-            "description": "Unauthorized"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErreurEchange"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErreurEchange"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErreurEchange"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErreurEchange"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          }
-        }
-      },
       "put": {
-        "summary": "Journal Interdit",
-        "operationId": "journal_interdit_api_journal_delete",
-        "parameters": [
-          {
-            "name": "reference",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Reference"
-            }
-          }
-        ],
+        "summary": "Journal Interdire Put Liste",
+        "operationId": "interdire_modification_liste_journal",
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -1487,7 +1384,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "title": "Response Journal Interdit Api Journal Delete"
+                  "title": "Response Interdire Modification Liste Journal"
                 }
               }
             }
@@ -1545,26 +1442,8 @@
         }
       },
       "patch": {
-        "summary": "Journal Interdit",
-        "operationId": "journal_interdit_api_journal_delete",
-        "parameters": [
-          {
-            "name": "reference",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Reference"
-            }
-          }
-        ],
+        "summary": "Journal Interdire Patch Liste",
+        "operationId": "interdire_correction_liste_journal",
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -1572,7 +1451,74 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "title": "Response Journal Interdit Api Journal Delete"
+                  "title": "Response Interdire Correction Liste Journal"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Journal Interdire Delete Liste",
+        "operationId": "interdire_effacement_liste_journal",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "title": "Response Interdire Effacement Liste Journal"
                 }
               }
             }
@@ -1708,108 +1654,16 @@
           }
         }
       },
-      "delete": {
-        "summary": "Journal Interdit",
-        "operationId": "journal_interdit_api_journal__reference__delete",
-        "parameters": [
-          {
-            "name": "reference",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Reference"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "title": "Response Journal Interdit Api Journal  Reference  Delete"
-                }
-              }
-            }
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErreurEchange"
-                }
-              }
-            },
-            "description": "Unauthorized"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErreurEchange"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErreurEchange"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErreurEchange"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErreurEchange"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          }
-        }
-      },
       "put": {
-        "summary": "Journal Interdit",
-        "operationId": "journal_interdit_api_journal__reference__delete",
+        "summary": "Journal Interdire Put Entree",
+        "operationId": "interdire_modification_entree_journal",
         "parameters": [
           {
             "name": "reference",
             "in": "path",
             "required": true,
             "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
+              "type": "string",
               "title": "Reference"
             }
           }
@@ -1821,7 +1675,7 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "title": "Response Journal Interdit Api Journal  Reference  Delete"
+                  "title": "Response Interdire Modification Entree Journal"
                 }
               }
             }
@@ -1879,22 +1733,15 @@
         }
       },
       "patch": {
-        "summary": "Journal Interdit",
-        "operationId": "journal_interdit_api_journal__reference__delete",
+        "summary": "Journal Interdire Patch Entree",
+        "operationId": "interdire_correction_entree_journal",
         "parameters": [
           {
             "name": "reference",
             "in": "path",
             "required": true,
             "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
+              "type": "string",
               "title": "Reference"
             }
           }
@@ -1906,7 +1753,85 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "title": "Response Journal Interdit Api Journal  Reference  Delete"
+                  "title": "Response Interdire Correction Entree Journal"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErreurEchange"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Journal Interdire Delete Entree",
+        "operationId": "interdire_effacement_entree_journal",
+        "parameters": [
+          {
+            "name": "reference",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Reference"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "title": "Response Interdire Effacement Entree Journal"
                 }
               }
             }
