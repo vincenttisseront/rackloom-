@@ -52,6 +52,7 @@ async function tenterEcrituresHorsPerimetre(
   ]);
 
   await page.goto(new URL("/comptes", page.url()).toString(), { waitUntil: "domcontentloaded" });
+  await expect(page.getByText(libelleDuCatalogue("L'objet n'existe pas.")).first()).toBeVisible();
   const texte = await texteVisible(page);
   expect(texte).toContain(libelleDuCatalogue("L'objet n'existe pas."));
   expect(texte).not.toContain(libelleDuCatalogue("Créer un compte"));

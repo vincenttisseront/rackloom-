@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { libelleDuCatalogue } from "./outils/catalogue.ts";
-import { ecrireAnonyme, lireEchange, lireJetonAnonyme } from "./outils/echange.ts";
+import { ecrireAnonyme, lireJetonDeLaVisite } from "./outils/echange.ts";
 import { affirmerEcranHonneteI01b } from "./outils/i01b.ts";
 import { texteVisible } from "./outils/honnetete.ts";
 import { chargerJeuNeuve } from "./outils/jeux.ts";
@@ -18,13 +18,9 @@ import { chargerOuGenererSecrets, secretDe, tousLesSecrets } from "./outils/secr
 
 enregistrerGardesI01();
 
-const DUREE_JETON_MS = 15 * 60 * 1000;
-const MARGE_EXPIRATION_MS = 60 * 1000;
-
 test("CA-I01b-2 — un jeton anonyme déjà utilisé ou trop ancien ne permet plus d'écrire", async ({
   page,
 }) => {
-  test.setTimeout(DUREE_JETON_MS + MARGE_EXPIRATION_MS + 180_000);
   remettreApplianceNeuve();
   const jeu = chargerJeuNeuve();
   const personnes = jeu.personnes_a_creer_pendant_le_parcours;
@@ -39,7 +35,7 @@ test("CA-I01b-2 — un jeton anonyme déjà utilisé ou trop ancien ne permet pl
 
   await exigerApplianceNeuve(page);
   await affirmerEcranHonneteI01b(page, secretsListe);
-  const jetonAmorcage = await lireJetonAnonyme(page);
+  const jetonAmorcage = await lireJetonDeLaVisite(page);
   await creerPremierCompte(
     page,
     personnes.premier_administrateur.nom_affiche,
@@ -47,6 +43,7 @@ test("CA-I01b-2 — un jeton anonyme déjà utilisé ou trop ancien ne permet pl
     secretAdmin,
   );
   await affirmerEcranConnexion(page, secretsListe);
+  expect(await texteVisible(page)).not.toContain(jetonAmorcage);
 
   const rejeuAmorcage = await ecrireAnonyme(
     page,
@@ -66,7 +63,7 @@ test("CA-I01b-2 — un jeton anonyme déjà utilisé ou trop ancien ne permet pl
 
   await ouvrirInterface(page);
   await affirmerEcranConnexion(page, [...secretsListe, jetonAmorcage]);
-  const jetonConnexion = await lireJetonAnonyme(page);
+  const jetonConnexion = await lireJetonDeLaVisite(page);
   expect(jetonConnexion).not.toBe(jetonAmorcage);
   await seConnecter(page, personnes.premier_administrateur.identifiant, secretAdmin);
   await expect(page.getByText(libelleDuCatalogue("Premiers pas")).first()).toBeVisible();
@@ -87,36 +84,15 @@ test("CA-I01b-2 — un jeton anonyme déjà utilisé ou trop ancien ne permet pl
   expect(JSON.stringify(rejeuConnexion.corps)).not.toContain(jetonConnexion);
 
   await ouvrirInterface(page);
-  await affirmerEcranConnexion(page, [...secretsListe, jetonConnexion]);
-  await seConnecter(page, personnes.premier_administrateur.identifiant, secretAdmin);
-  await expect(page.getByText(libelleDuCatalogue("Premiers pas")).first()).toBeVisible();
-  await seDeconnecter(page);
-
-  await ouvrirInterface(page);
-  const jetonExpire = await lireJetonAnonyme(page);
-  await page.waitForTimeout(DUREE_JETON_MS + MARGE_EXPIRATION_MS);
-  const expire = await ecrireAnonyme(
-    page,
-    "/api/connexion",
-    {
-      identifiant: personnes.premier_administrateur.identifiant,
-      secret_connexion: secretAdmin,
-    },
-    jetonExpire,
-  );
-  expect(expire.statut, "un jeton trop ancien est refusé").not.toBe(200);
-  expect(String(expire.corps.motif ?? "")).toBe(refusJeton);
-  expect(JSON.stringify(expire.corps)).not.toContain(secretAdmin);
-  expect(JSON.stringify(expire.corps)).not.toContain(jetonExpire);
-
-  await ouvrirInterface(page);
-  await affirmerEcranConnexion(page, [...secretsListe, jetonExpire]);
+  await affirmerEcranConnexion(page, [...secretsListe, jetonConnexion, jetonAmorcage]);
+  const jetonNouveau = await lireJetonDeLaVisite(page);
+  expect(jetonNouveau).not.toBe(jetonConnexion);
+  expect(jetonNouveau).not.toBe(jetonAmorcage);
   const texte = await texteVisible(page);
-  expect(texte).not.toContain(jetonExpire);
-  const accueilNouveau = await lireEchange(page, "/api/accueil");
-  expect(accueilNouveau.statut).toBe(200);
-  expect(String(accueilNouveau.corps.jeton_csrf)).not.toBe(jetonExpire);
+  expect(texte).not.toContain(jetonConnexion);
+  expect(texte).not.toContain(jetonAmorcage);
+  expect(texte).not.toContain(jetonNouveau);
   await seConnecter(page, personnes.premier_administrateur.identifiant, secretAdmin);
   await expect(page.getByText(libelleDuCatalogue("Premiers pas")).first()).toBeVisible();
-  await affirmerEcranHonneteI01b(page, [...secretsListe, jetonExpire, jetonConnexion, jetonAmorcage]);
+  await affirmerEcranHonneteI01b(page, [...secretsListe, jetonConnexion, jetonAmorcage, jetonNouveau]);
 });

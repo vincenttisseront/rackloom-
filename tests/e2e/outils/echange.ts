@@ -505,6 +505,27 @@ export async function lireJetonAnonyme(page: Page): Promise<string> {
   return jeton;
 }
 
+export async function lireJetonDeLaVisite(page: Page): Promise<string> {
+  await expect
+    .poll(
+      async () => {
+        const cookies = await page.context().cookies();
+        const cookie = cookies.find((element) => element.name === "rackloom_csrf");
+        return cookie?.value?.trim() ?? "";
+      },
+      { message: "la visite détient déjà le jeton de protection de l'écran ouvert" },
+    )
+    .not.toBe("");
+  const cookies = await page.context().cookies();
+  const cookie = cookies.find((element) => element.name === "rackloom_csrf");
+  const jeton = cookie?.value?.trim() ?? "";
+  expect(jeton.length, "le jeton de la visite n'est pas vide").toBeGreaterThan(0);
+  const texte = await texteVisible(page);
+  expect(texte, "aucun jeton n'apparaît à l'écran").not.toContain(jeton);
+  expect(page.url(), "aucun jeton n'entre dans une URL").not.toContain(jeton);
+  return jeton;
+}
+
 export async function ecrireAnonyme(
   page: Page,
   chemin: string,

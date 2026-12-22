@@ -291,14 +291,70 @@ export async function ouvrirPremiersPas(page: Page): Promise<void> {
   await expect(page.getByText(libelleDuCatalogue("Connecter vCenter")).first()).toBeVisible();
 }
 
+async function actionVisibleParLibelle(page: Page, libelle: string): Promise<Locator | undefined> {
+  const liens = page.getByRole("link", { name: libelle, exact: true });
+  const boutons = page.getByRole("button", { name: libelle, exact: true });
+  const totalLiens = await liens.count();
+  for (let index = 0; index < totalLiens; index += 1) {
+    const lien = liens.nth(index);
+    if (await lien.isVisible()) {
+      return lien;
+    }
+  }
+  const totalBoutons = await boutons.count();
+  for (let index = 0; index < totalBoutons; index += 1) {
+    const bouton = boutons.nth(index);
+    if (await bouton.isVisible()) {
+      return bouton;
+    }
+  }
+  return undefined;
+}
+
+async function ecranComptesVisible(page: Page): Promise<boolean> {
+  const heading = page.getByRole("heading", { name: libelleDuCatalogue("Comptes") });
+  return (await heading.count()) > 0 && (await heading.first().isVisible());
+}
+
 export async function ouvrirComptes(page: Page): Promise<void> {
   const titre = libelleDuCatalogue("Comptes");
-  const heading = page.getByRole("heading", { name: titre });
-  if ((await heading.count()) > 0 && (await heading.first().isVisible())) {
+  const creer = libelleDuCatalogue("Créer un compte");
+  if (await ecranComptesVisible(page)) {
+    await expect(page.getByRole("heading", { name: titre }).first()).toBeVisible();
+    await expect(page.getByRole("button", { name: creer, exact: true }).first()).toBeVisible();
     return;
   }
-  await cliquerAction(page, "Créer un compte", "navigation");
+
+  const depuisEcran = await actionVisibleParLibelle(page, titre);
+  if (depuisEcran) {
+    await cliquerBoutonVisible(depuisEcran);
+  } else {
+    const premiersPas = libelleDuCatalogue("Premiers pas");
+    const headingPremiersPas = page.getByRole("heading", { name: premiersPas });
+    const dejaPremiersPas =
+      (await headingPremiersPas.count()) > 0 && (await headingPremiersPas.first().isVisible());
+    if (!dejaPremiersPas) {
+      const navPremiersPas = await actionVisibleParLibelle(page, premiersPas);
+      if (navPremiersPas) {
+        await cliquerBoutonVisible(navPremiersPas);
+        await expect(page.getByText(libelleDuCatalogue("Connecter vCenter")).first()).toBeVisible();
+      }
+    }
+    const depuisPremiersPas = await actionVisibleParLibelle(page, titre);
+    if (depuisPremiersPas) {
+      await cliquerBoutonVisible(depuisPremiersPas);
+    } else {
+      const reponse = await page.goto(new URL("/comptes", page.url()).toString(), {
+        waitUntil: "domcontentloaded",
+      });
+      expect(reponse, "l'écran Comptes doit répondre").not.toBeNull();
+      expect(reponse?.ok() || (reponse?.status() ?? 0) < 500).toBeTruthy();
+    }
+  }
+
   await expect(page.getByRole("heading", { name: titre }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: creer, exact: true }).first()).toBeVisible();
+  expect(page.url(), "l'adresse de l'écran Comptes").toContain("/comptes");
 }
 
 export async function creerCompteLocal(
