@@ -17,6 +17,21 @@ export type JeuApplianceNeuve = {
     auditeur_global: PersonneJeu;
     personne_sans_role: PersonneJeu;
     compte_retirable: PersonneJeu;
+    membre_projet: PersonneJeu;
+  };
+  secrets: { origine: string; fichier_local: string };
+};
+
+export type JeuMembreProjetFixture = {
+  identifiant_jeu: string;
+  appliance: { projets_visibles: unknown[] };
+  interdits: { projets: string[]; secrets_reels: boolean };
+  personne: PersonneJeu;
+  role_projet: {
+    role: string;
+    role_libelle: string;
+    projet_nom: string;
+    portee: string;
   };
   secrets: { origine: string; fichier_local: string };
 };
@@ -55,6 +70,28 @@ export function chargerJeuNeuve(): JeuApplianceNeuve {
     if (!personne.identifiant.endsWith(".demo.invalid")) {
       throw new Error(`Identité hors *.demo.invalid : ${personne.identifiant}`);
     }
+  }
+  if (!jeu.personnes_a_creer_pendant_le_parcours.membre_projet) {
+    throw new Error("Le jeu appliance neuve doit déclarer la personne membre de projet de CA11.");
+  }
+  return jeu;
+}
+
+export function chargerJeuMembreProjetFixture(): JeuMembreProjetFixture {
+  const jeu = lireJson<JeuMembreProjetFixture>("membre-projet-fixture.json");
+  if (jeu.appliance.projets_visibles.length !== 0) {
+    throw new Error("La fixture de rôle de projet ne crée aucun projet visible.");
+  }
+  for (const projet of jeu.interdits.projets) {
+    if (["Finance", "Paie"].includes(projet) === false) {
+      throw new Error("Les projets Finance et Paie doivent rester hors I01.");
+    }
+  }
+  if (["Finance", "Paie"].includes(jeu.role_projet.projet_nom)) {
+    throw new Error("La fixture n'attribue aucun rôle sur Finance ni Paie.");
+  }
+  if (!jeu.personne.identifiant.endsWith(".demo.invalid")) {
+    throw new Error(`Identité hors *.demo.invalid : ${jeu.personne.identifiant}`);
   }
   return jeu;
 }

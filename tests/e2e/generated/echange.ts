@@ -271,14 +271,14 @@ export interface paths {
         /** Journal */
         get: operations["journal_api_journal_get"];
         /** Journal Interdit */
-        put: operations["journal_interdit_api_journal_put"];
+        put: operations["journal_interdit_api_journal_patch"];
         post?: never;
         /** Journal Interdit */
-        delete: operations["journal_interdit_api_journal_put"];
+        delete: operations["journal_interdit_api_journal_patch"];
         options?: never;
         head?: never;
         /** Journal Interdit */
-        patch: operations["journal_interdit_api_journal_put"];
+        patch: operations["journal_interdit_api_journal_patch"];
         trace?: never;
     };
     "/api/journal/{reference}": {
@@ -291,14 +291,14 @@ export interface paths {
         /** Journal Detail */
         get: operations["journal_detail_api_journal__reference__get"];
         /** Journal Interdit */
-        put: operations["journal_interdit_api_journal__reference__put"];
+        put: operations["journal_interdit_api_journal__reference__patch"];
         post?: never;
         /** Journal Interdit */
-        delete: operations["journal_interdit_api_journal__reference__put"];
+        delete: operations["journal_interdit_api_journal__reference__patch"];
         options?: never;
         head?: never;
         /** Journal Interdit */
-        patch: operations["journal_interdit_api_journal__reference__put"];
+        patch: operations["journal_interdit_api_journal__reference__patch"];
         trace?: never;
     };
     "/api/demonstration": {
@@ -465,6 +465,8 @@ export interface components {
             secret: boolean;
             /** Obligatoire */
             obligatoire: boolean;
+            /** Valeurs */
+            valeurs?: string[] | null;
         };
         /** CompteCreationDemande */
         CompteCreationDemande: {
@@ -624,6 +626,18 @@ export interface components {
             faite: boolean;
             /** Mention */
             mention?: string | null;
+            /** Source */
+            source: string;
+            /** Date */
+            date: string;
+            /** Date Verification */
+            date_verification: string;
+            /** Libelle Affichage */
+            libelle_affichage: string;
+            /** Niveau Preuve */
+            niveau_preuve: string;
+            /** Fraicheur */
+            fraicheur: string;
         };
         /** IdentiteDemande */
         IdentiteDemande: {
@@ -656,6 +670,8 @@ export interface components {
             mention_filtre_projet: string;
             /** Filtres */
             filtres: components["schemas"]["ChampSaisie"][];
+            /** Periodes Acceptees */
+            periodes_acceptees: string[];
             /** Ajout Seul */
             ajout_seul: string;
             /** Entrees */
@@ -716,6 +732,12 @@ export interface components {
             /** Actions Offertes */
             actions_offertes: components["schemas"]["ActionOfferte"][];
             bandeau_demonstration: components["schemas"]["BandeauDemonstration"] | null;
+            /** Source */
+            source: string;
+            /** Date */
+            date: string;
+            /** Fraicheur */
+            fraicheur: string;
         };
         /** PreuveDemande */
         PreuveDemande: {
@@ -1915,6 +1937,7 @@ export interface operations {
                 projet?: string | null;
                 depuis?: string | null;
                 jusqu_a?: string | null;
+                periode?: string | null;
             };
             header?: never;
             path?: never;
@@ -1978,7 +2001,7 @@ export interface operations {
             };
         };
     };
-    journal_interdit_api_journal_put: {
+    journal_interdit_api_journal_patch: {
         parameters: {
             query?: {
                 reference?: string | null;
@@ -2045,7 +2068,7 @@ export interface operations {
             };
         };
     };
-    journal_interdit_api_journal_put: {
+    journal_interdit_api_journal_patch: {
         parameters: {
             query?: {
                 reference?: string | null;
@@ -2112,7 +2135,7 @@ export interface operations {
             };
         };
     };
-    journal_interdit_api_journal_put: {
+    journal_interdit_api_journal_patch: {
         parameters: {
             query?: {
                 reference?: string | null;
@@ -2246,7 +2269,7 @@ export interface operations {
             };
         };
     };
-    journal_interdit_api_journal__reference__put: {
+    journal_interdit_api_journal__reference__patch: {
         parameters: {
             query?: never;
             header?: never;
@@ -2313,7 +2336,7 @@ export interface operations {
             };
         };
     };
-    journal_interdit_api_journal__reference__put: {
+    journal_interdit_api_journal__reference__patch: {
         parameters: {
             query?: never;
             header?: never;
@@ -2380,7 +2403,7 @@ export interface operations {
             };
         };
     };
-    journal_interdit_api_journal__reference__put: {
+    journal_interdit_api_journal__reference__patch: {
         parameters: {
             query?: never;
             header?: never;

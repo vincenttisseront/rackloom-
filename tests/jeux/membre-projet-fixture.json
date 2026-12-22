@@ -1,0 +1,25 @@
+{
+  "identifiant_jeu": "membre-projet-fixture-i01",
+  "usage": "CA11, fixture de test seulement, appliance de test",
+  "appliance": {
+    "projets_visibles": []
+  },
+  "interdits": {
+    "projets": ["Finance", "Paie"],
+    "secrets_reels": true
+  },
+  "personne": {
+    "nom_affiche": "Membre Projet Test Socle",
+    "identifiant": "membre.projet.socle@rackloom.demo.invalid"
+  },
+  "role_projet": {
+    "role": "referent",
+    "role_libelle": "Référent",
+    "projet_nom": "Rôle de projet de test",
+    "portee": "projet"
+  },
+  "secrets": {
+    "origine": "generes_localement_hors_git",
+    "fichier_local": "tests/jeux/.local/secrets-appliance-neuve.json"
+  }
+}
