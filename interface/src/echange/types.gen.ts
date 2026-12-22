@@ -55,6 +55,7 @@ export type ChampSaisie = {
   "origine_si_saisie_libelle": string;
   "secret": boolean;
   "obligatoire": boolean;
+  "valeurs"?: Array<string> | null;
 };
 
 export type CompteCreationDemande = {
@@ -150,6 +151,12 @@ export type EtapePremiersPas = {
   "capacite": string;
   "faite": boolean;
   "mention"?: string | null;
+  "source": string;
+  "date": string;
+  "date_verification": string;
+  "libelle_affichage": string;
+  "niveau_preuve": string;
+  "fraicheur": string;
 };
 
 export type IdentiteDemande = {
@@ -169,6 +176,7 @@ export type JournalEchange = {
   "aucun_projet": boolean;
   "mention_filtre_projet": string;
   "filtres": Array<ChampSaisie>;
+  "periodes_acceptees": Array<string>;
   "ajout_seul": string;
   "entrees": Array<EntreeJournal>;
   "actions_offertes": Array<ActionOfferte>;
@@ -204,6 +212,9 @@ export type PremiersPasEchange = {
   "badge_simule": BadgeSimule | null;
   "actions_offertes": Array<ActionOfferte>;
   "bandeau_demonstration": BandeauDemonstration | null;
+  "source": string;
+  "date": string;
+  "fraicheur": string;
 };
 
 export type PreuveDemande = {

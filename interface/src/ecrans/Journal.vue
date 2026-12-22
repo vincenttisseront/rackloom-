@@ -1,7 +1,13 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from "vue";
 import { client } from "../echange/client";
-import type { ActionOfferte, EntreeJournal, ErreurLisible, ReponseJournal } from "../echange/types";
+import type {
+  ActionOfferte,
+  ChampSaisie,
+  EntreeJournal,
+  ErreurLisible,
+  ReponseJournal,
+} from "../echange/types";
 import EnTeteObjet from "../composants/EnTeteObjet.vue";
 import PanneauErreur from "../composants/PanneauErreur.vue";
 import ActionsOffertes from "../composants/ActionsOffertes.vue";
@@ -68,6 +74,14 @@ function choisir(action: ActionOfferte): void {
   else emit("action", action);
 }
 
+function valeursFiltre(champ: ChampSaisie): string[] {
+  if (champ.valeurs && champ.valeurs.length > 0) return champ.valeurs;
+  if (champ.nom === "periode" && journal.value?.periodes_acceptees?.length) {
+    return journal.value.periodes_acceptees;
+  }
+  return [];
+}
+
 onMounted(() => {
   void charger();
 });
@@ -84,7 +98,18 @@ onMounted(() => {
       <form class="grille" @submit.prevent="charger">
         <label v-for="champ in journal.filtres ?? []" :key="champ.nom">
           <span>{{ champ.libelle }}</span>
-          <input v-model="filtres[champ.nom]" type="text" />
+          <select
+            v-if="valeursFiltre(champ).length > 0"
+            v-model="filtres[champ.nom]"
+            :name="champ.nom"
+            @change="charger"
+          >
+            <option value=""></option>
+            <option v-for="valeur in valeursFiltre(champ)" :key="valeur" :value="valeur">
+              {{ valeur }}
+            </option>
+          </select>
+          <input v-else v-model="filtres[champ.nom]" type="text" :name="champ.nom" />
         </label>
         <button type="submit" class="bouton">{{ journal.libelle }}</button>
       </form>

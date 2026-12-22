@@ -35,6 +35,7 @@ export type ChampSaisie = {
   origine_si_saisie_libelle?: string;
   secret?: boolean;
   obligatoire?: boolean;
+  valeurs?: string[] | null;
 };
 
 export type CapaciteIndisponible = {
@@ -75,6 +76,12 @@ export type EtapePremiersPas = {
   mention?: string | null;
   capacite?: string;
   faite?: boolean;
+  source?: string;
+  date?: string;
+  date_verification?: string;
+  libelle_affichage?: string;
+  niveau_preuve?: string;
+  fraicheur?: string;
   actions_offertes?: ActionOfferte[];
   capacites?: CapaciteIndisponible[];
 };
@@ -132,6 +139,9 @@ export type ReponseSession = ObjetVisible & {
 export type ReponsePremiersPas = ObjetVisible & {
   etapes: EtapePremiersPas[];
   aucun_ecran_ne_dit_prete?: boolean;
+  source?: string;
+  date?: string;
+  fraicheur?: string;
 };
 
 export type ReponseProjets = ObjetVisible & {
@@ -171,6 +181,7 @@ export type ReponseJournal = ObjetVisible & {
   mention_filtre_projet?: string;
   ajout_seul?: string;
   aucun_projet?: boolean;
+  periodes_acceptees?: string[];
 };
 
 export type ReponseEcriture = ObjetVisible & {

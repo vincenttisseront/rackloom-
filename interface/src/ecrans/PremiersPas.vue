@@ -48,9 +48,18 @@ onMounted(() => {
     <PanneauErreur :erreur="erreur" />
     <template v-if="objet">
       <EnTeteObjet :objet="objet" />
+      <p v-if="objet.source">{{ objet.source }}</p>
+      <p v-if="objet.date">{{ objet.date }}</p>
+      <p v-if="objet.fraicheur">{{ objet.fraicheur }}</p>
       <article v-for="etape in objet.etapes" :key="etape.libelle" class="etape">
         <h2>{{ etape.libelle }}</h2>
+        <p v-if="etape.libelle_affichage">{{ etape.libelle_affichage }}</p>
         <p>{{ etape.niveau ?? etape.niveau_libelle }}</p>
+        <p v-if="etape.source">{{ etape.source }}</p>
+        <p v-if="etape.date">{{ etape.date }}</p>
+        <p v-if="etape.date_verification">{{ etape.date_verification }}</p>
+        <p v-if="etape.niveau_preuve">{{ etape.niveau_preuve }}</p>
+        <p v-if="etape.fraicheur">{{ etape.fraicheur }}</p>
         <p v-if="etape.mention">{{ etape.mention }}</p>
         <p v-if="etape.capacite" class="indisponible">{{ etape.capacite }}</p>
         <Capacite v-for="cap in etape.capacites ?? []" :key="cap.identifiant" :capacite="cap" />
