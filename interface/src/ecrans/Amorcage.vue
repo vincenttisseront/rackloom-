@@ -10,7 +10,7 @@ import Capacite from "../composants/Capacite.vue";
 import ActionsOffertes from "../composants/ActionsOffertes.vue";
 
 const props = defineProps<{ accueil: ReponseAccueil }>();
-const emit = defineEmits<{ suivant: [destination: string] }>();
+const emit = defineEmits<{ suivant: [destination: string]; echec: [] }>();
 
 const modele = reactive<Record<string, string>>({
   nom_affiche: "",
@@ -33,6 +33,7 @@ async function soumettre(): Promise<void> {
   modele.confirmation = "";
   if (resultat.ok === false) {
     erreur.value = resultat.erreur;
+    emit("echec");
     return;
   }
   emit("suivant", resultat.valeur.destination);

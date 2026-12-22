@@ -5,7 +5,9 @@
   "scripts": {
     "deriver-types": "node --experimental-strip-types outils/deriver-types.ts",
     "test": "playwright test",
-    "test:i01": "playwright test ca01 ca02 ca03 ca04 ca05 ca06 ca07 ca08 ca09 ca10 ca11 ca12 ca13 ca14"
+    "test:i01": "playwright test ca01 ca02 ca03 ca04 ca05 ca06 ca07 ca08 ca09 ca10 ca11 ca12 ca13 ca14",
+    "test:i01b": "playwright test i01b-ca01 i01b-ca02 i01b-ca03 i01b-ca04 i01b-ca05 i01b-ca06 i01b-ca07 i01b-ca08 i01b-ca09 i01b-ca10 i01b-ca11 i01b-ca12 i01b-ca13 i01b-ca14 i01b-ca16 i01b-ca17",
+    "test:i01b-ca15-vingt-fois": "bash -lc 'for passage in $(seq 1 20); do npx playwright test ca02-journal-chaque-action.spec.ts || exit 1; done'"
   },
   "devDependencies": {
     "@playwright/test": "1.49.1",

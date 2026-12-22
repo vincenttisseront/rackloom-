@@ -116,6 +116,26 @@ describe("écran sans rôle selon la personne", () => {
     wrapper.unmount();
   });
 
+  it("garde l'écran sans rôle à l'arrivée, sans chemin demandé", async () => {
+    window.history.replaceState({}, "", "/");
+    clientMock.lireSession.mockResolvedValue({ ok: true, valeur: sessionSansRole() });
+    clientMock.lireSansRole.mockResolvedValue({
+      ok: true,
+      valeur: {
+        ...sessionSansRole(),
+        etat: "sans_role",
+        libelle: libelleCatalogue("role.sans_role"),
+        message_sans_role: messageSansRole,
+      },
+    });
+    const wrapper = mount(App);
+    await flushPromises();
+    expect(wrapper.text()).toContain(messageSansRole);
+    expect(wrapper.text()).not.toContain(refusInexistant.motif);
+    expect(clientMock.lireProjets).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+
   it("affiche le message catalogue complet pour une personne sans rôle", async () => {
     clientMock.lireSession.mockResolvedValue({ ok: true, valeur: sessionSansRole() });
     clientMock.lireSansRole.mockResolvedValue({

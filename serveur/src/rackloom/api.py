@@ -90,7 +90,7 @@ from rackloom.sessions import (
     COOKIE_CSRF,
     COOKIE_SESSION,
     ENTETE_CSRF,
-    csrf_anonyme_valide,
+    consommer_csrf_anonyme,
     csrf_session_valide,
     emettre_csrf_anonyme,
     fermer,
@@ -168,14 +168,53 @@ def creer_application(
 
     def _exiger_csrf_anonyme(request: Request, session: Any) -> None:
         # Le cookie est envoyé automatiquement : seul l'en-tête prouve l'intention.
+        # Le jeton est consommé dès que le contrôle l'accepte.
         jeton = _csrf_entete(request)
-        if not csrf_anonyme_valide(session, jeton):
+        if not consommer_csrf_anonyme(session, horloge_app, cfg, jeton):
             raise ErreurMetier(
                 motif=libelle("motif.csrf"),
                 qui_doit_agir=libelle("acteur.personne"),
                 action_suivante="Recommencer depuis l'écran.",
                 statut=403,
             )
+
+    def _lecteur_session(request: Request, session: Any) -> Personne | None:
+        jeton = request.cookies.get(COOKIE_SESSION)
+        if not jeton:
+            return None
+        try:
+            _ligne, personne = lire_session(
+                session, horloge_app, cfg, jeton, toucher=False
+            )
+        except ErreurMetier:
+            return None
+        return personne
+
+    def _journaliser_refus(session: Any, personne: Personne, objet: str, detail: str) -> None:
+        ajouter(
+            session,
+            horloge_app,
+            action="refusee",
+            objet=objet,
+            personne=personne,
+            detail=detail,
+        )
+
+    def _refuser_ecriture_comptes(session: Any, personne: Personne, objet: str) -> None:
+        # Hors périmètre, y compris pour l'auditeur : l'objet n'existe pas.
+        _journaliser_refus(session, personne, objet, libelle("motif.objet_inexistant"))
+        raise objet_inexistant()
+
+    def _refuser_administration_demonstration(session: Any, personne: Personne) -> None:
+        _journaliser_refus(
+            session,
+            personne,
+            libelle("objet.appliance"),
+            libelle("motif.droit_insuffisant"),
+        )
+        if est_auditeur_global(personne):
+            raise droit_insuffisant(auditeur=True)
+        raise objet_inexistant()
 
     def _session_courante(request: Request, session: Any, *, csrf: bool) -> tuple[Any, Personne]:
         ligne, personne = lire_session(
@@ -492,17 +531,7 @@ def creer_application(
         with session_bd() as session:
             _ligne, personne = _session_courante(request, session, csrf=True)
             if not peut_gerer_comptes(personne):
-                ajouter(
-                    session,
-                    horloge_app,
-                    action="refusee",
-                    objet="Comptes",
-                    personne=personne,
-                    detail=libelle("motif.droit_insuffisant"),
-                )
-                if est_auditeur_global(personne):
-                    raise droit_insuffisant(auditeur=True)
-                raise droit_insuffisant()
+                _refuser_ecriture_comptes(session, personne, "Comptes")
             cree = creer_compte(
                 session,
                 horloge_app,
@@ -543,15 +572,7 @@ def creer_application(
         with session_bd() as session:
             _ligne, personne = _session_courante(request, session, csrf=True)
             if not peut_gerer_comptes(personne):
-                ajouter(
-                    session,
-                    horloge_app,
-                    action="refusee",
-                    objet="Comptes",
-                    personne=personne,
-                    detail=libelle("motif.droit_insuffisant"),
-                )
-                raise droit_insuffisant(auditeur=est_auditeur_global(personne))
+                _refuser_ecriture_comptes(session, personne, "Comptes")
             cible = _compte_ou_404(session, reference)
             retire = retirer_compte(
                 session, horloge_app, personne, cible, demande.secret_connexion
@@ -566,15 +587,7 @@ def creer_application(
         with session_bd() as session:
             _ligne, personne = _session_courante(request, session, csrf=True)
             if not peut_gerer_comptes(personne):
-                ajouter(
-                    session,
-                    horloge_app,
-                    action="refusee",
-                    objet="Rôles",
-                    personne=personne,
-                    detail=libelle("motif.droit_insuffisant"),
-                )
-                raise droit_insuffisant(auditeur=est_auditeur_global(personne))
+                _refuser_ecriture_comptes(session, personne, "Rôles")
             cible = _compte_ou_404(session, reference)
             maj = attribuer_role(
                 session,
@@ -597,15 +610,7 @@ def creer_application(
         with session_bd() as session:
             _ligne, personne = _session_courante(request, session, csrf=True)
             if not peut_gerer_comptes(personne):
-                ajouter(
-                    session,
-                    horloge_app,
-                    action="refusee",
-                    objet="Rôles",
-                    personne=personne,
-                    detail=libelle("motif.droit_insuffisant"),
-                )
-                raise droit_insuffisant(auditeur=est_auditeur_global(personne))
+                _refuser_ecriture_comptes(session, personne, "Rôles")
             cible = _compte_ou_404(session, reference)
             maj = retirer_role(
                 session,
@@ -650,14 +655,9 @@ def creer_application(
                 depuis=_parse_date(depuis),
                 jusqu_a=_parse_date(jusqu_a),
                 periode=periode,
+                lecteur=acteur,
             )
             actif = demonstration_active(session, integrations_app)
-            corps["actions_offertes"] = [
-                {"cle": "voir_detail", "libelle": libelle("action.voir_detail")},
-                {"cle": "se_deconnecter", "libelle": libelle("action.se_deconnecter")},
-            ]
-            if est_admin(acteur):
-                corps["actions_offertes"] = actions_session(acteur, demonstration_active=actif)
             corps["bandeau_demonstration"] = bandeau(actif)
             corps["aucun_ecran_ne_dit_prete"] = True
             return corps
@@ -670,18 +670,24 @@ def creer_application(
             entree = lire_entree(session, reference)
             if entree is None:
                 raise objet_inexistant()
-            corps = serialiser(entree, detail=True)
+            corps = serialiser(entree, detail=True, lecteur=acteur)
             corps["actions_offertes"] = [
                 {"cle": "consulter_journal", "libelle": libelle("action.consulter_journal")}
             ]
             corps["bandeau_demonstration"] = _bandeau(session)
             return corps
 
-    @app.api_route("/api/journal/{reference}", methods=["PUT", "PATCH", "DELETE"])
-    @app.api_route("/api/journal", methods=["PUT", "PATCH", "DELETE"])
-    def journal_interdit(request: Request, reference: str | None = None) -> dict[str, Any]:
+    def _journal_interdit(request: Request) -> dict[str, Any]:
         with session_bd() as session:
             _ligne, acteur = _session_courante(request, session, csrf=True)
+            if not peut_lire_journal(acteur):
+                _journaliser_refus(
+                    session,
+                    acteur,
+                    libelle("journal.ecran"),
+                    libelle("motif.objet_inexistant"),
+                )
+                raise objet_inexistant()
             ajouter(
                 session,
                 horloge_app,
@@ -697,17 +703,36 @@ def creer_application(
                 statut=403,
             )
 
+    @app.put("/api/journal", operation_id="interdire_modification_liste_journal")
+    def journal_interdire_put_liste(request: Request) -> dict[str, Any]:
+        return _journal_interdit(request)
+
+    @app.patch("/api/journal", operation_id="interdire_correction_liste_journal")
+    def journal_interdire_patch_liste(request: Request) -> dict[str, Any]:
+        return _journal_interdit(request)
+
+    @app.delete("/api/journal", operation_id="interdire_effacement_liste_journal")
+    def journal_interdire_delete_liste(request: Request) -> dict[str, Any]:
+        return _journal_interdit(request)
+
+    @app.put("/api/journal/{reference}", operation_id="interdire_modification_entree_journal")
+    def journal_interdire_put_entree(reference: str, request: Request) -> dict[str, Any]:
+        return _journal_interdit(request)
+
+    @app.patch("/api/journal/{reference}", operation_id="interdire_correction_entree_journal")
+    def journal_interdire_patch_entree(reference: str, request: Request) -> dict[str, Any]:
+        return _journal_interdit(request)
+
+    @app.delete("/api/journal/{reference}", operation_id="interdire_effacement_entree_journal")
+    def journal_interdire_delete_entree(reference: str, request: Request) -> dict[str, Any]:
+        return _journal_interdit(request)
+
     @app.get("/api/demonstration")
     def demonstration(request: Request) -> dict[str, Any]:
         with session_bd() as session:
-            # Le bandeau est lisible avant connexion.
-            jeton = request.cookies.get(COOKIE_SESSION)
-            if jeton:
-                try:
-                    _session_courante(request, session, csrf=False)
-                except ErreurMetier:
-                    pass
-            corps = etat_demonstration(session, integrations_app)
+            # Le bandeau est lisible avant connexion. Aucune action d'administration hors administrateur.
+            lecteur = _lecteur_session(request, session)
+            corps = etat_demonstration(session, integrations_app, lecteur=lecteur)
             corps["bandeau_demonstration"] = _bandeau(session)
             return corps
 
@@ -716,15 +741,7 @@ def creer_application(
         with session_bd() as session:
             _ligne, personne = _session_courante(request, session, csrf=True)
             if not est_admin(personne):
-                ajouter(
-                    session,
-                    horloge_app,
-                    action="refusee",
-                    objet=libelle("objet.appliance"),
-                    personne=personne,
-                    detail=libelle("motif.droit_insuffisant"),
-                )
-                raise droit_insuffisant(auditeur=est_auditeur_global(personne))
+                _refuser_administration_demonstration(session, personne)
             return changer_demonstration(
                 session,
                 horloge_app,
@@ -741,15 +758,7 @@ def creer_application(
         with session_bd() as session:
             _ligne, personne = _session_courante(request, session, csrf=True)
             if not est_admin(personne):
-                ajouter(
-                    session,
-                    horloge_app,
-                    action="refusee",
-                    objet=libelle("objet.appliance"),
-                    personne=personne,
-                    detail=libelle("motif.droit_insuffisant"),
-                )
-                raise droit_insuffisant(auditeur=est_auditeur_global(personne))
+                _refuser_administration_demonstration(session, personne)
             return changer_demonstration(
                 session,
                 horloge_app,

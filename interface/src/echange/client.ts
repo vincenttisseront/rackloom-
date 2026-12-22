@@ -90,7 +90,7 @@ async function appelServeur<T>(
   }
   const entetes: Record<string, string> = { Accept: "application/json" };
   if (options.corps !== undefined) entetes["Content-Type"] = "application/json";
-  const csrf = lireCookie("rackloom_csrf") || jetonCsrf || "";
+  const csrf = jetonCsrf || lireCookie("rackloom_csrf") || "";
   if (csrf && operation.methode !== "GET") entetes["x-jeton-csrf"] = csrf;
   const reponse = await fetch(chemin, {
     method: operation.methode,
@@ -121,6 +121,7 @@ export const client = {
   async lireAccueil(): Promise<ResultatEchange<ReponseAccueil>> {
     const resultat = await appelServeur<Record<string, unknown>>("lire_accueil");
     if (!resultat.ok) return resultat;
+    memoriserCsrf(resultat.valeur);
     return { ok: true, valeur: normaliserAccueil(resultat.valeur) };
   },
   async creerPremierCompte(corps: {
@@ -137,14 +138,22 @@ export const client = {
         confirmation_secret: corps.confirmation,
       },
     });
-    if (!resultat.ok) return resultat;
+    if (!resultat.ok) {
+      await this.lireAccueil();
+      return resultat;
+    }
+    memoriserCsrf(resultat.valeur);
     return { ok: true, valeur: normaliserSession({ ...resultat.valeur, destination: "Connexion" }) };
   },
   async seConnecter(corps: { identifiant: string; secret: string }): Promise<ResultatEchange<ReponseSession>> {
     const resultat = await appelServeur<Record<string, unknown>>("se_connecter", {
       corps: { identifiant: corps.identifiant, secret_connexion: corps.secret },
     });
-    if (!resultat.ok) return resultat;
+    if (!resultat.ok) {
+      await this.lireAccueil();
+      return resultat;
+    }
+    memoriserCsrf(resultat.valeur);
     return { ok: true, valeur: normaliserSession(resultat.valeur) };
   },
   async seDeconnecter(): Promise<ResultatEchange<ReponseAccueil>> {

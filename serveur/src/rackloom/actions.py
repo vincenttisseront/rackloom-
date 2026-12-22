@@ -32,6 +32,10 @@ def _libelle_role(role: str) -> str:
     return libelle(cle)
 
 
+def actions_journal() -> list[dict[str, str]]:
+    return [action_offerte("filtrer"), action_offerte("voir_detail")]
+
+
 def actions_accueil(*, amorcee: bool) -> list[dict[str, str]]:
     if not amorcee:
         return [action_offerte("creer_premier_compte")]

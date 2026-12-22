@@ -77,7 +77,8 @@ test("CA1 — premier compte, connexion, compte, rôle, journal lu par un audite
 
   await seDeconnecter(page);
   await seConnecter(page, personnes.auditeur_global.identifiant, secretAuditeur);
-  await expect(page.getByRole("button", { name: libelleDuCatalogue("Se déconnecter") }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: libelleDuCatalogue("Se déconnecter") })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: libelleDuCatalogue("Se déconnecter") })).toBeVisible();
   await ouvrirJournal(page);
   await expect(page.getByText(libelleDuCatalogue("plateforme seule")).first()).toBeVisible();
 
@@ -97,6 +98,7 @@ test("CA1 — premier compte, connexion, compte, rôle, journal lu par un audite
     "attribution de rôle",
     personnes.premier_administrateur.nom_affiche,
     secretsListe,
+    personnes.auditeur_global.nom_affiche,
   );
   await expect(page.getByText(personnes.auditeur_global.nom_affiche).first()).toBeVisible();
 });

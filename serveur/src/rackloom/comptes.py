@@ -19,7 +19,12 @@ from rackloom.erreurs import ErreurMetier, objet_inexistant
 from rackloom.horloge import Horloge
 from rackloom.journal import ajouter
 from rackloom.modeles import Personne, RoleGlobal
-from rackloom.secrets import hasher_secret, secret_acceptable, secret_correspond
+from rackloom.secrets import (
+    enregistrer_valeur_secrete,
+    hasher_secret,
+    secret_acceptable,
+    secret_correspond,
+)
 from rackloom.sessions import charger_personne, fermer_toutes
 
 
@@ -117,6 +122,8 @@ def creer_premier_compte(
             "Confirmation du secret": confirmation,
         }
     )
+    enregistrer_valeur_secrete(secret)
+    enregistrer_valeur_secrete(confirmation)
     _valider_secret(secret, confirmation)
     verrouiller_amorcage(session)
     if appliance_amorcee(session):
@@ -166,6 +173,7 @@ def authentifier(
     identifiant: str,
     secret: str,
 ) -> Personne:
+    enregistrer_valeur_secrete(secret)
     personne = trouver_par_identifiant(session, identifiant.strip())
     if personne is None or not secret_correspond(personne.secret_hash, secret):
         ajouter(
@@ -227,6 +235,8 @@ def creer_compte(
             "Confirmation du secret": confirmation,
         }
     )
+    enregistrer_valeur_secrete(secret)
+    enregistrer_valeur_secrete(confirmation)
     _valider_secret(secret, confirmation)
     existant = trouver_par_identifiant(session, identifiant.strip())
     if existant is not None:
@@ -265,6 +275,7 @@ def verifier_preuve(
     acteur: Personne,
     secret: str | None,
 ) -> None:
+    enregistrer_valeur_secrete(secret)
     if not secret:
         raise ErreurMetier(
             motif=libelle("motif.preuve_exigee"),

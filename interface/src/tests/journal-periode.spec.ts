@@ -53,6 +53,7 @@ function journalAvec(partiel: Partial<ReponseJournal> = {}): ReponseJournal {
         action: libelleCatalogue("journal.action.connexion"),
         objet: libelleCatalogue("objet.session"),
         reference: "entree-1",
+        niveau_preuve: libelleCatalogue("preuve.reel_non_verifie"),
       },
     ],
     message: null,

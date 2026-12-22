@@ -103,6 +103,12 @@ export async function cliquerAction(
   }
 
   if (contexte === "navigation") {
+    if (libelle === libelleDuCatalogue("Se déconnecter")) {
+      expect(
+        total,
+        "CA2 trouve un seul « Se déconnecter », sans ambiguïté de locator",
+      ).toBe(1);
+    }
     for (let index = 0; index < total; index += 1) {
       const bouton = boutons.nth(index);
       if ((await bouton.isVisible()) && (await dansNav(bouton))) {
@@ -120,19 +126,18 @@ export async function cliquerAction(
     throw new Error(`Action de navigation absente : « ${libelle} ».`);
   }
 
-  if (total === 1) {
-    await cliquerBoutonVisible(boutons.first());
-    return;
-  }
-
-  for (let index = total - 1; index >= 0; index -= 1) {
+  const visiblesUniques: Locator[] = [];
+  for (let index = 0; index < total; index += 1) {
     const bouton = boutons.nth(index);
-    if ((await bouton.isVisible()) && (await dansFormulaire(bouton))) {
-      await cliquerBoutonVisible(bouton);
-      return;
+    if (await bouton.isVisible()) {
+      visiblesUniques.push(bouton);
     }
   }
-  await cliquerBoutonVisible(boutons.first());
+  expect(
+    visiblesUniques.length,
+    `L'action « ${libelle} » doit apparaître une seule fois, sans ambiguïté de locator.`,
+  ).toBe(1);
+  await cliquerBoutonVisible(visiblesUniques[0]);
 }
 
 export async function creerPremierCompte(
@@ -151,14 +156,27 @@ export async function creerPremierCompte(
 async function attendreResultatConnexion(page: Page): Promise<void> {
   const deconnexion = page.getByRole("button", { name: libelleDuCatalogue("Se déconnecter") });
   const echec = page.getByText(libelleDuCatalogue("La connexion a échoué"));
+  const jetonRefuse = page.getByText(
+    libelleDuCatalogue("La demande n'a pas pu être acceptée. Recommencez depuis l'écran."),
+  );
   await expect(
-    deconnexion.first().or(echec.first()),
+    deconnexion.first().or(echec.first()).or(jetonRefuse.first()),
     "la connexion atteint son résultat final",
   ).toBeVisible();
+
+  expect(
+    await jetonRefuse.count(),
+    "un jeton anonyme déjà utilisé ne doit pas bloquer une nouvelle écriture après relecture de l'écran",
+  ).toBe(0);
 
   if ((await deconnexion.count()) === 0 || !(await deconnexion.first().isVisible())) {
     return;
   }
+
+  await expect(
+    deconnexion,
+    "après connexion, « Se déconnecter » apparaît une seule fois",
+  ).toHaveCount(1);
 
   await expect
     .poll(
@@ -178,8 +196,16 @@ export async function seConnecter(page: Page, identifiant: string, secret: strin
   await attendreResultatConnexion(page);
 }
 
+export async function affirmerUnSeulSeDeconnecter(page: Page): Promise<void> {
+  const bouton = page.getByRole("button", { name: libelleDuCatalogue("Se déconnecter"), exact: true });
+  await expect(bouton, "« Se déconnecter » est offert une seule fois").toHaveCount(1);
+  await expect(bouton).toBeVisible();
+}
+
 export async function seDeconnecter(page: Page): Promise<void> {
+  await affirmerUnSeulSeDeconnecter(page);
   await cliquerAction(page, "Se déconnecter", "navigation");
+  await expect(page.getByRole("button", { name: libelleDuCatalogue("Se connecter") })).toHaveCount(1);
   await expect(page.getByRole("button", { name: libelleDuCatalogue("Se connecter") })).toBeVisible();
   await expect(page.getByText(libelleDuCatalogue("Connexion")).first()).toBeVisible();
   await expect(page.getByRole("button", { name: libelleDuCatalogue("Se déconnecter") })).toHaveCount(0);
@@ -265,14 +291,70 @@ export async function ouvrirPremiersPas(page: Page): Promise<void> {
   await expect(page.getByText(libelleDuCatalogue("Connecter vCenter")).first()).toBeVisible();
 }
 
+async function actionVisibleParLibelle(page: Page, libelle: string): Promise<Locator | undefined> {
+  const liens = page.getByRole("link", { name: libelle, exact: true });
+  const boutons = page.getByRole("button", { name: libelle, exact: true });
+  const totalLiens = await liens.count();
+  for (let index = 0; index < totalLiens; index += 1) {
+    const lien = liens.nth(index);
+    if (await lien.isVisible()) {
+      return lien;
+    }
+  }
+  const totalBoutons = await boutons.count();
+  for (let index = 0; index < totalBoutons; index += 1) {
+    const bouton = boutons.nth(index);
+    if (await bouton.isVisible()) {
+      return bouton;
+    }
+  }
+  return undefined;
+}
+
+async function ecranComptesVisible(page: Page): Promise<boolean> {
+  const heading = page.getByRole("heading", { name: libelleDuCatalogue("Comptes") });
+  return (await heading.count()) > 0 && (await heading.first().isVisible());
+}
+
 export async function ouvrirComptes(page: Page): Promise<void> {
   const titre = libelleDuCatalogue("Comptes");
-  const heading = page.getByRole("heading", { name: titre });
-  if ((await heading.count()) > 0 && (await heading.first().isVisible())) {
+  const creer = libelleDuCatalogue("Créer un compte");
+  if (await ecranComptesVisible(page)) {
+    await expect(page.getByRole("heading", { name: titre }).first()).toBeVisible();
+    await expect(page.getByRole("button", { name: creer, exact: true }).first()).toBeVisible();
     return;
   }
-  await cliquerAction(page, "Créer un compte", "navigation");
+
+  const depuisEcran = await actionVisibleParLibelle(page, titre);
+  if (depuisEcran) {
+    await cliquerBoutonVisible(depuisEcran);
+  } else {
+    const premiersPas = libelleDuCatalogue("Premiers pas");
+    const headingPremiersPas = page.getByRole("heading", { name: premiersPas });
+    const dejaPremiersPas =
+      (await headingPremiersPas.count()) > 0 && (await headingPremiersPas.first().isVisible());
+    if (!dejaPremiersPas) {
+      const navPremiersPas = await actionVisibleParLibelle(page, premiersPas);
+      if (navPremiersPas) {
+        await cliquerBoutonVisible(navPremiersPas);
+        await expect(page.getByText(libelleDuCatalogue("Connecter vCenter")).first()).toBeVisible();
+      }
+    }
+    const depuisPremiersPas = await actionVisibleParLibelle(page, titre);
+    if (depuisPremiersPas) {
+      await cliquerBoutonVisible(depuisPremiersPas);
+    } else {
+      const reponse = await page.goto(new URL("/comptes", page.url()).toString(), {
+        waitUntil: "domcontentloaded",
+      });
+      expect(reponse, "l'écran Comptes doit répondre").not.toBeNull();
+      expect(reponse?.ok() || (reponse?.status() ?? 0) < 500).toBeTruthy();
+    }
+  }
+
   await expect(page.getByRole("heading", { name: titre }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: creer, exact: true }).first()).toBeVisible();
+  expect(page.url(), "l'adresse de l'écran Comptes").toContain("/comptes");
 }
 
 export async function creerCompteLocal(
@@ -374,12 +456,15 @@ export async function affirmerEntreeJournal(
   actionSpec: string,
   nomPersonne: string,
   secrets: string[],
+  nomObjet: string,
 ): Promise<void> {
   const action = libelleDuCatalogue(actionSpec);
+  expect(nomObjet.trim().length, "le détail de journal exige le nom d'objet").toBeGreaterThan(0);
   const texte = await texteVisible(page);
-  expect(texte).toContain(action);
-  expect(texte).toContain(nomPersonne);
-  expect(texte).toMatch(/\d{1,2}.*\d{2}|\d{4}-\d{2}-\d{2}/);
+  expect(texte, "le détail montre le libellé d'action").toContain(action);
+  expect(texte, "le détail montre le nom de la personne").toContain(nomPersonne);
+  expect(texte, "le détail montre le nom de l'objet").toContain(nomObjet);
+  expect(texte, "le détail montre la date et l'heure").toMatch(/\d{1,2}.*\d{2}|\d{4}-\d{2}-\d{2}/);
   await affirmerEcranHonnete(page, secrets);
 }
 
@@ -398,13 +483,22 @@ export async function desactiverDemonstration(page: Page, secretAdmin: string): 
   ).toHaveCount(0);
 }
 
+export async function appliquerFiltreJournal(page: Page): Promise<void> {
+  const filtrer = libelleDuCatalogue("Filtrer");
+  const bouton = page.getByRole("button", { name: filtrer, exact: true });
+  await expect(bouton, "le serveur offre l'action Filtrer").toHaveCount(1);
+  await expect(bouton).toBeVisible();
+  expect(filtrer, "le bouton de filtre n'emprunte pas le titre de l'écran").not.toBe(
+    libelleDuCatalogue("Journal d'audit"),
+  );
+  await bouton.click();
+}
+
 export async function filtrerJournalSansResultat(page: Page): Promise<void> {
   const champPersonne = page.getByLabel(libelleDuCatalogue("Personne"), { exact: false });
   await expect(champPersonne.first()).toBeVisible();
   await champPersonne.first().fill("Personne Inexistante Socle");
-  const formulaire = page.locator("form").filter({ has: champPersonne.first() });
-  await expect(formulaire.first()).toBeVisible();
-  await cliquerBoutonVisible(formulaire.getByRole("button").first());
+  await appliquerFiltreJournal(page);
   await expect(
     page.getByText(libelleDuCatalogue("Aucune entrée ne correspond à ces filtres")).first(),
   ).toBeVisible();

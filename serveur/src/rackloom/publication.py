@@ -28,6 +28,7 @@ def publier(racine: Path | None = None) -> tuple[Path, Path]:
             origine_interface="http://127.0.0.1:5173",
             base="postgresql+psycopg://rackloom@127.0.0.1:5432/rackloom_i01",
             session_inactivite_minutes=30,
+            csrf_anonyme_minutes=15,
             racine=racine,
             fichier_secrets_demonstration=None,
         )

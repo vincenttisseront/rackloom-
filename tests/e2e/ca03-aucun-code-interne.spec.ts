@@ -142,6 +142,7 @@ test("CA3 — aucun code interne n'est visible à l'écran", async ({ page }) =>
     "action refusée",
     personnes.auditeur_global.nom_affiche,
     [...secretsListe, secretTentative],
+    libelleDuCatalogue("Comptes"),
   );
   await controlerEcran(page, [...secretsListe, secretTentative]);
 

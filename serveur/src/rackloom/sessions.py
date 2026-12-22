@@ -5,14 +5,14 @@ from __future__ import annotations
 import uuid
 from datetime import timedelta
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session, selectinload
 
 from rackloom.configuration import Configuration
 from rackloom.erreurs import session_absente, session_expiree
 from rackloom.horloge import Horloge
 from rackloom.modeles import JetonCsrfAnonyme, Personne, SessionAuth
-from rackloom.secrets import hasher_jeton, jetons_egaux, nouveau_jeton
+from rackloom.secrets import enregistrer_valeur_secrete, hasher_jeton, jetons_egaux, nouveau_jeton
 
 COOKIE_SESSION = "rackloom_session"
 COOKIE_CSRF = "rackloom_csrf"
@@ -21,23 +21,68 @@ ENTETE_CSRF = "x-jeton-csrf"
 
 def emettre_csrf_anonyme(session: Session, horloge: Horloge) -> str:
     jeton = nouveau_jeton()
+    enregistrer_valeur_secrete(jeton)
     session.add(
         JetonCsrfAnonyme(
             id=uuid.uuid4(),
             jeton_hash=hasher_jeton(jeton),
             cree_le=horloge.maintenant(),
+            consomme_le=None,
         )
     )
     session.flush()
     return jeton
 
 
-def csrf_anonyme_valide(session: Session, jeton: str | None) -> bool:
+def csrf_anonyme_valide(
+    session: Session,
+    horloge: Horloge,
+    configuration: Configuration,
+    jeton: str | None,
+) -> bool:
     if not jeton:
         return False
+    enregistrer_valeur_secrete(jeton)
     ligne = session.scalar(
         select(JetonCsrfAnonyme).where(JetonCsrfAnonyme.jeton_hash == hasher_jeton(jeton))
     )
+    if ligne is None or ligne.consomme_le is not None:
+        return False
+    limite = timedelta(minutes=configuration.csrf_anonyme_minutes)
+    return horloge.maintenant() - ligne.cree_le < limite
+
+
+def consommer_csrf_anonyme(
+    session: Session,
+    horloge: Horloge,
+    configuration: Configuration,
+    jeton: str | None,
+) -> bool:
+    """Accepte le jeton une seule fois, s'il n'est ni inconnu, ni expiré, ni déjà consommé."""
+    if not jeton:
+        return False
+    enregistrer_valeur_secrete(jeton)
+    maintenant = horloge.maintenant()
+    limite = maintenant - timedelta(minutes=configuration.csrf_anonyme_minutes)
+    resultat = session.execute(
+        text(
+            """
+            UPDATE jeton_csrf_anonyme
+            SET consomme_le = :maintenant
+            WHERE jeton_hash = :empreinte
+              AND consomme_le IS NULL
+              AND cree_le > :limite
+            RETURNING id
+            """
+        ),
+        {
+            "maintenant": maintenant,
+            "empreinte": hasher_jeton(jeton),
+            "limite": limite,
+        },
+    )
+    ligne = resultat.first()
+    session.flush()
     return ligne is not None
 
 
@@ -48,6 +93,8 @@ def ouvrir(
 ) -> tuple[str, str, SessionAuth]:
     jeton = nouveau_jeton()
     csrf = nouveau_jeton()
+    enregistrer_valeur_secrete(jeton)
+    enregistrer_valeur_secrete(csrf)
     maintenant = horloge.maintenant()
     ligne = SessionAuth(
         id=uuid.uuid4(),
@@ -81,6 +128,7 @@ def lire_session(
 ) -> tuple[SessionAuth, Personne]:
     if not jeton:
         raise session_absente()
+    enregistrer_valeur_secrete(jeton)
     ligne = session.scalar(select(SessionAuth).where(SessionAuth.jeton_hash == hasher_jeton(jeton)))
     if ligne is None or ligne.close_le is not None:
         raise session_absente()
@@ -103,6 +151,7 @@ def lire_session(
 def csrf_session_valide(ligne: SessionAuth, jeton: str | None) -> bool:
     if not jeton:
         return False
+    enregistrer_valeur_secrete(jeton)
     return jetons_egaux(ligne.csrf_hash, jeton)
 
 

@@ -19,6 +19,7 @@ def test_catalogue_contient_les_libelles_i01_et_d_honnetete() -> None:
     assert export["libelles"]["projets.aucun"] == "Aucun projet n'existe"
     assert export["libelles"]["projets.creation"] == "Créer un premier projet"
     assert export["libelles"]["action.ouvrir_projets"] == "Projets"
+    assert export["libelles"]["action.filtrer"] == "Filtrer"
     assert "prête" not in export["libelles"]["projets.aucun"]
     assert export["libelles"]["motif.objet_inexistant"] == "L'objet n'existe pas."
     assert export["libelles"]["acteur.personne"] == "La personne"

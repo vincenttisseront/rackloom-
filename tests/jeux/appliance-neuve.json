@@ -1,6 +1,6 @@
 {
   "identifiant_jeu": "appliance-neuve",
-  "usage": "CA1, CA2, CA3, CA4, CA6, CA7, CA8, CA9, CA10, CA11, CA12, CA13, CA14",
+  "usage": "CA1 à CA14 de I01, CA-I01b-1 à CA-I01b-17",
   "appliance": {
     "comptes": [],
     "mode_demonstration": "inactif",

@@ -2,6 +2,7 @@
 import { onMounted, ref } from "vue";
 import { client } from "../echange/client";
 import type { ActionOfferte, ErreurLisible, ReponseProjets } from "../echange/types";
+import { actionsObjet } from "../echange/actions";
 import EnTeteObjet from "../composants/EnTeteObjet.vue";
 import PanneauErreur from "../composants/PanneauErreur.vue";
 import ActionsOffertes from "../composants/ActionsOffertes.vue";
@@ -51,9 +52,9 @@ function choisir(action: ActionOfferte): void {
       <article v-if="objet.creation" class="etape">
         <h2>{{ objet.creation.libelle }}</h2>
         <p class="indisponible">{{ objet.creation.niveau_libelle || objet.creation.capacite }}</p>
-        <ActionsOffertes :actions="objet.creation.actions_offertes ?? []" @choisir="choisir" />
+        <ActionsOffertes :actions="actionsObjet(objet.creation.actions_offertes)" @choisir="choisir" />
       </article>
-      <ActionsOffertes :actions="objet.actions_offertes ?? []" @choisir="choisir" />
+      <ActionsOffertes :actions="actionsObjet(objet.actions_offertes)" @choisir="choisir" />
     </template>
   </section>
 </template>

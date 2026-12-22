@@ -119,6 +119,7 @@ export async function affirmerBandeauAbsentSansRechargementIncoherent(page: Page
   await affirmerModeDemonstrationServeur(page, false);
 
   await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(page.getByRole("button", { name: libelleDuCatalogue("Se déconnecter") })).toHaveCount(1);
   await expect(page.getByRole("button", { name: libelleDuCatalogue("Se déconnecter") })).toBeVisible();
   await expect(
     page.getByText(marquage),
@@ -200,22 +201,23 @@ export async function affirmerEcritureAuditeurRefusee(
   });
   expect(
     ecriture.statut,
-    "une écriture tentée sans le droit répond par un refus explicite",
-  ).toBe(403);
+    "hors périmètre, y compris à l'écriture, l'objet n'existe pas",
+  ).toBe(404);
   expect(typeof ecriture.corps.motif, "le refus d'écriture porte un motif lisible").toBe("string");
   const motif = motifLisibleDuCatalogue(ecriture.corps.motif as string);
-  const motifsRefus = [
-    libelleDuCatalogue("L'auditeur ne fait que lire. Un administrateur de plateforme peut agir."),
+  expect(motif).toBe(libelleDuCatalogue("L'objet n'existe pas."));
+  expect(motif).not.toBe(
     libelleDuCatalogue("Cette action n'est pas permise. Un administrateur de plateforme peut agir."),
-  ];
-  expect(motifsRefus, `motif de refus d'écriture inattendu : « ${motif} »`).toContain(motif);
-  expect(motif).not.toBe(libelleDuCatalogue("L'objet n'existe pas."));
+  );
   expect(typeof ecriture.corps.qui_doit_agir).toBe("string");
   expect(typeof ecriture.corps.action_suivante).toBe("string");
   motifLisibleDuCatalogue(String(ecriture.corps.qui_doit_agir));
   motifLisibleDuCatalogue(String(ecriture.corps.action_suivante));
   const texteReponse = JSON.stringify(ecriture.corps);
   expect(texteReponse, "le refus d'écriture ne renvoie aucun secret").not.toContain(secretTentative);
+  expect(texteReponse, "le refus ne révèle pas une action d'administration").not.toContain(
+    libelleDuCatalogue("Créer un compte"),
+  );
 
   const lectureApres = await lireEchange(page, "/api/comptes");
   expect(lectureApres.statut, "après le refus d'écriture, la liste des comptes reste hors périmètre").toBe(
@@ -351,7 +353,9 @@ export async function affirmerPageProjetsSansRecyclerPremiersPas(page: Page): Pr
   );
 
   await page.goto(new URL("/projets", page.url()).toString(), { waitUntil: "domcontentloaded" });
-  await expect(page.getByRole("button", { name: libelleDuCatalogue("Se déconnecter") }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: libelleDuCatalogue("Se déconnecter") })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: libelleDuCatalogue("Se déconnecter") })).toBeVisible();
+  expect(page.url(), "l'adresse reste Projets").toContain("/projets");
 
   const lecture = await lireEchange(page, "/api/projets");
 
@@ -398,16 +402,22 @@ export async function affirmerPageProjetsSansRecyclerPremiersPas(page: Page): Pr
     expect(typeof lecture.corps.motif, "le refus serveur porte un motif lisible").toBe("string");
     expect(motifLisibleDuCatalogue(lecture.corps.motif as string)).toBe(objetInexistant);
     expect(lecture.corps.projets, "le refus ne renvoie aucune liste de projets").toBeUndefined();
+    expect(typeof lecture.corps.qui_doit_agir).toBe("string");
+    expect(typeof lecture.corps.action_suivante).toBe("string");
     await expect(
-      page.getByText(messageSansRole).first(),
-      "la personne sans rôle voit le message catalogue sur /projets",
+      page.getByText(objetInexistant).first(),
+      "la personne sans rôle voit l'absence de l'objet Projets",
     ).toBeVisible();
+    await expect(page.getByText(messageSansRole)).toHaveCount(0);
     const texte = await texteVisible(page);
-    expect(texte).toContain(messageSansRole);
+    expect(texte).toContain(objetInexistant);
+    expect(texte, "l'écran sans rôle n'est pas le résultat de Projets").not.toContain(messageSansRole);
     expect(texte, "la personne sans rôle ne voit pas l'état vide administrateur").not.toContain(
       aucunProjet,
     );
     expect(texte).not.toContain(libelleDuCatalogue("Premiers pas"));
+    expect(texte).toContain(String(lecture.corps.qui_doit_agir));
+    expect(texte).toContain(String(lecture.corps.action_suivante));
     await expect(page.getByText(aucunProjet)).toHaveCount(0);
     await affirmerAucuneDonneeProjetVisible(page, []);
     await affirmerPasRecyclagePremiersPas(page);
@@ -484,4 +494,105 @@ export async function affirmerSansRoleSelonPersonne(
   const ecranRole =
     texte.includes(libelleDuCatalogue("Connecter vCenter")) || texte.includes(objetInexistant);
   expect(ecranRole, "l'administrateur voit l'écran de son rôle, ou le refus serveur").toBeTruthy();
+}
+
+export async function lireJetonAnonyme(page: Page): Promise<string> {
+  const accueil = await lireEchange(page, "/api/accueil");
+  expect(accueil.statut, "l'accueil anonyme répond").toBe(200);
+  expect(typeof accueil.corps.jeton_csrf, "l'accueil fournit un jeton de protection").toBe("string");
+  const jeton = String(accueil.corps.jeton_csrf).trim();
+  expect(jeton.length, "le jeton anonyme n'est pas vide").toBeGreaterThan(0);
+  return jeton;
+}
+
+export async function lireJetonDeLaVisite(page: Page): Promise<string> {
+  await expect
+    .poll(
+      async () => {
+        const cookies = await page.context().cookies();
+        const cookie = cookies.find((element) => element.name === "rackloom_csrf");
+        return cookie?.value?.trim() ?? "";
+      },
+      { message: "la visite détient déjà le jeton de protection de l'écran ouvert" },
+    )
+    .not.toBe("");
+  const cookies = await page.context().cookies();
+  const cookie = cookies.find((element) => element.name === "rackloom_csrf");
+  const jeton = cookie?.value?.trim() ?? "";
+  expect(jeton.length, "le jeton de la visite n'est pas vide").toBeGreaterThan(0);
+  const texte = await texteVisible(page);
+  expect(texte, "aucun jeton n'apparaît à l'écran").not.toContain(jeton);
+  expect(page.url(), "aucun jeton n'entre dans une URL").not.toContain(jeton);
+  return jeton;
+}
+
+export async function ecrireAnonyme(
+  page: Page,
+  chemin: string,
+  corps: Record<string, unknown>,
+  jeton: string,
+): Promise<ReponseEchange> {
+  const url = new URL(chemin, page.url()).toString();
+  const reponse = await page.request.post(url, {
+    data: corps,
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+      "x-jeton-csrf": jeton,
+    },
+  });
+  const texte = await reponse.text();
+  if (!texte.trim()) {
+    throw new Error(`Réponse serveur vide pour ${chemin}.`);
+  }
+  let parse: unknown;
+  try {
+    parse = JSON.parse(texte) as unknown;
+  } catch {
+    throw new Error(`Réponse serveur non JSON pour ${chemin}.`);
+  }
+  return { statut: reponse.status(), corps: objetJson(parse) };
+}
+
+export async function ecrireMethode(
+  page: Page,
+  methode: "put" | "patch" | "delete" | "post",
+  chemin: string,
+  corps?: Record<string, unknown>,
+): Promise<ReponseEchange> {
+  const url = new URL(chemin, page.url()).toString();
+  const session = await lireEchangeSiJson(page, "/api/session");
+  const jeton =
+    session?.statut === 200 && typeof session.corps.jeton_csrf === "string"
+      ? session.corps.jeton_csrf
+      : await jetonCsrfDeLaSession(page);
+  const reponse = await page.request.fetch(url, {
+    method: methode.toUpperCase(),
+    data: corps,
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+      "x-jeton-csrf": jeton,
+    },
+  });
+  const texte = await reponse.text();
+  if (!texte.trim()) {
+    return { statut: reponse.status(), corps: { motif: "" } };
+  }
+  try {
+    return { statut: reponse.status(), corps: objetJson(JSON.parse(texte) as unknown) };
+  } catch {
+    throw new Error(`Réponse serveur non JSON pour ${methode.toUpperCase()} ${chemin}.`);
+  }
+}
+
+export function actionsOffertesDe(corps: Record<string, unknown>): Array<{ cle: string; libelle: string }> {
+  expect(Array.isArray(corps.actions_offertes), "le serveur renvoie les actions offertes").toBeTruthy();
+  return (corps.actions_offertes as unknown[]).map((action) => {
+    expect(action && typeof action === "object" && !Array.isArray(action)).toBeTruthy();
+    const objet = action as Record<string, unknown>;
+    expect(typeof objet.cle).toBe("string");
+    expect(typeof objet.libelle).toBe("string");
+    return { cle: String(objet.cle), libelle: String(objet.libelle) };
+  });
 }

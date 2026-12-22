@@ -1,4 +1,4 @@
-from rackloom.actions import actions_accueil, actions_session
+from rackloom.actions import actions_accueil, actions_journal, actions_session
 from rackloom.droits import ROLE_ADMIN, ROLE_AUDITEUR
 from rackloom.modeles import Personne, RoleGlobal
 import uuid
@@ -44,6 +44,16 @@ def test_auditeur_n_offre_aucune_ecriture() -> None:
     assert "Créer un compte" not in libelles
     assert "Attribuer un rôle" not in libelles
     assert "Activer le mode démonstration" not in libelles
+
+
+def test_journal_n_offre_que_filtrer_et_voir_le_detail() -> None:
+    actions = actions_journal()
+    assert [a["libelle"] for a in actions] == ["Filtrer", "Voir le détail"]
+    libelles = [a["libelle"] for a in actions]
+    assert "Se déconnecter" not in libelles
+    assert "Créer un compte" not in libelles
+    assert "Attribuer un rôle" not in libelles
+    assert "Retirer un rôle" not in libelles
 
 
 def test_administrateur_offre_comptes_journal_et_demonstration() -> None:

@@ -40,7 +40,14 @@ test("CA6 — une personne sans rôle voit pourquoi elle ne voit rien", async ({
     secretAdmin,
   );
   await seConnecter(page, personnes.premier_administrateur.identifiant, secretAdmin);
-  await affirmerSansRoleSelonPersonne(page, false);
+  await expect(page.getByText(libelleDuCatalogue("Premiers pas")).first()).toBeVisible();
+  await expect(
+    page.getByText(
+      libelleDuCatalogue(
+        "Vous n'avez encore aucun rôle. Vous ne voyez aucune donnée de projet. Adressez-vous à un administrateur de plateforme.",
+      ),
+    ),
+  ).toHaveCount(0);
   await affirmerEcranHonnete(page, secretsListe);
   await ouvrirComptes(page);
   await creerCompteLocal(
@@ -67,13 +74,35 @@ test("CA6 — une personne sans rôle voit pourquoi elle ne voit rien", async ({
   await expect(page.getByText("Paie")).toHaveCount(0);
   await affirmerEcranHonnete(page, secretsListe);
 
-  await page.goto(new URL("/journal", page.url()).toString());
+  const objetInexistant = libelleDuCatalogue("L'objet n'existe pas.");
+  await page.goto(new URL("/journal", page.url()).toString(), { waitUntil: "domcontentloaded" });
+  await expect(page.getByText(objetInexistant).first()).toBeVisible();
+  await expect(page.getByText(message)).toHaveCount(0);
   await expect(page.getByText(libelleDuCatalogue("Journal d'audit"))).toHaveCount(0);
-  await page.goto(new URL("/comptes", page.url()).toString());
+  await expect(page.getByRole("heading", { name: libelleDuCatalogue("Journal d'audit") })).toHaveCount(0);
+  const texteJournal = await texteVisible(page);
+  expect(texteJournal).toContain(objetInexistant);
+  expect(texteJournal).not.toContain(message);
+  await affirmerEcranHonnete(page, secretsListe);
+
+  await page.goto(new URL("/comptes", page.url()).toString(), { waitUntil: "domcontentloaded" });
+  await expect(page.getByText(objetInexistant).first()).toBeVisible();
+  await expect(page.getByText(message)).toHaveCount(0);
   await expect(page.getByRole("button", { name: libelleDuCatalogue("Créer un compte") })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: libelleDuCatalogue("Comptes") })).toHaveCount(0);
+  const texteComptes = await texteVisible(page);
+  expect(texteComptes).toContain(objetInexistant);
+  expect(texteComptes).not.toContain(message);
+  await affirmerEcranHonnete(page, secretsListe);
+
+  await page.goto(new URL("/sans-role", page.url()).toString(), { waitUntil: "domcontentloaded" });
   await expect(page.getByText(message).first()).toBeVisible();
   await affirmerSansRoleSelonPersonne(page, true);
   await affirmerPageProjetsSansRecyclerPremiersPas(page);
   await expect(page.getByText("Finance")).toHaveCount(0);
   await expect(page.getByText("Paie")).toHaveCount(0);
+
+  await page.goto(new URL("/sans-role", page.url()).toString(), { waitUntil: "domcontentloaded" });
+  await expect(page.getByText(message).first()).toBeVisible();
+  await affirmerEcranHonnete(page, secretsListe);
 });

@@ -1,10 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
-import { libelleDuCatalogue, libelleDepuisReponse } from "./outils/catalogue.ts";
+import { libelleDuCatalogue } from "./outils/catalogue.ts";
 import { lireEchange, motifLisibleDuCatalogue } from "./outils/echange.ts";
 import { attribuerRoleProjetFixture } from "./outils/fixture-role-projet.ts";
 import { affirmerEcranHonnete, texteVisible } from "./outils/honnetete.ts";
 import { chargerJeuMembreProjetFixture, chargerJeuNeuve } from "./outils/jeux.ts";
 import {
+  affirmerUnSeulSeDeconnecter,
   creerCompteLocal,
   creerPremierCompte,
   exigerApplianceNeuve,
@@ -27,7 +28,8 @@ async function ouvrirEcranProjets(page: Page): Promise<void> {
   });
   expect(reponse, "l'écran /projets doit répondre").not.toBeNull();
   expect(reponse?.ok() || (reponse?.status() ?? 0) < 500).toBeTruthy();
-  await expect(page.getByRole("button", { name: libelleDuCatalogue("Se déconnecter") }).first()).toBeVisible();
+  expect(page.url(), "l'adresse reste Projets").toContain("/projets");
+  await affirmerUnSeulSeDeconnecter(page);
 }
 
 async function affirmerPasPremiersPas(page: Page): Promise<void> {
@@ -38,39 +40,10 @@ async function affirmerPasPremiersPas(page: Page): Promise<void> {
   expect(texte).not.toContain(libelleDuCatalogue("Connecter l'IA (facultatif)"));
 }
 
-async function affirmerAucuneDonneeProjetInventee(
-  page: Page,
-  nomsServeur: string[],
-): Promise<void> {
+async function affirmerAucuneDonneeProjet(page: Page): Promise<void> {
   const texte = await texteVisible(page);
   expect(texte).not.toContain("Finance");
   expect(texte).not.toContain("Paie");
-  for (const nom of nomsServeur) {
-    expect(texte, `le projet serveur « ${nom} » doit être lisible s'il est renvoyé`).toContain(nom);
-  }
-  if (nomsServeur.length === 0) {
-    const lecture = await lireEchange(page, "/api/projets");
-    if (lecture.statut === 200 && Array.isArray(lecture.corps.projets)) {
-      expect(lecture.corps.projets, "I01 ne crée aucun projet visible").toEqual([]);
-    }
-  }
-}
-
-function nomsProjetsServeur(corps: Record<string, unknown>): string[] {
-  if (!Array.isArray(corps.projets)) {
-    return [];
-  }
-  return corps.projets.flatMap((projet) => {
-    if (!projet || typeof projet !== "object") {
-      return [];
-    }
-    const objet = projet as Record<string, unknown>;
-    const nom =
-      (typeof objet.identite_lisible === "string" && objet.identite_lisible) ||
-      (typeof objet.libelle === "string" && objet.libelle) ||
-      "";
-    return nom ? [nom] : [];
-  });
 }
 
 test("CA11 — /projets pour une personne sans rôle, un administrateur et un membre de projet", async ({
@@ -92,6 +65,7 @@ test("CA11 — /projets pour une personne sans rôle, un administrateur et un me
   const messageSansRole = libelleDuCatalogue(MESSAGE_SANS_ROLE);
   const aucunProjet = libelleDuCatalogue("Aucun projet n'existe");
   const nonDisponible = libelleDuCatalogue("non disponible");
+  const objetInexistant = libelleDuCatalogue("L'objet n'existe pas.");
 
   await exigerApplianceNeuve(page);
   await creerPremierCompte(
@@ -117,29 +91,31 @@ test("CA11 — /projets pour une personne sans rôle, un administrateur et un me
   await seDeconnecter(page);
 
   await seConnecter(page, personnes.personne_sans_role.identifiant, secretSansRole);
+  await expect(page.getByText(messageSansRole).first()).toBeVisible();
   await ouvrirEcranProjets(page);
+  const lectureSansRole = await lireEchange(page, "/api/projets");
+  expect(lectureSansRole.statut, "hors périmètre, l'objet Projets n'existe pas").toBe(404);
+  expect(motifLisibleDuCatalogue(String(lectureSansRole.corps.motif))).toBe(objetInexistant);
   await expect(
-    page.getByText(messageSansRole).first(),
-    "la personne sans rôle voit le message catalogue sur /projets",
+    page.getByText(objetInexistant).first(),
+    "CA11 I01b : /projets d'une personne sans rôle montre l'absence de l'objet",
   ).toBeVisible();
+  await expect(page.getByText(messageSansRole)).toHaveCount(0);
   const texteSansRole = await texteVisible(page);
-  expect(texteSansRole).toContain(messageSansRole);
+  expect(texteSansRole).toContain(objetInexistant);
+  expect(texteSansRole).not.toContain(messageSansRole);
   expect(texteSansRole).not.toContain(aucunProjet);
   expect(texteSansRole).not.toContain(libelleDuCatalogue("Premiers pas"));
+  expect(typeof lectureSansRole.corps.qui_doit_agir).toBe("string");
+  expect(typeof lectureSansRole.corps.action_suivante).toBe("string");
+  expect(texteSansRole).toContain(String(lectureSansRole.corps.qui_doit_agir));
+  expect(texteSansRole).toContain(String(lectureSansRole.corps.action_suivante));
   await affirmerPasPremiersPas(page);
-  await affirmerAucuneDonneeProjetInventee(page, []);
-  const lectureSansRole = await lireEchange(page, "/api/projets");
-  if (lectureSansRole.statut === 200) {
-    expect(nomsProjetsServeur(lectureSansRole.corps)).toEqual([]);
-    if (typeof lectureSansRole.corps.message === "string" && lectureSansRole.corps.message.trim()) {
-      expect(lectureSansRole.corps.message).toBe(messageSansRole);
-    }
-  } else {
-    expect([403, 404]).toContain(lectureSansRole.statut);
-    if (typeof lectureSansRole.corps.motif === "string") {
-      motifLisibleDuCatalogue(lectureSansRole.corps.motif);
-    }
-  }
+  await affirmerAucuneDonneeProjet(page);
+  await affirmerEcranHonnete(page, secretsListe);
+
+  await page.goto(new URL("/sans-role", page.url()).toString(), { waitUntil: "domcontentloaded" });
+  await expect(page.getByText(messageSansRole).first()).toBeVisible();
   await affirmerEcranHonnete(page, secretsListe);
   await seDeconnecter(page);
 
@@ -147,19 +123,13 @@ test("CA11 — /projets pour une personne sans rôle, un administrateur et un me
   await ouvrirEcranProjets(page);
   const lectureAdmin = await lireEchange(page, "/api/projets");
   expect(lectureAdmin.statut, "l'administrateur lit l'objet Projets").toBe(200);
-  expect(nomsProjetsServeur(lectureAdmin.corps)).toEqual([]);
-  const messageAdmin =
-    typeof lectureAdmin.corps.message === "string" && lectureAdmin.corps.message.trim()
-      ? lectureAdmin.corps.message.trim()
-      : libelleDepuisReponse(lectureAdmin.corps, "libelle");
-  expect(
-    [aucunProjet, libelleDuCatalogue("Projets")].includes(messageAdmin) || messageAdmin === aucunProjet,
-  ).toBeTruthy();
+  expect(lectureAdmin.corps.projets).toEqual([]);
   await expect(page.getByText(aucunProjet).first()).toBeVisible();
   const texteAdmin = await texteVisible(page);
   expect(texteAdmin).toContain(aucunProjet);
   expect(texteAdmin).toContain(nonDisponible);
   expect(texteAdmin).not.toContain(messageSansRole);
+  expect(texteAdmin).not.toContain(objetInexistant);
   await affirmerPasPremiersPas(page);
   const creation = lectureAdmin.corps.creation;
   expect(creation && typeof creation === "object", "le serveur renvoie la création de projet").toBeTruthy();
@@ -167,11 +137,10 @@ test("CA11 — /projets pour une personne sans rôle, un administrateur et un me
   const niveauCreation =
     (typeof creationObjet.niveau_libelle === "string" && creationObjet.niveau_libelle) ||
     (typeof creationObjet.capacite === "string" && creationObjet.capacite) ||
-    (typeof creationObjet.niveau === "string" && creationObjet.niveau) ||
     "";
   expect(niveauCreation, "la création de projet est non disponible").toContain(nonDisponible);
   expect(texteAdmin).toContain(libelleDuCatalogue("Créer un premier projet"));
-  await affirmerAucuneDonneeProjetInventee(page, []);
+  await affirmerAucuneDonneeProjet(page);
   await affirmerEcranHonnete(page, secretsListe);
   await seDeconnecter(page);
 
@@ -191,41 +160,16 @@ test("CA11 — /projets pour une personne sans rôle, un administrateur et un me
 
   await ouvrirEcranProjets(page);
   const lectureMembre = await lireEchange(page, "/api/projets");
+  expect(lectureMembre.statut, "hors périmètre, l'objet Projets n'existe pas pour le membre").toBe(404);
+  expect(motifLisibleDuCatalogue(String(lectureMembre.corps.motif))).toBe(objetInexistant);
   const texteMembre = await texteVisible(page);
+  expect(texteMembre).toContain(objetInexistant);
   expect(texteMembre).not.toContain(messageSansRole);
   await expect(page.getByText(messageSansRole)).toHaveCount(0);
+  await expect(page.getByText(objetInexistant).first()).toBeVisible();
   await affirmerPasPremiersPas(page);
   expect(texteMembre).not.toContain(libelleDuCatalogue("Premiers pas"));
-
-  if (lectureMembre.statut === 200) {
-    const noms = nomsProjetsServeur(lectureMembre.corps);
-    expect(noms).not.toContain("Finance");
-    expect(noms).not.toContain("Paie");
-    await affirmerAucuneDonneeProjetInventee(page, noms);
-    const messageMembre =
-      typeof lectureMembre.corps.message === "string" ? lectureMembre.corps.message.trim() : "";
-    const libelleMembre =
-      typeof lectureMembre.corps.libelle === "string" ? lectureMembre.corps.libelle.trim() : "";
-    if (messageMembre) {
-      await expect(page.getByText(messageMembre).first()).toBeVisible();
-      expect(texteMembre).toContain(messageMembre);
-    } else if (libelleMembre) {
-      await expect(page.getByText(libelleMembre).first()).toBeVisible();
-    } else {
-      throw new Error("La réponse Projets du membre n'a ni message ni libellé affichable.");
-    }
-    if (noms.length === 0) {
-      expect(texteMembre.includes("Finance") || texteMembre.includes("Paie")).toBeFalsy();
-    }
-  } else {
-    expect([403, 404]).toContain(lectureMembre.statut);
-    expect(typeof lectureMembre.corps.motif).toBe("string");
-    const motif = motifLisibleDuCatalogue(lectureMembre.corps.motif as string);
-    await expect(page.getByText(motif).first()).toBeVisible();
-    expect(texteMembre).toContain(motif);
-    await affirmerAucuneDonneeProjetInventee(page, []);
-  }
-  expect(texteMembre).not.toContain("Finance");
-  expect(texteMembre).not.toContain("Paie");
+  expect(texteMembre).not.toContain(aucunProjet);
+  await affirmerAucuneDonneeProjet(page);
   await affirmerEcranHonnete(page, secretsListe);
 });

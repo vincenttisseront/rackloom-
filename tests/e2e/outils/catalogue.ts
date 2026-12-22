@@ -212,6 +212,15 @@ export const LIBELLES_SPEC_I01 = [
   "Cette action n'est pas permise. Un administrateur de plateforme peut agir.",
   "Mode démonstration inactif",
   "Comptes",
+  "Filtrer",
+  "Personne non identifiée",
+  "Appliance",
+  "Connexion",
+  "La demande n'a pas pu être acceptée. Recommencez depuis l'écran.",
+  "Le journal est en ajout seul.",
+  "réel non vérifié",
+  "réel vérifié",
+  "simulé",
 ] as const;
 
 export function exigerLibellesSpecPresents(): void {
