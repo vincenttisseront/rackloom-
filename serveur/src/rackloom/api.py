@@ -186,6 +186,16 @@ def creer_application(
             )
         return ligne, personne
 
+    def _session_ouverte(request: Request, session: Any) -> bool:
+        jeton = request.cookies.get(COOKIE_SESSION)
+        if not jeton:
+            return False
+        try:
+            lire_session(session, horloge_app, cfg, jeton, toucher=False)
+        except ErreurMetier:
+            return False
+        return True
+
     def _bandeau(session: Any) -> dict[str, Any] | None:
         return bandeau(demonstration_active(session, integrations_app))
 
@@ -237,8 +247,13 @@ def creer_application(
         return catalogue_export()
 
     @app.get("/api/accueil", response_model=AccueilEchange)
-    def accueil() -> JSONResponse:
+    def accueil(request: Request) -> JSONResponse:
         with session_bd() as session:
+            if _session_ouverte(request, session):
+                # Une session valide garde son jeton CSRF : l'accueil ne le remplace pas.
+                csrf = request.cookies.get(COOKIE_CSRF) or ""
+                corps = _accueil_corps(session, csrf)
+                return JSONResponse(corps)
             csrf = emettre_csrf_anonyme(session, horloge_app)
             corps = _accueil_corps(session, csrf)
         reponse = JSONResponse(corps)

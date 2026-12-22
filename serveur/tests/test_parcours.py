@@ -352,6 +352,50 @@ def test_journal_enregistre_retrait_role_compte_et_demonstration(client: TestCli
         assert attendu in actions
 
 
+def test_accueil_pendant_session_conserve_le_csrf_de_session(client: TestClient) -> None:
+    amorcer(client)
+    connexion = connecter(client, "camille@rackloom.demo.invalid", SECRET_ADMIN)
+    assert connexion.status_code == 200
+    csrf_session = client.cookies.get("rackloom_csrf")
+    assert csrf_session
+
+    accueil = client.get("/api/accueil")
+    assert accueil.status_code == 200
+    assert client.cookies.get("rackloom_csrf") == csrf_session
+    assert accueil.json()["jeton_csrf"] == csrf_session
+
+    creation = client.post(
+        "/api/comptes",
+        json={
+            "nom_affiche": "Alex Martin",
+            "identifiant": "alex@rackloom.demo.invalid",
+            "secret_connexion": SECRET_AUTRE,
+            "confirmation_secret": SECRET_AUTRE,
+        },
+        headers={"X-Jeton-CSRF": csrf_session},
+    )
+    assert creation.status_code == 200, creation.text
+    assert SECRET_AUTRE not in creation.text
+
+    deconnexion = client.post("/api/deconnexion", headers={"X-Jeton-CSRF": csrf_session})
+    assert deconnexion.status_code == 200, deconnexion.text
+
+
+def test_accueil_sans_session_emet_toujours_un_csrf_anonyme(client: TestClient) -> None:
+    amorcer(client)
+    accueil = client.get("/api/accueil")
+    assert accueil.status_code == 200
+    csrf_anonyme = accueil.json()["jeton_csrf"]
+    assert csrf_anonyme
+    assert client.cookies.get("rackloom_csrf") == csrf_anonyme
+    connexion = client.post(
+        "/api/connexion",
+        json={"identifiant": "camille@rackloom.demo.invalid", "secret_connexion": SECRET_ADMIN},
+        headers={"X-Jeton-CSRF": csrf_anonyme},
+    )
+    assert connexion.status_code == 200, connexion.text
+
+
 def test_sqlite_refuse() -> None:
     from rackloom.configuration import INTERDIT_SQLITE
 
