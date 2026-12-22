@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import text
 
 from rackloom.base import moteur, session_bd
-from rackloom.catalogue import libelle
+from rackloom.catalogue import catalogue_export, libelle
 from rackloom.comptes import trouver_par_identifiant
 from rackloom.modeles import RoleProjet
 from tests.conftest import (
@@ -339,10 +339,28 @@ def test_csrf_authentifie_jeton_absent_invalide_puis_valide(client: TestClient) 
     assert SECRET_AUTRE not in valide.text
 
 
-def _affirmer_comptes_hors_perimetre(reponse) -> None:
+def _libelles_catalogue() -> set[str]:
+    return set(catalogue_export()["libelles"].values())
+
+
+def _affirmer_404_hors_perimetre_catalogue(reponse) -> None:
     assert reponse.status_code == 404
     corps = reponse.json()
+    catalogue = _libelles_catalogue()
+    assert corps["motif"] == libelle("motif.objet_inexistant")
+    assert corps["qui_doit_agir"] == libelle("acteur.personne")
+    assert corps["action_suivante"] == libelle("suite.revenir_perimetre")
+    assert corps["motif"] in catalogue
+    assert corps["qui_doit_agir"] in catalogue
+    assert corps["action_suivante"] in catalogue
     assert corps["motif"] == "L'objet n'existe pas."
+    assert corps["qui_doit_agir"] == "La personne"
+    assert corps["action_suivante"] == "Revenir à un écran de son périmètre."
+
+
+def _affirmer_comptes_hors_perimetre(reponse) -> None:
+    _affirmer_404_hors_perimetre_catalogue(reponse)
+    corps = reponse.json()
     assert "comptes" not in corps
     assert "Alex Martin" not in reponse.text
     assert "Camille Martin" not in reponse.text
@@ -402,11 +420,32 @@ def test_ca3_personne_sans_role_comptes_objet_inexistant(client: TestClient) -> 
     connecter(client, "sans@rackloom.demo.invalid", SECRET_AUTRE)
     reference = creation.json()["reference"]
     refus = client.get("/api/comptes")
-    assert refus.status_code == 404
-    assert refus.json()["motif"] == "L'objet n'existe pas."
+    _affirmer_404_hors_perimetre_catalogue(refus)
     assert "comptes" not in refus.json()
     fiche = client.get(f"/api/comptes/{reference}")
-    assert fiche.status_code == 404
-    assert fiche.json()["motif"] == "L'objet n'existe pas."
+    _affirmer_404_hors_perimetre_catalogue(fiche)
     assert "Sans Role" not in fiche.text
     assert "Camille Martin" not in fiche.text
+
+
+def test_404_hors_perimetre_renvoie_motif_acteur_et_suite_du_catalogue(
+    client: TestClient,
+) -> None:
+    amorcer(client)
+    connecter(client, "camille@rackloom.demo.invalid", SECRET_ADMIN)
+    creation = client.post(
+        "/api/comptes",
+        json={
+            "nom_affiche": "Sans Role",
+            "identifiant": "sans@rackloom.demo.invalid",
+            "secret_connexion": SECRET_AUTRE,
+            "confirmation_secret": SECRET_AUTRE,
+        },
+        headers=entete_csrf(client),
+    )
+    assert creation.status_code == 200
+    client.post("/api/deconnexion", headers=entete_csrf(client))
+    connecter(client, "sans@rackloom.demo.invalid", SECRET_AUTRE)
+    _affirmer_404_hors_perimetre_catalogue(client.get("/api/premiers-pas"))
+    _affirmer_404_hors_perimetre_catalogue(client.get("/api/comptes"))
+    _affirmer_404_hors_perimetre_catalogue(client.get("/api/journal"))

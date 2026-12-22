@@ -27,7 +27,7 @@ def objet_inexistant() -> ErreurMetier:
     return ErreurMetier(
         motif=libelle("motif.objet_inexistant"),
         qui_doit_agir=libelle("acteur.personne"),
-        action_suivante="Revenir à un écran de votre périmètre.",
+        action_suivante=libelle("suite.revenir_perimetre"),
         statut=404,
     )
 
