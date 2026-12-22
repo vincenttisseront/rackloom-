@@ -239,43 +239,198 @@ async function lireEchangeSiJson(page: Page, chemin: string): Promise<ReponseEch
   }
 }
 
+type ProfilPageProjets = "administrateur" | "sans_role" | "hors_perimetre";
+
+function libellesRolesDeLaSession(corps: Record<string, unknown>): string[] {
+  const personne = corps.personne;
+  expect(
+    personne && typeof personne === "object" && !Array.isArray(personne),
+    "la session porte la personne connectée",
+  ).toBeTruthy();
+  const roles = (personne as Record<string, unknown>).roles;
+  expect(Array.isArray(roles), "la session porte les rôles de la personne").toBeTruthy();
+  return (roles as unknown[]).map((role) => {
+    expect(
+      role && typeof role === "object" && !Array.isArray(role),
+      "chaque rôle de session est un objet lisible",
+    ).toBeTruthy();
+    const libelle = (role as Record<string, unknown>).libelle;
+    expect(typeof libelle, "chaque rôle de session porte un libellé").toBe("string");
+    const texte = String(libelle).trim();
+    expect(texte.length, "le libellé de rôle n'est pas vide").toBeGreaterThan(0);
+    return texte;
+  });
+}
+
+function profilPageProjetsDepuisSession(corps: Record<string, unknown>): ProfilPageProjets {
+  const messageSansRole = libelleDuCatalogue(
+    "Vous n'avez encore aucun rôle. Vous ne voyez aucune donnée de projet. Adressez-vous à un administrateur de plateforme.",
+  );
+  const administrateur = libelleDuCatalogue("Administrateur de plateforme");
+  const rolesHorsListeProjets = [
+    libelleDuCatalogue("Auditeur"),
+    libelleDuCatalogue("Référent"),
+    libelleDuCatalogue("Opérateur"),
+    libelleDuCatalogue("Approbateur"),
+  ];
+  const libelles = libellesRolesDeLaSession(corps);
+  const messageSession = corps.message_sans_role;
+
+  if (messageSession === messageSansRole) {
+    expect(libelles, "une personne sans rôle n'a aucun rôle attribué").toEqual([]);
+    return "sans_role";
+  }
+
+  expect(
+    messageSession ?? null,
+    "hors personne sans rôle, la session n'expose pas le message sans rôle",
+  ).not.toBe(messageSansRole);
+
+  if (libelles.includes(administrateur)) {
+    return "administrateur";
+  }
+
+  const horsPerimetre = libelles.some((libelle) => rolesHorsListeProjets.includes(libelle));
+  expect(
+    horsPerimetre,
+    "la session doit être administrateur, auditeur, membre de projet ou personne sans rôle",
+  ).toBeTruthy();
+  return "hors_perimetre";
+}
+
+async function affirmerPasRecyclagePremiersPas(page: Page): Promise<void> {
+  const texte = await texteVisible(page);
+  expect(texte, "la page Projets ne recycle pas Connecter vCenter").not.toContain(
+    libelleDuCatalogue("Connecter vCenter"),
+  );
+  expect(texte, "la page Projets ne recycle pas Connecter GitHub").not.toContain(
+    libelleDuCatalogue("Connecter GitHub"),
+  );
+  expect(texte, "la page Projets ne recycle pas Connecter l'IA").not.toContain(
+    libelleDuCatalogue("Connecter l'IA (facultatif)"),
+  );
+  await expect(page.getByRole("heading", { name: libelleDuCatalogue("Premiers pas") })).toHaveCount(0);
+}
+
+function nomsProjetsDeLaReponse(corps: Record<string, unknown>): string[] {
+  if (!Array.isArray(corps.projets)) {
+    return [];
+  }
+  return corps.projets.flatMap((projet) => {
+    if (!projet || typeof projet !== "object" || Array.isArray(projet)) {
+      return [];
+    }
+    const objet = projet as Record<string, unknown>;
+    const nom =
+      (typeof objet.identite_lisible === "string" && objet.identite_lisible.trim()) ||
+      (typeof objet.libelle === "string" && objet.libelle.trim()) ||
+      "";
+    return nom ? [nom] : [];
+  });
+}
+
+async function affirmerAucuneDonneeProjetVisible(page: Page, nomsServeur: string[]): Promise<void> {
+  const texte = await texteVisible(page);
+  expect(texte).not.toContain("Finance");
+  expect(texte).not.toContain("Paie");
+  for (const nom of nomsServeur) {
+    expect(texte, `le projet serveur « ${nom} » doit être lisible s'il est renvoyé`).toContain(nom);
+  }
+}
+
 export async function affirmerPageProjetsSansRecyclerPremiersPas(page: Page): Promise<void> {
-  await page.goto(new URL("/projets", page.url()).toString(), { waitUntil: "domcontentloaded" });
+  const session = await lireEchange(page, "/api/session");
+  expect(session.statut, "la session doit être établie avant d'ouvrir Projets").toBe(200);
+  const profil = profilPageProjetsDepuisSession(session.corps);
 
   const aucunProjet = libelleDuCatalogue("Aucun projet n'existe");
   const objetInexistant = libelleDuCatalogue("L'objet n'existe pas.");
+  const nonDisponible = libelleDuCatalogue("non disponible");
+  const messageSansRole = libelleDuCatalogue(
+    "Vous n'avez encore aucun rôle. Vous ne voyez aucune donnée de projet. Adressez-vous à un administrateur de plateforme.",
+  );
+
+  await page.goto(new URL("/projets", page.url()).toString(), { waitUntil: "domcontentloaded" });
+  await expect(page.getByRole("button", { name: libelleDuCatalogue("Se déconnecter") }).first()).toBeVisible();
+
+  const lecture = await lireEchange(page, "/api/projets");
+
+  if (profil === "administrateur") {
+    expect(lecture.statut, "l'administrateur lit l'objet Projets").toBe(200);
+    expect(Array.isArray(lecture.corps.projets), "la liste Projets est un tableau").toBeTruthy();
+    expect(lecture.corps.projets, "I01 ne crée aucun projet visible pour l'administrateur").toEqual([]);
+    const noms = nomsProjetsDeLaReponse(lecture.corps);
+    expect(noms).toEqual([]);
+    const messageServeur =
+      typeof lecture.corps.message === "string" && lecture.corps.message.trim()
+        ? lecture.corps.message.trim()
+        : typeof lecture.corps.libelle === "string"
+          ? lecture.corps.libelle.trim()
+          : "";
+    expect(messageServeur, "le serveur renvoie le libellé de l'état vide").toBe(aucunProjet);
+    expect(chargerCatalogue().valeurs.has(messageServeur)).toBeTruthy();
+    const creation = lecture.corps.creation;
+    expect(creation && typeof creation === "object" && !Array.isArray(creation)).toBeTruthy();
+    const creationObjet = creation as Record<string, unknown>;
+    const niveauCreation =
+      (typeof creationObjet.niveau_libelle === "string" && creationObjet.niveau_libelle.trim()) ||
+      (typeof creationObjet.capacite === "string" && creationObjet.capacite.trim()) ||
+      "";
+    expect(niveauCreation, "la création de projet est non disponible").toBe(nonDisponible);
+    await expect(
+      page.getByText(aucunProjet).first(),
+      "l'administrateur voit l'état vide des projets",
+    ).toBeVisible();
+    await expect(page.getByText(nonDisponible).first()).toBeVisible();
+    const texte = await texteVisible(page);
+    expect(texte).toContain(aucunProjet);
+    expect(texte).toContain(nonDisponible);
+    expect(texte).not.toContain(messageSansRole);
+    expect(texte).not.toContain(objetInexistant);
+    await affirmerAucuneDonneeProjetVisible(page, noms);
+    await affirmerPasRecyclagePremiersPas(page);
+    return;
+  }
+
+  if (profil === "sans_role") {
+    expect(session.corps.message_sans_role).toBe(messageSansRole);
+    expect(lecture.statut, "hors périmètre, l'objet Projets n'existe pas").toBe(404);
+    expect(typeof lecture.corps.motif, "le refus serveur porte un motif lisible").toBe("string");
+    expect(motifLisibleDuCatalogue(lecture.corps.motif as string)).toBe(objetInexistant);
+    expect(lecture.corps.projets, "le refus ne renvoie aucune liste de projets").toBeUndefined();
+    await expect(
+      page.getByText(messageSansRole).first(),
+      "la personne sans rôle voit le message catalogue sur /projets",
+    ).toBeVisible();
+    const texte = await texteVisible(page);
+    expect(texte).toContain(messageSansRole);
+    expect(texte, "la personne sans rôle ne voit pas l'état vide administrateur").not.toContain(
+      aucunProjet,
+    );
+    expect(texte).not.toContain(libelleDuCatalogue("Premiers pas"));
+    await expect(page.getByText(aucunProjet)).toHaveCount(0);
+    await affirmerAucuneDonneeProjetVisible(page, []);
+    await affirmerPasRecyclagePremiersPas(page);
+    return;
+  }
+
+  expect(profil).toBe("hors_perimetre");
+  expect(lecture.statut, "l'auditeur ou le membre de projet reçoit le refus de l'objet").toBe(404);
+  expect(typeof lecture.corps.motif, "le refus serveur porte un motif lisible").toBe("string");
+  const motif = motifLisibleDuCatalogue(lecture.corps.motif as string);
+  expect(motif).toBe(objetInexistant);
+  expect(lecture.corps.projets, "le refus ne renvoie aucune liste de projets").toBeUndefined();
   await expect(
-    page.getByText(aucunProjet).or(page.getByText(objetInexistant)).first(),
-    "l'écran Projets atteint l'état vide ou le refus serveur",
+    page.getByText(motif).first(),
+    "l'écran affiche le refus serveur de l'objet Projets",
   ).toBeVisible();
-
   const texte = await texteVisible(page);
-  const vcenter = libelleDuCatalogue("Connecter vCenter");
-  const github = libelleDuCatalogue("Connecter GitHub");
-  const ia = libelleDuCatalogue("Connecter l'IA (facultatif)");
-  expect(
-    texte.includes(vcenter) && texte.includes(github),
-    "la page Projets ne recycle pas les étapes de Premiers pas",
-  ).toBeFalsy();
-  expect(texte.includes(vcenter) && texte.includes(ia)).toBeFalsy();
-  await expect(page.getByRole("heading", { name: libelleDuCatalogue("Premiers pas") })).toHaveCount(0);
-
-  const lecture = await lireEchangeSiJson(page, "/api/projets");
-  if (lecture && lecture.statut === 404 && typeof lecture.corps.motif === "string") {
-    const motifCatalogue = motifLisibleDuCatalogue(lecture.corps.motif);
-    expect(motifCatalogue).toBe(objetInexistant);
-    await expect(page.getByText(motifCatalogue).first()).toBeVisible();
-    return;
-  }
-
-  if (texte.includes(objetInexistant)) {
-    await expect(page.getByText(objetInexistant).first()).toBeVisible();
-    return;
-  }
-
-  expect(texte, "l'écran Projets dit qu'aucun projet n'existe").toContain(aucunProjet);
-  expect(texte).toContain(libelleDuCatalogue("non disponible"));
-  await expect(page.getByText(aucunProjet).first()).toBeVisible();
+  expect(texte).toContain(motif);
+  expect(texte).not.toContain(messageSansRole);
+  expect(texte).not.toContain(aucunProjet);
+  await expect(page.getByText(messageSansRole)).toHaveCount(0);
+  await affirmerAucuneDonneeProjetVisible(page, []);
+  await affirmerPasRecyclagePremiersPas(page);
 }
 
 export async function affirmerSansRoleSelonPersonne(
