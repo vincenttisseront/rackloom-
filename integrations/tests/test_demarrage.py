@@ -15,9 +15,13 @@ def test_demarrage_initialise_coffre_et_renvoie_des_faits(tmp_path: Path) -> Non
     worktree = tmp_path / "wt"
     worktree.mkdir()
     (worktree / "AGENTS.md").write_text("test\n", encoding="utf-8")
+    donnees = worktree / "donnees"
     env = os.environ.copy()
     env["RACKLOOM_WORKTREE"] = str(worktree)
-    env["RACKLOOM_DONNEES"] = str(worktree / "donnees")
+    env["RACKLOOM_DONNEES"] = str(donnees)
+    env["RACKLOOM_COFFRE"] = str(donnees / "coffre")
+    env["RACKLOOM_CLES"] = str(donnees / "cles")
+    env["RACKLOOM_ETAT_DEMONSTRATION"] = str(donnees / "demonstration.json")
     env["PYTHONPATH"] = str(RACINE / "integrations" / "src")
     resultat = subprocess.run(
         [sys.executable, str(SCRIPT)],
