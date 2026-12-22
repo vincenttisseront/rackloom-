@@ -1,0 +1,182 @@
+"""Lecture des faits d'intégration. Le serveur calcule libellés, badge et bandeau."""
+
+from __future__ import annotations
+
+import sys
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any, Protocol
+
+from rackloom.configuration import racine_worktree
+from rackloom.horloge import formater
+
+
+@dataclass(frozen=True)
+class FaitsDemonstration:
+    sources_demonstration_actives: bool
+    date: str
+    motif: str | None
+
+
+@dataclass(frozen=True)
+class FaitsChangementDemonstration:
+    succes: bool
+    sources_demonstration_actives: bool
+    date: str
+    motif: str | None
+
+
+@dataclass(frozen=True)
+class FaitsBranchements:
+    vcenter_branche: bool
+    github_branche: bool
+    ia_branchee: bool
+    date: str
+
+
+class PortIntegrations(Protocol):
+    def lire_demonstration(self) -> FaitsDemonstration: ...
+    def activer_demonstration(self) -> FaitsChangementDemonstration: ...
+    def desactiver_demonstration(self) -> FaitsChangementDemonstration: ...
+    def lire_branchements(self) -> FaitsBranchements: ...
+
+
+def _assurer_chemin_integrations() -> None:
+    racine = racine_worktree()
+    chemin = str((racine / "integrations" / "src").resolve())
+    if chemin not in sys.path:
+        sys.path.insert(0, chemin)
+
+
+class IntegrationsLocales:
+    """Appel local de la façade d'intégrations. Aucune sortie réseau externe."""
+
+    def lire_demonstration(self) -> FaitsDemonstration:
+        try:
+            _assurer_chemin_integrations()
+            from rackloom_integrations.facade import lire_mode_demonstration
+
+            brut = lire_mode_demonstration()
+            return FaitsDemonstration(
+                sources_demonstration_actives=bool(brut.get("sources_demonstration_actives")),
+                date=str(brut.get("date") or formater(datetime.now(UTC))),
+                motif=brut.get("motif"),
+            )
+        except Exception:
+            return FaitsDemonstration(
+                sources_demonstration_actives=False,
+                date=formater(datetime.now(UTC)),
+                motif="Les sources de démonstration n'ont pas pu être lues.",
+            )
+
+    def activer_demonstration(self) -> FaitsChangementDemonstration:
+        return self._changer(True)
+
+    def desactiver_demonstration(self) -> FaitsChangementDemonstration:
+        return self._changer(False)
+
+    def _changer(self, actives: bool) -> FaitsChangementDemonstration:
+        try:
+            _assurer_chemin_integrations()
+            if actives:
+                from rackloom_integrations.facade import activer_sources_demonstration
+
+                brut = activer_sources_demonstration()
+            else:
+                from rackloom_integrations.facade import desactiver_sources_demonstration
+
+                brut = desactiver_sources_demonstration()
+            return FaitsChangementDemonstration(
+                succes=bool(brut.get("succes")),
+                sources_demonstration_actives=bool(brut.get("sources_demonstration_actives")),
+                date=str(brut.get("date") or formater(datetime.now(UTC))),
+                motif=brut.get("motif"),
+            )
+        except Exception:
+            return FaitsChangementDemonstration(
+                succes=False,
+                sources_demonstration_actives=False,
+                date=formater(datetime.now(UTC)),
+                motif="Les sources de démonstration n'ont pas confirmé le changement.",
+            )
+
+    def lire_branchements(self) -> FaitsBranchements:
+        try:
+            _assurer_chemin_integrations()
+            from rackloom_integrations.facade import lire_faits_integrations
+
+            brut: dict[str, Any] = lire_faits_integrations()
+            return FaitsBranchements(
+                vcenter_branche=bool((brut.get("vcenter") or {}).get("branche")),
+                github_branche=bool((brut.get("github") or {}).get("branche")),
+                ia_branchee=bool((brut.get("ia") or {}).get("branche")),
+                date=str(brut.get("date") or formater(datetime.now(UTC))),
+            )
+        except Exception:
+            maintenant = formater(datetime.now(UTC))
+            return FaitsBranchements(
+                vcenter_branche=False,
+                github_branche=False,
+                ia_branchee=False,
+                date=maintenant,
+            )
+
+
+class IntegrationsMemoire:
+    """Double de test : faits seulement."""
+
+    def __init__(self) -> None:
+        self.actives = False
+        self.confirmer = True
+
+    def lire_demonstration(self) -> FaitsDemonstration:
+        return FaitsDemonstration(
+            sources_demonstration_actives=self.actives,
+            date=formater(datetime.now(UTC)),
+            motif=None,
+        )
+
+    def activer_demonstration(self) -> FaitsChangementDemonstration:
+        if not self.confirmer:
+            return FaitsChangementDemonstration(
+                succes=False,
+                sources_demonstration_actives=self.actives,
+                date=formater(datetime.now(UTC)),
+                motif="Les sources de démonstration n'ont pas confirmé le changement.",
+            )
+        self.actives = True
+        return FaitsChangementDemonstration(
+            succes=True,
+            sources_demonstration_actives=True,
+            date=formater(datetime.now(UTC)),
+            motif=None,
+        )
+
+    def desactiver_demonstration(self) -> FaitsChangementDemonstration:
+        if not self.confirmer:
+            return FaitsChangementDemonstration(
+                succes=False,
+                sources_demonstration_actives=self.actives,
+                date=formater(datetime.now(UTC)),
+                motif="Les sources de démonstration n'ont pas confirmé le changement.",
+            )
+        self.actives = False
+        return FaitsChangementDemonstration(
+            succes=True,
+            sources_demonstration_actives=False,
+            date=formater(datetime.now(UTC)),
+            motif=None,
+        )
+
+    def lire_branchements(self) -> FaitsBranchements:
+        return FaitsBranchements(
+            vcenter_branche=False,
+            github_branche=False,
+            ia_branchee=False,
+            date=formater(datetime.now(UTC)),
+        )
+
+
+def chemin_integrations_present() -> bool:
+    return (racine_worktree() / "integrations" / "src" / "rackloom_integrations").is_dir()

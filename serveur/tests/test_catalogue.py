@@ -1,0 +1,53 @@
+from rackloom.catalogue import LIBELLES, TEXTE_GENERIQUE, catalogue_export, libelle
+
+
+def test_libelle_manquant_utilise_le_texte_generique() -> None:
+    assert libelle("etat.inconnu") == TEXTE_GENERIQUE
+    assert "inconnu" not in libelle("etat.inconnu")
+
+
+def test_catalogue_contient_les_libelles_i01_et_d_honnetete() -> None:
+    export = catalogue_export()
+    assert export["libelles"]["premiers_pas.ecran"] == "Premiers pas"
+    assert export["libelles"]["demonstration.actif"] == "Mode démonstration actif"
+    assert export["libelles"]["honnetete.succes"] == "Succès"
+    assert export["libelles"]["honnetete.termine_simule"] == "Terminé (simulé)"
+    assert export["libelles"]["badge.simule"] == "Simulé"
+    assert "prête" not in export["libelles"]["premiers_pas.incomplet"]
+    assert LIBELLES["journal.action.amorcage"] == "création du premier compte"
+
+
+def test_catalogue_contient_les_libelles_de_champs_et_filtres() -> None:
+    export = catalogue_export()
+    valeurs = set(export["libelles"].values())
+    for attendu in [
+        "Nom affiché",
+        "Identifiant de connexion",
+        "Secret de connexion",
+        "Confirmation du secret",
+        "Secret initial",
+        "Personne",
+        "Action",
+        "Projet",
+        "Période",
+        "Depuis",
+        "Jusqu'à",
+        "saisie par vous",
+        "manquante",
+        "SSO",
+        "Annuaire",
+        "La connexion a échoué",
+        "Libellé indisponible",
+    ]:
+        if attendu == "Libellé indisponible":
+            assert export["texte_generique"] == attendu
+        else:
+            assert attendu in valeurs
+    assert export["texte_generique"] == TEXTE_GENERIQUE
+
+
+def test_aucun_libelle_n_est_un_code_interne() -> None:
+    for valeur in LIBELLES.values():
+        assert valeur
+        assert not valeur.startswith("I0")
+        assert "ADR" not in valeur

@@ -1,5 +1,5 @@
 {
   "setup-worktree": [
-    "if [ ! -d serveur ] || [ ! -d interface ] || [ ! -d integrations ] || [ ! -d tests/e2e ]; then echo 'Socle absent : rien à installer. La préparation complète commencera lorsque I01 aura livré le socle.'; exit 0; fi; echo 'Socle présent : I01 doit encore livrer la préparation complète (dépendances, environnement, données de démonstration).' >&2; exit 1"
+    "bash compose/preparer-worktree.sh"
   ]
 }

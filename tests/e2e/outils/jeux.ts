@@ -1,0 +1,76 @@
+import fs from "node:fs";
+import path from "node:path";
+import { dossierJeux } from "./racine.ts";
+
+export type PersonneJeu = {
+  nom_affiche: string;
+  identifiant: string;
+  role_i01?: string;
+};
+
+export type JeuApplianceNeuve = {
+  identifiant_jeu: string;
+  appliance: { comptes: unknown[]; mode_demonstration: string; projets: unknown[] };
+  interdits: { projets: string[]; secrets_reels: boolean };
+  personnes_a_creer_pendant_le_parcours: {
+    premier_administrateur: PersonneJeu;
+    auditeur_global: PersonneJeu;
+    personne_sans_role: PersonneJeu;
+    compte_retirable: PersonneJeu;
+  };
+  secrets: { origine: string; fichier_local: string };
+};
+
+export type JeuDemonstration = {
+  identifiant_jeu: string;
+  appliance: { mode_demonstration: string; projets: unknown[] };
+  interdits: { projets: string[]; secrets_reels: boolean };
+  personnes: PersonneJeu[];
+  compte_connexion_ca5: PersonneJeu;
+  secrets: { origine: string; fichier_local: string };
+};
+
+function lireJson<T>(nom: string): T {
+  const chemin = path.join(dossierJeux, nom);
+  if (!fs.existsSync(chemin)) {
+    throw new Error(`Jeu de données absent : ${chemin}`);
+  }
+  return JSON.parse(fs.readFileSync(chemin, "utf8")) as T;
+}
+
+export function chargerJeuNeuve(): JeuApplianceNeuve {
+  const jeu = lireJson<JeuApplianceNeuve>("appliance-neuve.json");
+  if (jeu.appliance.comptes.length !== 0) {
+    throw new Error("Le jeu appliance neuve doit partir sans aucun compte.");
+  }
+  if (jeu.appliance.projets.length !== 0) {
+    throw new Error("Le jeu appliance neuve ne charge aucun projet.");
+  }
+  for (const projet of jeu.interdits.projets) {
+    if (["Finance", "Paie"].includes(projet) === false) {
+      throw new Error("Les projets Finance et Paie doivent rester hors I01.");
+    }
+  }
+  for (const personne of Object.values(jeu.personnes_a_creer_pendant_le_parcours)) {
+    if (!personne.identifiant.endsWith(".demo.invalid")) {
+      throw new Error(`Identité hors *.demo.invalid : ${personne.identifiant}`);
+    }
+  }
+  return jeu;
+}
+
+export function chargerJeuDemonstration(): JeuDemonstration {
+  const jeu = lireJson<JeuDemonstration>("demonstration-socle.json");
+  if (jeu.appliance.projets.length !== 0) {
+    throw new Error("Le jeu de démonstration I01 ne charge aucun projet Finance ni Paie.");
+  }
+  if (jeu.compte_connexion_ca5.identifiant !== "admin@rackloom.demo.invalid") {
+    throw new Error("CA5 se connecte avec admin@rackloom.demo.invalid.");
+  }
+  for (const personne of jeu.personnes) {
+    if (!personne.identifiant.endsWith(".demo.invalid") && !personne.identifiant.endsWith("@rackloom.demo.invalid")) {
+      throw new Error(`Identité hors *.demo.invalid : ${personne.identifiant}`);
+    }
+  }
+  return jeu;
+}

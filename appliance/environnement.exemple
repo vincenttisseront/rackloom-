@@ -1,0 +1,23 @@
+# Exemple d'environnement local Rackloom. Aucun secret réel.
+# Copier hors du dépôt ou vers un fichier local ignoré. Ne pas y placer de secret de production.
+
+RACKLOOM_HOTE=127.0.0.1
+RACKLOOM_PORT=8000
+RACKLOOM_ORIGINE_INTERFACE=http://127.0.0.1:5173
+
+# PostgreSQL locale uniquement. SQLite est interdit.
+RACKLOOM_BASE=postgresql+psycopg://rackloom@127.0.0.1:5432/rackloom_i01
+RACKLOOM_BASE_TEST=postgresql+psycopg://rackloom@127.0.0.1:5432/rackloom_i01_test
+
+# Politique serveur : session expirée après 30 minutes d'inactivité.
+RACKLOOM_SESSION_INACTIVITE_MINUTES=30
+
+# Isolation du worktree. Les intégrations lisent les mêmes variables.
+RACKLOOM_WORKTREE=
+RACKLOOM_DONNEES=
+RACKLOOM_COFFRE=
+RACKLOOM_CLES=
+RACKLOOM_ETAT_DEMONSTRATION=
+
+# Fichier local des secrets de démonstration, hors Git, généré au chargement.
+RACKLOOM_FICHIER_SECRETS_DEMONSTRATION=

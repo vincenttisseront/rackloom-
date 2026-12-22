@@ -1,0 +1,67 @@
+{
+  "identifiant_jeu": "demonstration-socle",
+  "usage": "CA5",
+  "appliance": {
+    "mode_demonstration": "selon_preparation",
+    "projets": []
+  },
+  "interdits": {
+    "projets": ["Finance", "Paie"],
+    "secrets_reels": true
+  },
+  "personnes": [
+    {
+      "nom_affiche": "Admin Démo",
+      "identifiant": "admin@rackloom.demo.invalid",
+      "role_i01": "Administrateur de plateforme"
+    },
+    {
+      "nom_affiche": "Auditeur Global",
+      "identifiant": "auditeur@rackloom.demo.invalid",
+      "role_i01": "Auditeur"
+    },
+    {
+      "nom_affiche": "Sans Rôle",
+      "identifiant": "sans-role@rackloom.demo.invalid",
+      "role_i01": "Sans rôle"
+    },
+    {
+      "nom_affiche": "Référent Finance",
+      "identifiant": "referent.finance@rackloom.demo.invalid",
+      "role_i01": "Sans rôle"
+    },
+    {
+      "nom_affiche": "Opérateur Finance",
+      "identifiant": "operateur.finance@rackloom.demo.invalid",
+      "role_i01": "Sans rôle"
+    },
+    {
+      "nom_affiche": "Approbateur Finance",
+      "identifiant": "approbateur.finance@rackloom.demo.invalid",
+      "role_i01": "Sans rôle"
+    },
+    {
+      "nom_affiche": "Opérateur et approbateur",
+      "identifiant": "cumul.finance@rackloom.demo.invalid",
+      "role_i01": "Sans rôle"
+    },
+    {
+      "nom_affiche": "Auditeur Finance",
+      "identifiant": "auditeur.finance@rackloom.demo.invalid",
+      "role_i01": "Sans rôle"
+    },
+    {
+      "nom_affiche": "Référent Paie",
+      "identifiant": "referent.paie@rackloom.demo.invalid",
+      "role_i01": "Sans rôle"
+    }
+  ],
+  "compte_connexion_ca5": {
+    "nom_affiche": "Admin Démo",
+    "identifiant": "admin@rackloom.demo.invalid"
+  },
+  "secrets": {
+    "origine": "generes_localement_hors_git",
+    "fichier_local": "tests/jeux/.local/secrets-demonstration-socle.json"
+  }
+}

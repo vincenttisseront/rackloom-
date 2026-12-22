@@ -1,0 +1,117 @@
+import { describe, expect, it } from "vitest";
+import { MagasinFige } from "../echange/fige/magasin";
+import { contientCodeInterne } from "../echange/affichage";
+import { catalogueDisponible, lireCatalogue, valeursCatalogue } from "./lire-catalogue";
+
+function textes(valeur: unknown, acc: string[] = []): string[] {
+  if (typeof valeur === "string") acc.push(valeur);
+  else if (Array.isArray(valeur)) valeur.forEach((v) => textes(v, acc));
+  else if (valeur && typeof valeur === "object") {
+    for (const [cle, v] of Object.entries(valeur as Record<string, unknown>)) {
+      if (cle === "secret" || cle === "reference" || cle === "etat" || cle === "identifiant") continue;
+      textes(v, acc);
+    }
+  }
+  return acc;
+}
+
+describe("réponses figées I01", () => {
+  it("amorce, connecte, liste les manques, sans dire prête", () => {
+    const magasin = new MagasinFige("neuve");
+    const accueil = magasin.lireAccueil();
+    expect(accueil.libelle).toBe("Créer le premier compte");
+    expect(accueil.sso.niveau_libelle).toBe("non disponible");
+    expect(accueil.annuaire.niveau_libelle).toBe("non disponible");
+    expect(accueil.bandeau).toBeNull();
+
+    const creation = magasin.creerPremierCompte({
+      nom_affiche: "Admin Test",
+      identifiant: "admin@rackloom.demo.invalid",
+      secret: "secret-test",
+      confirmation: "secret-test",
+    });
+    expect("motif" in creation).toBe(false);
+    if ("motif" in creation) return;
+    expect(JSON.stringify(creation)).not.toContain("secret-test");
+
+    const session = magasin.seConnecter({
+      identifiant: "admin@rackloom.demo.invalid",
+      secret: "secret-test",
+    });
+    expect("motif" in session).toBe(false);
+    if ("motif" in session) return;
+    expect(session.destination).toBe("premiers-pas");
+
+    const pas = magasin.lirePremiersPas();
+    expect("motif" in pas).toBe(false);
+    if ("motif" in pas) return;
+    expect(pas.etapes).toHaveLength(4);
+    expect(pas.aucun_ecran_ne_dit_prete).toBe(true);
+    const visibles = textes(pas).join("\n");
+    expect(visibles).not.toMatch(/prête/i);
+    expect(visibles).toContain("non disponible");
+    expect(visibles).toContain("L'appliance fonctionne sans IA");
+  });
+
+  it("n’expose aucun code interne dans les textes visibles", () => {
+    const magasin = new MagasinFige("demo");
+    magasin.seConnecter({
+      identifiant: "admin@rackloom.demo.invalid",
+      secret: "secret-demo-admin",
+    });
+    const paquets = [
+      magasin.lireAccueil(),
+      magasin.lireSession(),
+      magasin.lirePremiersPas(),
+      magasin.listerComptes(),
+      magasin.lireJournal({}),
+      magasin.lireProjets(),
+    ];
+    for (const paquet of paquets) {
+      for (const texte of textes(paquet)) {
+        expect(contientCodeInterne(texte)).toBe(false);
+        expect(texte).not.toMatch(/\bjob\b/i);
+      }
+    }
+  });
+
+  it("active le bandeau de démonstration, y compris avant connexion", () => {
+    const magasin = new MagasinFige("demo");
+    magasin.seConnecter({
+      identifiant: "admin@rackloom.demo.invalid",
+      secret: "secret-demo-admin",
+    });
+    const active = magasin.activerDemo("secret-demo-admin");
+    expect("motif" in active).toBe(false);
+    magasin.seDeconnecter();
+    const accueil = magasin.lireAccueil();
+    expect(accueil.bandeau?.visible).toBe(true);
+    expect(accueil.bandeau?.libelle).toBe("Mode démonstration actif");
+  });
+
+  it("informe la personne sans rôle", () => {
+    const magasin = new MagasinFige("demo");
+    const session = magasin.seConnecter({
+      identifiant: "sans-role@rackloom.demo.invalid",
+      secret: "secret-demo-sans-role",
+    });
+    expect("motif" in session).toBe(false);
+    if ("motif" in session) return;
+    expect(session.destination).toBe("sans-role");
+    expect(session.libelle).toContain("administrateur de plateforme");
+    const journal = magasin.lireJournal({});
+    expect("motif" in journal).toBe(true);
+  });
+
+  it("lit le catalogue serveur lorsqu'il est publié", () => {
+    expect(catalogueDisponible()).toBe(true);
+    const catalogue = lireCatalogue();
+    const valeurs = valeursCatalogue(catalogue);
+    expect(valeurs.size).toBeGreaterThan(0);
+    expect(valeurs.has("Créer le premier compte")).toBe(true);
+    expect(valeurs.has("Mode démonstration actif")).toBe(true);
+    expect(valeurs.has("non disponible")).toBe(true);
+    expect(catalogue["libelles.premiers_pas.interdit_prete"]).toBeTruthy();
+    expect(catalogue["texte_generique"]).toBe("Libellé indisponible");
+  });
+});

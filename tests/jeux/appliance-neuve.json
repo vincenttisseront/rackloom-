@@ -1,0 +1,35 @@
+{
+  "identifiant_jeu": "appliance-neuve",
+  "usage": "CA1, CA2, CA3, CA4, CA6, CA7, CA8, CA9, CA10",
+  "appliance": {
+    "comptes": [],
+    "mode_demonstration": "inactif",
+    "projets": []
+  },
+  "interdits": {
+    "projets": ["Finance", "Paie"],
+    "secrets_reels": true
+  },
+  "personnes_a_creer_pendant_le_parcours": {
+    "premier_administrateur": {
+      "nom_affiche": "Admin Test I01",
+      "identifiant": "admin.i01@rackloom.demo.invalid"
+    },
+    "auditeur_global": {
+      "nom_affiche": "Auditeur Test I01",
+      "identifiant": "auditeur.i01@rackloom.demo.invalid"
+    },
+    "personne_sans_role": {
+      "nom_affiche": "Sans Role Test I01",
+      "identifiant": "sans-role.i01@rackloom.demo.invalid"
+    },
+    "compte_retirable": {
+      "nom_affiche": "Compte Retirable I01",
+      "identifiant": "retirable.i01@rackloom.demo.invalid"
+    }
+  },
+  "secrets": {
+    "origine": "generes_localement_hors_git",
+    "fichier_local": "tests/jeux/.local/secrets-appliance-neuve.json"
+  }
+}

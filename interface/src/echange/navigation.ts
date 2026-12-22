@@ -1,0 +1,22 @@
+/** Correspondance d'écran à partir des libellés et clés déjà calculés par le serveur. */
+export function ecranDepuisDestination(destination: string | undefined, etat?: string): string {
+  if (!destination && etat === "non_amorcee") return "amorcage";
+  if (!destination && (etat === "amorcee" || etat === "session_absente")) return "connexion";
+  const valeur = destination ?? "";
+  if (valeur === "amorcage" || valeur === "Créer le premier compte") return "amorcage";
+  if (valeur === "connexion" || valeur === "Connexion") return "connexion";
+  if (valeur === "premiers-pas" || valeur === "Premiers pas") return "premiers-pas";
+  if (valeur === "journal" || valeur === "Journal d'audit") return "journal";
+  if (valeur === "sans-role" || valeur === "Sans rôle") return "sans-role";
+  if (valeur === "comptes" || valeur === "Comptes") return "comptes";
+  if (valeur === "projets" || valeur === "Projets") return "projets";
+  return valeur || "connexion";
+}
+
+export function ecranDepuisAction(cle: string): string | undefined {
+  if (cle === "ouvrir_premiers_pas") return "premiers-pas";
+  if (cle === "consulter_journal") return "journal";
+  if (cle === "creer_compte" || cle === "attribuer_role" || cle === "retirer_role") return "comptes";
+  if (cle === "voir_detail") return "journal";
+  return undefined;
+}

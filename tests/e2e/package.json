@@ -1,0 +1,16 @@
+{
+  "name": "rackloom-tests-e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "deriver-types": "node --experimental-strip-types outils/deriver-types.ts",
+    "test": "playwright test",
+    "test:i01": "playwright test ca01 ca02 ca03 ca04 ca05 ca06 ca07 ca08 ca09 ca10"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.49.1",
+    "@types/node": "22.10.2",
+    "openapi-typescript": "7.4.4",
+    "typescript": "5.7.2"
+  }
+}
