@@ -207,6 +207,11 @@ export const LIBELLES_SPEC_I01 = [
   "Nom affiché",
   "Identifiant de connexion",
   "Secret de connexion",
+  "L'objet n'existe pas.",
+  "L'auditeur ne fait que lire. Un administrateur de plateforme peut agir.",
+  "Cette action n'est pas permise. Un administrateur de plateforme peut agir.",
+  "Mode démonstration inactif",
+  "Comptes",
 ] as const;
 
 export function exigerLibellesSpecPresents(): void {

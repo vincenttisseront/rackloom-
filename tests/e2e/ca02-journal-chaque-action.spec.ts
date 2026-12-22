@@ -19,6 +19,11 @@ import {
   seDeconnecter,
   tenterAttribuerRolePreuveRefusee,
 } from "./outils/parcours.ts";
+import {
+  affirmerBandeauAbsentSansRechargementIncoherent,
+  affirmerBandeauPresentSelonServeur,
+  affirmerRefusAuditeurComptes,
+} from "./outils/echange.ts";
 import { enregistrerGardesI01 } from "./outils/garde-i01.ts";
 import { remettreApplianceNeuve } from "./outils/remettre-appliance-neuve.ts";
 import { chargerOuGenererSecrets, secretDe, tousLesSecrets } from "./outils/secrets.ts";
@@ -159,6 +164,7 @@ test("CA2 — chaque action de l'incrément produit une entrée de journal lisib
   );
 
   await activerDemonstration(page, secretAdmin);
+  await affirmerBandeauPresentSelonServeur(page);
   await verifierEntree(
     page,
     "activation du mode démonstration",
@@ -166,21 +172,21 @@ test("CA2 — chaque action de l'incrément produit une entrée de journal lisib
     secretsListe,
   );
   await desactiverDemonstration(page, secretAdmin);
+  await affirmerBandeauAbsentSansRechargementIncoherent(page);
   await verifierEntree(
     page,
     "désactivation du mode démonstration",
     personnes.premier_administrateur.nom_affiche,
     secretsListe,
   );
+  await expect(page.getByText(libelleDuCatalogue("Mode démonstration actif"))).toHaveCount(0);
 
   await ouvrirComptes(page);
   await ouvrirFicheCompte(page, personnes.auditeur_global.nom_affiche);
   await attribuerRole(page, "Auditeur", secretAdmin);
   await seDeconnecter(page);
   await seConnecter(page, personnes.auditeur_global.identifiant, secretAuditeur);
-  await page.goto(new URL("/comptes", page.url()).toString());
-  await expect(page.getByText(libelleDuCatalogue("action refusée")).or(page.getByText(/administrateur de plateforme|n'existe pas/i)).first()).toBeVisible();
-  await expect(page.getByRole("button", { name: libelleDuCatalogue("Créer un compte") })).toHaveCount(0);
+  await affirmerRefusAuditeurComptes(page);
 
   await seDeconnecter(page);
   await seConnecter(page, personnes.premier_administrateur.identifiant, secretAdmin);

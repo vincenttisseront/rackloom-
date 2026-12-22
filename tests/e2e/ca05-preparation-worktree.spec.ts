@@ -10,7 +10,7 @@ import {
   affirmerPremiersPas,
   seConnecter,
 } from "./outils/parcours.ts";
-import { racineDepot } from "./outils/racine.ts";
+import { dossierE2e, racineDepot } from "./outils/racine.ts";
 import { secretDe, tousLesSecrets, type SecretsLocaux } from "./outils/secrets.ts";
 import { affirmerEcranHonnete } from "./outils/honnetete.ts";
 import { enregistrerGardesI01 } from "./outils/garde-i01.ts";
@@ -70,6 +70,20 @@ test("CA5 — un nouveau worktree se prépare sans intervention manuelle", async
   }
 
   const motifLisible = sortiePreparation.trim();
+  const dossierPreuve = path.join(dossierE2e, "test-results");
+  fs.mkdirSync(dossierPreuve, { recursive: true });
+  const preuvePreparation = {
+    commandes,
+    code: codePreparation,
+    destination,
+    fichier_secrets_hors_git: null as string | null,
+    url_interface: null as string | null,
+  };
+  fs.writeFileSync(path.join(dossierPreuve, "ca5-preparation.log"), `${sortiePreparation}\n`);
+  fs.writeFileSync(
+    path.join(dossierPreuve, "ca5-preuve.json"),
+    `${JSON.stringify(preuvePreparation, null, 2)}\n`,
+  );
   expect(motifLisible.length, "un échec silencieux de préparation est interdit").toBeGreaterThan(0);
   expect(codePreparation, `préparation en échec : ${motifLisible}`).toBe(0);
   expect(motifLisible.toLowerCase()).not.toMatch(/prête/);
@@ -81,19 +95,29 @@ test("CA5 — un nouveau worktree se prépare sans intervention manuelle", async
     expect(JSON.stringify(jeu)).not.toContain(`"nom": "${interdit}"`);
   }
 
-  const candidatsSecrets = [
-    path.join(destination, jeu.secrets.fichier_local),
-    process.env.RACKLOOM_FICHIER_SECRETS_DEMONSTRATION ?? "",
-  ].filter(Boolean);
-  const fichierSecrets = candidatsSecrets.find((chemin) => fs.existsSync(chemin));
+  const fichierSecrets = path.join(destination, jeu.secrets.fichier_local);
   expect(
-    fichierSecrets,
-    "la préparation doit publier les secrets de démonstration hors Git",
+    fs.existsSync(fichierSecrets),
+    "la préparation doit publier les secrets de démonstration hors Git, dans ce worktree",
   ).toBeTruthy();
-  const secrets = JSON.parse(fs.readFileSync(fichierSecrets as string, "utf8")) as SecretsLocaux;
+  const secrets = JSON.parse(fs.readFileSync(fichierSecrets, "utf8")) as SecretsLocaux;
   const secretsListe = tousLesSecrets(secrets);
 
   const url = urlInterfaceDuWorktree(destination);
+  preuvePreparation.fichier_secrets_hors_git = fichierSecrets;
+  preuvePreparation.url_interface = url;
+  fs.writeFileSync(
+    path.join(dossierPreuve, "ca5-preuve.json"),
+    `${JSON.stringify(preuvePreparation, null, 2)}\n`,
+  );
+  const suiviGit = spawnSync("git", ["check-ignore", "-q", jeu.secrets.fichier_local], {
+    cwd: destination,
+    encoding: "utf8",
+  });
+  expect(
+    suiviGit.status,
+    "le fichier de secrets de démonstration reste hors Git",
+  ).toBe(0);
   const reponse = await page.goto(url, { waitUntil: "domcontentloaded" });
   expect(reponse, "l'interface du worktree doit répondre").not.toBeNull();
   await affirmerEcranConnexion(page, secretsListe);

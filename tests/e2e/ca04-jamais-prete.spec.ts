@@ -16,6 +16,10 @@ import {
   seConnecter,
   seDeconnecter,
 } from "./outils/parcours.ts";
+import {
+  affirmerPageProjetsSansRecyclerPremiersPas,
+  affirmerSansRoleSelonPersonne,
+} from "./outils/echange.ts";
 import { enregistrerGardesI01 } from "./outils/garde-i01.ts";
 import { remettreApplianceNeuve } from "./outils/remettre-appliance-neuve.ts";
 import { chargerOuGenererSecrets, secretDe, tousLesSecrets } from "./outils/secrets.ts";
@@ -67,6 +71,12 @@ test("CA4 — sans projet, aucun écran ne dit « prête »", async ({ page }) =
     async () => {
       await ouvrirJournal(page);
     },
+    async () => {
+      await affirmerSansRoleSelonPersonne(page, false);
+    },
+    async () => {
+      await affirmerPageProjetsSansRecyclerPremiersPas(page);
+    },
   ]);
 
   await ouvrirComptes(page);
@@ -98,12 +108,17 @@ test("CA4 — sans projet, aucun écran ne dit « prête »", async ({ page }) =
     async () => {
       await ouvrirJournal(page);
     },
+    async () => {
+      await affirmerPageProjetsSansRecyclerPremiersPas(page);
+    },
   ]);
 
   await seDeconnecter(page);
   await affirmerJamaisPrete(page);
   await seConnecter(page, personnes.auditeur_global.identifiant, secretAuditeur);
   await ouvrirJournal(page);
+  await affirmerJamaisPrete(page);
+  await affirmerPageProjetsSansRecyclerPremiersPas(page);
   await affirmerJamaisPrete(page);
 
   await seDeconnecter(page);
@@ -117,5 +132,8 @@ test("CA4 — sans projet, aucun écran ne dit « prête »", async ({ page }) =
       )
       .first(),
   ).toBeVisible();
+  await affirmerSansRoleSelonPersonne(page, true);
+  await affirmerJamaisPrete(page);
+  await affirmerPageProjetsSansRecyclerPremiersPas(page);
   await affirmerJamaisPrete(page);
 });

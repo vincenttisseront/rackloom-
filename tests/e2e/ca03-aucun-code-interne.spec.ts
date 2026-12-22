@@ -17,11 +17,18 @@ import {
   ouvrirDetailEntree,
   ouvrirFicheCompte,
   ouvrirJournal,
+  ouvrirPremiersPas,
   retirerRole,
   seConnecter,
   seDeconnecter,
   tenterAttribuerRoleSansPreuve,
+  affirmerEntreeJournal,
 } from "./outils/parcours.ts";
+import {
+  affirmerPageProjetsSansRecyclerPremiersPas,
+  affirmerRefusAuditeurComptes,
+  affirmerSansRoleSelonPersonne,
+} from "./outils/echange.ts";
 import { enregistrerGardesI01 } from "./outils/garde-i01.ts";
 import { remettreApplianceNeuve } from "./outils/remettre-appliance-neuve.ts";
 import { chargerOuGenererSecrets, secretDe, tousLesSecrets } from "./outils/secrets.ts";
@@ -67,6 +74,12 @@ test("CA3 — aucun code interne n'est visible à l'écran", async ({ page }) =>
   await expect(page.getByText(libelleDuCatalogue("Connecter vCenter")).first()).toBeVisible();
   await expect(page.getByText(libelleDuCatalogue("Premiers pas")).first()).toBeVisible();
   await controlerEcran(page, secretsListe);
+  await affirmerSansRoleSelonPersonne(page, false);
+  await controlerEcran(page, secretsListe);
+  await ouvrirPremiersPas(page);
+  await affirmerPageProjetsSansRecyclerPremiersPas(page);
+  await controlerEcran(page, secretsListe);
+  await ouvrirPremiersPas(page);
 
   await ouvrirComptes(page);
   await controlerEcran(page, secretsListe);
@@ -107,14 +120,29 @@ test("CA3 — aucun code interne n'est visible à l'écran", async ({ page }) =>
 
   await seDeconnecter(page);
   await seConnecter(page, personnes.auditeur_global.identifiant, secretAuditeur);
-  await page.goto(new URL("/comptes", page.url()).toString());
-  await expect(page.getByText(/refus|administrateur de plateforme|n'existe pas/i).first()).toBeVisible();
+  await affirmerRefusAuditeurComptes(page);
   await controlerEcran(page, secretsListe);
+  await affirmerPageProjetsSansRecyclerPremiersPas(page);
+  await controlerEcran(page, secretsListe);
+
+  await seDeconnecter(page);
+  await seConnecter(page, personnes.premier_administrateur.identifiant, secretAdmin);
+  await ouvrirJournal(page);
+  await ouvrirDetailEntree(page, "action refusée");
+  await affirmerEntreeJournal(
+    page,
+    "action refusée",
+    personnes.auditeur_global.nom_affiche,
+    secretsListe,
+  );
 
   await seDeconnecter(page);
   await seConnecter(page, personnes.personne_sans_role.identifiant, secretSansRole);
   await expect(
     page.getByText(libelleDuCatalogue("Vous n'avez encore aucun rôle. Vous ne voyez aucune donnée de projet. Adressez-vous à un administrateur de plateforme.")).first(),
   ).toBeVisible();
+  await affirmerSansRoleSelonPersonne(page, true);
+  await controlerEcran(page, secretsListe);
+  await affirmerPageProjetsSansRecyclerPremiersPas(page);
   await controlerEcran(page, secretsListe);
 });

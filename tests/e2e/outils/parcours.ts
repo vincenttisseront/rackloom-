@@ -366,7 +366,10 @@ export async function activerDemonstration(page: Page, secretAdmin: string): Pro
 export async function desactiverDemonstration(page: Page, secretAdmin: string): Promise<void> {
   await cliquerAction(page, "Désactiver le mode démonstration", "navigation");
   await confirmerIdentite(page, secretAdmin, "Désactiver le mode démonstration");
-  await expect(page.getByText(libelleDuCatalogue("Mode démonstration actif"))).toHaveCount(0);
+  await expect(
+    page.getByText(libelleDuCatalogue("Mode démonstration actif")),
+    "après désactivation, le bandeau disparaît sur l'écran courant, sans rechargement",
+  ).toHaveCount(0);
 }
 
 export async function filtrerJournalSansResultat(page: Page): Promise<void> {

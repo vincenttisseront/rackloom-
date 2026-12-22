@@ -10,6 +10,10 @@ import {
   seConnecter,
   seDeconnecter,
 } from "./outils/parcours.ts";
+import {
+  affirmerPageProjetsSansRecyclerPremiersPas,
+  affirmerSansRoleSelonPersonne,
+} from "./outils/echange.ts";
 import { enregistrerGardesI01 } from "./outils/garde-i01.ts";
 import { remettreApplianceNeuve } from "./outils/remettre-appliance-neuve.ts";
 import { chargerOuGenererSecrets, secretDe, tousLesSecrets } from "./outils/secrets.ts";
@@ -36,6 +40,8 @@ test("CA6 — une personne sans rôle voit pourquoi elle ne voit rien", async ({
     secretAdmin,
   );
   await seConnecter(page, personnes.premier_administrateur.identifiant, secretAdmin);
+  await affirmerSansRoleSelonPersonne(page, false);
+  await affirmerEcranHonnete(page, secretsListe);
   await ouvrirComptes(page);
   await creerCompteLocal(
     page,
@@ -66,4 +72,8 @@ test("CA6 — une personne sans rôle voit pourquoi elle ne voit rien", async ({
   await page.goto(new URL("/comptes", page.url()).toString());
   await expect(page.getByRole("button", { name: libelleDuCatalogue("Créer un compte") })).toHaveCount(0);
   await expect(page.getByText(message).first()).toBeVisible();
+  await affirmerSansRoleSelonPersonne(page, true);
+  await affirmerPageProjetsSansRecyclerPremiersPas(page);
+  await expect(page.getByText("Finance")).toHaveCount(0);
+  await expect(page.getByText("Paie")).toHaveCount(0);
 });

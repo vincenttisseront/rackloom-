@@ -15,6 +15,7 @@ import {
   seConnecter,
   seDeconnecter,
 } from "./outils/parcours.ts";
+import { affirmerBandeauPresentSelonServeur } from "./outils/echange.ts";
 import { enregistrerGardesI01 } from "./outils/garde-i01.ts";
 import { remettreApplianceNeuve } from "./outils/remettre-appliance-neuve.ts";
 import { chargerOuGenererSecrets, secretDe, tousLesSecrets } from "./outils/secrets.ts";
@@ -56,6 +57,7 @@ test("CA7 — mode démonstration actif : marquage permanent, jamais « prête �
   await attribuerRole(page, "Auditeur", secretAdmin);
 
   await activerDemonstration(page, secretAdmin);
+  await affirmerBandeauPresentSelonServeur(page);
   await exigerBandeau(page);
   await affirmerPremiersPas(page, secretsListe);
   await affirmerJamaisPrete(page);
