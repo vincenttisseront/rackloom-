@@ -59,7 +59,7 @@ Aucun agent de réalisation ne modifie la zone d’un autre. Un besoin hors zone
 
 | Incrément | dev-serveur | dev-interface | dev-integrations | testeur-e2e |
 |---|---|---|---|---|
-| I01 | comptes, rôles, preuve d’identité, journal, catalogue, actions offertes, calcul du badge « Simulé » | premier compte, connexion, Premiers pas, comptes, journal | interrupteur de démonstration, faits de démonstration | CA1 à CA4 |
+| I01 | comptes, rôles, preuve d’identité, journal, catalogue, actions offertes, calcul du badge « Simulé » | premier compte, connexion, Premiers pas, comptes, journal | interrupteur de démonstration, faits de démonstration | CA1 à CA5 |
 | I02 | cycle du projet, versions, droits, production jamais par défaut | projets, création, rôles, ressources, projet courant | inventaire de démonstration exposé au choix des ressources | CA1 à CA4 |
 | I03 | fraîcheur, machine non observée, journal, libellés d’observation | connexion vCenter, inventaire | connecteur vCenter lecture, collecte, faits de lecture | CA1 à CA4 |
 | I04 | application, règles de version, journal | connexion GitHub, déclaration, origines | connecteur GitHub lecture, forme, versions | CA1 à CA4 |

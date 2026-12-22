@@ -186,7 +186,7 @@ Prédicats du calcul serveur, et de lui seul :
 
 ## 4. Préparation d’un worktree
 
-Le contenu proposé pour `.cursor/worktrees.json` est dans ce fichier de configuration. Il reste honnête tant que I01 n’a pas livré le socle : la préparation échoue avec un motif lisible. Elle n’affiche pas un environnement prêt.
+Le contenu proposé pour `.cursor/worktrees.json` est dans ce fichier de configuration. Tant que I01 n’a pas livré le socle, la préparation réussit et indique qu’il n’y a rien à installer. Elle n’affiche pas un environnement prêt. I01 tourne lui-même dans un worktree : une préparation qui échouerait dès le départ bloquerait le socle.
 
 Lorsque I01 aura livré le socle, la préparation devra, dans cet ordre :
 
@@ -249,7 +249,7 @@ Les 26 décisions produit restent validées. Les choix ci-dessous sont d’archi
 
 **A10. Emplacement de la clé de signature.** Défaut : hors dépôt, hors interface, hors journal. Le dépôt public ne contient aucune clé privée.
 
-**A11. Worktrees avant I01.** Défaut : la préparation échoue avec un motif d’absence de socle. Installation, environnement et données de démonstration seulement après I01.
+**A11. Worktrees.** Défaut : sur un dépôt sans socle, la préparation réussit et indique qu’il n’y a rien à installer. Dès que I01 a livré le socle, elle installe les dépendances, charge les données de démonstration et vérifie, ou échoue. I01 porte le critère CA5 : un nouveau worktree se prépare sans intervention manuelle, avec dépendances et données de démonstration.
 
 **A12. Ports et persistance par worktree.** Défaut : chaque worktree a sa base, son coffre local et ses ports. Collision : échec, pas de partage silencieux.
 
@@ -285,7 +285,7 @@ Aucune de ces réponses ne donne la main à l’IA, n’ajoute de second chemin 
 | 8 | Démonstration coexistable avec le réel, sans mélange des preuves | §2.5 |
 | 9 | Zones pour les quatre agents | `docs/architecture/zones.md` |
 | 10 | États, actions et libellés : source unique côté serveur | §3 |
-| 11 | Worktrees préparables avec dépendances et données de démonstration | §4, A11 : avant I01, la préparation échoue avec un motif lisible ; après I01, elle installe, charge et vérifie, ou échoue |
+| 11 | Worktrees préparables avec dépendances et données de démonstration | §4, A11 : sans socle, la préparation réussit et dit qu’il n’y a rien à installer ; après I01, elle installe, charge et vérifie, ou échoue. CA5 de I01. |
 | 12 | Aucun code | Ce cadrage seulement |
 
 ---

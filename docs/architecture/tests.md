@@ -170,7 +170,7 @@ Défauts chiffrés repris de l’architecture, à valider avec A7 et A8 : plan v
 
 ## 10. Worktrees, côté tests
 
-Un worktree neuf doit pouvoir, dès que I01 existe : amorcer l’appliance de test, charger le jeu de démonstration, lancer le navigateur, exécuter la suite de bout en bout, sans secret dans le dépôt. Tant que I01 n’a pas livré le socle, la préparation échoue avec un motif lisible.
+Un worktree neuf doit pouvoir, dès que I01 existe : amorcer l’appliance de test, charger le jeu de démonstration, lancer le navigateur, exécuter la suite de bout en bout, sans secret dans le dépôt. Tant que I01 n’a pas livré le socle, la préparation réussit et indique qu’il n’y a rien à installer. I01 porte CA5 : un nouveau worktree se prépare sans intervention manuelle, avec dépendances et données de démonstration.
 
 ---
 
