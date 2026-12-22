@@ -1,7 +1,7 @@
 # Incrément I01 : socle, connexion, rôles et journal d'audit
 
 **Mode :** multi-agent (`/increment I01`)
-**Dépend de :** prompt 03 validé
+**Dépend de :** prompt 03 validé, A1b validée. Pile : Python 3.12, FastAPI, Vue 3 + TypeScript, PostgreSQL locale, Alembic, Playwright, services système en production, Docker Compose seulement en développement et worktrees.
 **Parallélisable avec :** aucun (fondation)
 **Worktree :** `i01-socle`
 
@@ -26,6 +26,7 @@
 - CA2 Chaque action de l'incrément produit une entrée de journal lisible.
 - CA3 Aucun code interne n'est visible à l'écran.
 - CA4 Sans projet, aucun écran ne dit « prête ».
+- CA5 Un nouveau worktree se prépare sans intervention manuelle, avec dépendances et données de démonstration.
 
 ## Répartition multi-agent
 
@@ -36,5 +37,5 @@
 | 3 | dev-serveur | comptes, rôles, preuve d'identité, journal, catalogue des libellés, actions offertes |
 | 3 | dev-interface | premier compte, connexion, Premiers pas, comptes et rôles, journal |
 | 3 | dev-integrations | interrupteur du mode démonstration et marquage « simulé » commun |
-| 3 | testeur-e2e | CA1 à CA4 |
+| 3 | testeur-e2e | CA1 à CA5 |
 | 4 | gardien-honnetete, gardien-securite, recetteur | vérification en parallèle |
