@@ -1,0 +1,62 @@
+---
+description: Protocole multi-agent de Rackloom. S'applique à l'agent principal et à tous les sous-agents.
+alwaysApply: true
+---
+
+# Protocole multi-agent
+
+## L'agent principal est l'orchestrateur
+
+Quand un prompt de `prompts/` est lancé, l'agent principal :
+
+1. lit le prompt, `AGENTS.md`, `docs/produit/` et `docs/architecture/` s'ils existent ;
+2. ne code pas lui-même : il délègue aux sous-agents de `.cursor/agents/` ;
+3. lance en parallèle (plusieurs appels Task dans un même message, en arrière-plan quand c'est possible) toutes les tâches indépendantes d'une même phase ;
+4. attend la fin d'une phase avant de lancer la suivante ;
+5. arbitre les conflits et les questions, et me pose une question seulement si elle est bloquante, avec une réponse par défaut ;
+6. rédige la synthèse finale.
+
+## Les phases standard
+
+| Phase | Agents | Mode | Sortie |
+|---|---|---|---|
+| 1. Cadrage | analyste-produit, architecte | parallèle | `spec.md`, `contrat.md` |
+| 2. Point de contrôle | orchestrateur | seul | spec et contrat cohérents, questions bloquantes tranchées |
+| 3. Réalisation | dev-serveur, dev-interface, dev-integrations, testeur-e2e | parallèle, zones exclusives | code et tests |
+| 4. Vérification | gardien-honnetete, gardien-securite, recetteur | parallèle, lecture seule | `rapport-*.md` |
+| 5. Correction | agent propriétaire de chaque constat | parallèle par zone | corrections |
+| 6. Synthèse | orchestrateur | seul | `synthese.md` |
+
+La boucle vérification et correction est limitée à deux passages. Au-delà, l'orchestrateur s'arrête et me présente les constats restants.
+
+## Ce qu'un sous-agent reçoit
+
+Un sous-agent démarre sans l'historique. Chaque délégation contient :
+
+- l'identifiant de l'incrément et le chemin de `docs/increments/IXX/` ;
+- les fichiers à lire (spec, contrat, zones) ;
+- la tâche précise et ce qui est hors de son périmètre ;
+- la zone de fichiers qu'il a le droit de modifier ;
+- le format de réponse attendu.
+
+## Zones de propriété
+
+- Les zones sont définies dans `docs/architecture/zones.md` (prompt 03).
+- Un agent ne modifie que sa zone. Un besoin dans une autre zone devient une demande adressée à l'orchestrateur.
+- Le contrat de l'incrément (`contrat.md`) est la seule interface entre zones. Le modifier pendant la phase 3 exige l'accord de l'orchestrateur, puis l'information de tous les agents concernés.
+- Les états, actions offertes et libellés appartiennent à dev-serveur. L'interface les consomme, elle ne les redéfinit pas.
+
+## Format de réponse d'un sous-agent
+
+```
+Résultat : fait / partiel / bloqué
+Fichiers modifiés : ...
+Ce qui est vérifié réellement : ...
+Ce qui est simulé ou non vérifié : ...
+Écarts au contrat : ...
+Questions bloquantes : ... (avec réponse par défaut)
+```
+
+## Parallélisme entre incréments
+
+Des incréments indépendants peuvent tourner en même temps, chacun dans son propre agent et son propre worktree, selon le graphe de dépendances de `prompts/README.md`. Un incrément ne commence qu'après la fusion de ceux dont il dépend.
