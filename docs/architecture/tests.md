@@ -25,6 +25,8 @@ Vocabulaire de la constitution. Entrée d’écran : « Mettre en service une ap
 
 ## 2. Bout en bout dans le navigateur
 
+Les tests de bout en bout utilisent Playwright. Ils lisent les types générés ou dérivés du schéma serveur. Ils ne s’arrêtent pas au clic ni à la soumission. Ils vérifient le résultat final affiché, notamment « Succès », « Terminé (simulé) », « Lecture périmée », « En attente d’approbation », « Bloquée avant exécution » et « Résultat incertain ».
+
 Le test ouvre le navigateur, se connecte avec un compte du jeu de données, exerce le parcours comme une personne, et s’arrête seulement lorsque l’écran affiche le résultat final de l’objet concerné.
 
 Le résultat final est relu partout où il est repris : page de la demande, listes, accueil, notifications, tableau de bord, page de l’application, journal sans secret.
@@ -170,7 +172,7 @@ Politiques serveur du premier lot : plan valide 24 heures ; observation vCenter 
 
 ## 10. Worktrees, côté tests
 
-Un worktree neuf doit pouvoir, dès que I01 existe : amorcer l’appliance de test, charger le jeu de démonstration, lancer le navigateur, exécuter la suite de bout en bout, sans secret dans le dépôt. Tant que I01 n’a pas livré le socle, la préparation réussit et indique qu’il n’y a rien à installer. I01 porte CA5 : un nouveau worktree se prépare sans intervention manuelle, avec dépendances et données de démonstration.
+Un worktree neuf doit pouvoir, dès que I01 existe : amorcer l’appliance de test sur PostgreSQL isolée, charger le jeu de démonstration, lancer le navigateur, exécuter la suite Playwright jusqu’au résultat final, sans secret dans le dépôt. Aucun worktree ne partage silencieusement une base. SQLite n’est pas utilisé. Tant que I01 n’a pas livré le socle, la préparation réussit et indique qu’il n’y a rien à installer. I01 porte CA5 : un nouveau worktree se prépare sans intervention manuelle, avec dépendances et données de démonstration.
 
 ---
 

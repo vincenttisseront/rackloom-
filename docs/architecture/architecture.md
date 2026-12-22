@@ -16,7 +16,7 @@ L’architecture de l’ancien produit n’est pas reprise.
 
 Proposer une architecture qui sert le modèle fonctionnel et qui permet à dev-serveur, dev-interface, dev-integrations et testeur-e2e de travailler en parallèle sans conflit de fichiers.
 
-Le dépôt n’a encore aucun code applicatif. Les dossiers nommés ici seront créés à I01, après validation de ce cadrage et de la pile exacte A1b. I01 ne choisit pas les outils en silence.
+Le dépôt n’a encore aucun code applicatif. Les dossiers nommés ici seront créés à I01, après fusion de ce cadrage. La pile exacte A1b est validée. I01 ne choisit pas d’autres outils.
 
 ---
 
@@ -56,7 +56,7 @@ Le mode démonstration n’est pas un second produit. C’est un jeu de sources 
 | Interface web | Écrans, navigation, affichage des libellés, origines, niveaux de preuve et actions renvoyés par le serveur. Aucun calcul d’état, d’action ou de libellé. | Les personnes agissent sans ligne de commande. L’interface n’invente aucune action. |
 | Serveur d’application | Identité, session, droits, projets, demandes, plans, approbations, observations, niveaux d’intégration, accueil, chiffres. Seul lieu de calcul des états, des actions offertes, de « qui doit agir » et de l’action suivante. | Toute écriture et toute lecture de projet passent par le serveur. Hors périmètre : l’objet n’existe pas. |
 | Catalogue unique des libellés | Un libellé lisible par état, nature, étape, motif, origine, niveau d’intégration, niveau de preuve, état de version. | Chaque état a un libellé défini à un seul endroit. |
-| Persistance applicative | Personnes, rôles, projets, versions immuables, demandes, plans, empreintes, approbations, exécutions, observations, journal, références de secrets. | Rien n’est supprimé. Ce qui est versionné est immuable. |
+| Persistance applicative | PostgreSQL locale. Personnes, rôles, projets, versions immuables, demandes, plans, empreintes, approbations, exécutions, observations, journal, références de secrets. Accessible seulement aux composants locaux autorisés. | Rien n’est supprimé. Ce qui est versionné est immuable. La base n’est pas un service réseau pour les utilisateurs ou les intégrations. |
 | Journal d’audit | Ajout seul. Transitions, décisions, suggestions retenues ou écartées, simulations, exécutions, réglages. Aucun secret. | L’auditeur reconstitue le parcours. |
 | Coffre des secrets | Enregistrer, tester, renouveler, retirer un accès déjà présent, et les secrets de connexion. Jamais réaffiché, jamais journalisé, jamais envoyé à l’IA. | Sans accès valide : « accès requis ». |
 | Relais de sortie | Unique sortie réseau externe. Liste de destinations approuvées, gérée seulement par l’administrateur de plateforme. Les communications locales entre composants restent possibles. Le serveur n’est pas un chemin de sortie alternatif. | Une destination absente bloque avec un motif lisible. |
@@ -70,12 +70,12 @@ Le mode démonstration n’est pas un second produit. C’est un jeu de sources 
 | Marquage de coexistence | Bandeau permanent si la démonstration est active. Chaque objet garde son niveau de preuve. | Q18. |
 | Notifications | L’accueil « À moi d’agir » suffit. Un canal non exercé en réel est « non vérifié ». | Q21. |
 | Mise à jour | Versions signées du nouveau produit seulement. Clé et canal distincts. Migration : « non disponible ». | Q23. |
-| Installation et premier démarrage | Appliance installable, installation guidée, premier compte, connexion locale. SSO et annuaire : « non disponible ». | Partir d’une appliance neuve jusqu’à « Premiers pas ». |
-| Contrat d’échange | Schéma unique entre interface, serveur et intégrations. États, actions et libellés y figurent comme données serveur. | Les quatre agents s’appuient sur une seule interface. |
+| Installation et premier démarrage | Services système en production. Au démarrage : PostgreSQL disponible, migrations non destructives, compte initial selon le parcours prévu. Une migration impossible est signalée. Aucune donnée existante n’est supprimée ni réécrite en silence. SSO et annuaire : « non disponible ». | Partir d’une appliance neuve jusqu’à « Premiers pas ». |
+| Contrat d’échange | FastAPI et le serveur publient le schéma unique. Les types de l’interface et des tests sont générés ou dérivés de ce schéma. États, actions et libellés y figurent comme données serveur. | Les quatre agents s’appuient sur une seule interface. Aucune seconde définition manuelle. |
 
 ### 2.1 Ce que chaque composant ne fait pas
 
-- L’interface ne calcule ni état, ni action, ni libellé, ni chiffre.
+- L’interface ne calcule ni état, ni action, ni libellé, ni chiffre. Elle ne redéfinit aucun état, libellé ou action.
 - Les intégrations, l’exécuteur, les tâches de fond et les sources de démonstration ne nomment aucun état, libellé, niveau de preuve, badge, ni action d’écran. Ils renvoient uniquement des faits.
 - vCenter et GitHub sont lus, jamais écrits.
 - L’IA ne reçoit ni secret, ni inventaire technique, ni contenu lu du dépôt, ni journal d’exécution, ni valeur technique.
@@ -193,11 +193,11 @@ Lorsque I01 aura livré le socle, la préparation devra, dans cet ordre :
 
 1. installer les dépendances de `serveur/`, `interface/`, `integrations/` et `tests/e2e/` ;
 2. copier l’environnement de développement d’exemple, sans secret réel ;
-3. initialiser la persistance locale du worktree, distincte de celle d’un autre worktree ;
+3. initialiser une base PostgreSQL isolée, ou une instance PostgreSQL isolée, distincte de celle d’un autre worktree ;
 4. charger les données de démonstration du socle, puis des incréments déjà fusionnés ;
 5. vérifier que le serveur et l’interface répondent, sinon échouer.
 
-Chaque worktree a sa base, son coffre local et ses ports. Une collision de port fait échouer la préparation. Seuls des secrets de test y sont utilisés. Aucun secret réel n’y est copié.
+Chaque worktree a sa base PostgreSQL isolée, son coffre local et ses ports. Aucun worktree ne partage silencieusement une base avec un autre. Une collision de port fait échouer la préparation. Seuls des secrets de test y sont utilisés. Aucun secret réel n’y est copié. Docker Compose sert uniquement au développement et aux worktrees.
 
 Les secrets de démonstration restent hors Git, hors journal, hors écran après saisie.
 
@@ -228,17 +228,17 @@ Erreurs historiques à ne pas reproduire, sans reprendre l’architecture de l�
 
 ## 6. Choix d’architecture
 
-Les 26 décisions produit restent validées. A1a, A2 à A7 et A9 à A19 sont validés par Vincent, avec les précisions ci-dessous. A8 reprend la politique de fraîcheur demandée. A1b reste ouvert : I01 ne commence qu’après sa validation.
+Les 26 décisions produit restent validées. A1a, A1b, A2 à A19 sont validés par Vincent, avec les précisions ci-dessous.
 
 **A1a. Principe de pile. Validé.** Interface web typée, serveur HTTP typé, base relationnelle locale, contrat d’échange partagé, appliance utilisable sans ligne de commande, source unique côté serveur pour les états, actions et libellés.
 
-**A1b. Pile exacte. À décider avant I01.** Langage et environnement d’exécution, outil de construction de l’interface, serveur HTTP, base relationnelle, outil de migration, outil de tests navigateur, mécanisme d’installation et de démarrage. Voir §6.1. I01 ne choisit aucun de ces outils en silence.
+**A1b. Pile exacte. Validé.** Python 3.12, FastAPI, Vue 3 + TypeScript en SPA, PostgreSQL locale, Alembic, Playwright, services système en production, Docker Compose uniquement pour le développement et les worktrees. Voir §6.1.
 
 **A2. Découpage des processus. Validé.** Exécuteur, relais et tâches de fond distincts du serveur. L’exécuteur n’administre pas la base. Le relais concerne toutes les sorties réseau externes. Les communications locales entre composants restent possibles. Le serveur ne devient pas un chemin de sortie réseau alternatif.
 
 **A3. Isolation de l’exécuteur. Validé.** Processus isolé, sans privilège. Pas d’accès général à la base. Seulement l’accès de l’exécution en cours. Aucune commande arbitraire. Aucun accès permanent aux machines.
 
-**A4. Contrat d’échange. Validé.** Schéma unique, produit avec le serveur. `contrat/echange/` appartient à dev-serveur.
+**A4. Contrat d’échange. Validé.** FastAPI et le serveur publient le schéma unique. Les types de l’interface et des tests sont générés ou dérivés de ce schéma. `contrat/echange/` appartient à dev-serveur. L’interface ne redéfinit aucun état, libellé ou action.
 
 **A5. Arborescence des zones. Validé.** `serveur/`, `interface/`, `integrations/`, `tests/e2e/`, `tests/jeux/`, `contrat/`. I01 les crée.
 
@@ -246,7 +246,7 @@ Les 26 décisions produit restent validées. A1a, A2 à A7 et A9 à A19 sont val
 
 **A7. Durée de validité du plan. Validé comme politique du premier lot.** 24 heures, affichées avec le plan. Expiration sans prolongation silencieuse. Une observation devenue périmée bloque même un plan encore dans sa durée. Politique serveur, jamais recopiée dans l’interface.
 
-**A8. Fraîcheur par source. Politique du premier lot, mise à jour selon la relecture.** Pas de seuil global de 60 minutes. La collecte vCenter du premier lot est horaire. Une observation vCenter reste récente pendant 2 heures. Au-delà : « Lecture périmée depuis le… ». Une observation simulée ou périmée bloque toute mise en service réelle. Le seuil n’est pas configurable dans le premier lot. Il est défini côté serveur et réutilisé par l’interface, les contrôles et les tests. Fréquence de collecte, fraîcheur acceptable, statut de conformité et possibilité d’exécuter restent distincts.
+**A8. Fraîcheur par source. Validé.** Pas de seuil global de 60 minutes. La collecte vCenter du premier lot est horaire. Une observation vCenter reste récente pendant 2 heures. Au-delà : « Lecture périmée depuis le… ». Une observation simulée ou périmée bloque toute mise en service réelle. Le seuil n’est pas configurable dans le premier lot. Il est défini côté serveur et réutilisé par l’interface, les contrôles et les tests. Fréquence de collecte, fraîcheur acceptable, statut de conformité et possibilité d’exécuter restent distincts.
 
 **A9. Identité de mise à jour. Validé.** Identité, clé et canal distincts. Aucune publication sur l’ancien canal. Aucune migration. Une appliance v0.29.0 ne voit aucune version du nouveau produit.
 
@@ -254,7 +254,7 @@ Les 26 décisions produit restent validées. A1a, A2 à A7 et A9 à A19 sont val
 
 **A11. Worktrees. Validé.** Sur un dépôt sans socle, la préparation réussit et indique qu’il n’y a rien à installer. Dès que I01 a livré le socle, elle installe les dépendances, charge les données de démonstration et vérifie, ou échoue. I01 porte le critère CA5.
 
-**A12. Ports et persistance par worktree. Validé.** Chaque worktree a sa base, son coffre de test et ses ports isolés. Collision : échec, pas de partage silencieux. Seuls des secrets de test. Aucun secret réel n’est copié dans un worktree.
+**A12. Ports et persistance par worktree. Validé.** Chaque worktree a une base PostgreSQL isolée ou une instance PostgreSQL isolée, un coffre de test et des ports isolés. Aucun partage silencieux de base. Collision : échec. Seuls des secrets de test. Aucun secret réel n’est copié dans un worktree.
 
 **A13. Certificats. Validé.** Déjà tranché par Q25. Rappel seulement.
 
@@ -272,21 +272,33 @@ Les 26 décisions produit restent validées. A1a, A2 à A7 et A9 à A19 sont val
 
 Aucune de ces réponses ne donne la main à l’IA, n’ajoute de second chemin d’écriture, ni ne mélange les niveaux de preuve.
 
-### 6.1 A1b. Pile exacte, encore à valider
+### 6.1 A1b. Pile exacte. Validé
 
-I01 ne commence pas tant que A1b n’est pas validé. Les options ci-dessous n’engagent aucun outil.
+| Domaine | Choix validé |
+|---|---|
+| Langage serveur | Python 3.12 |
+| Serveur HTTP | FastAPI |
+| Interface | Vue 3 + TypeScript, SPA |
+| Échange interface serveur | Schéma serveur unique, types dérivés pour l’interface et les tests |
+| Base de données | PostgreSQL locale, sans variante SQLite |
+| Migrations | Alembic |
+| Tests navigateur | Playwright |
+| Production | Services système |
+| Développement | Docker Compose uniquement |
+| Worktrees | Base PostgreSQL, coffre de test et ports isolés |
 
-| Élément | Options étudiées | Recommandation | Conséquence |
-|---|---|---|---|
-| Langage et environnement | Python 3.12 ; Go ; TypeScript côté serveur | Python 3.12 | Typage, tests et bibliothèques d’infrastructure déjà adaptés à une appliance hors ligne. Go simplifie le binaire, au prix d’un écosystème d’intégrations plus étroit. TypeScript unifie le langage, au prix d’un serveur moins habituel pour l’exécution et le coffre. |
-| Interface | Vue 3 + TypeScript + outil de construction SPA ; React + TypeScript ; pages serveur | Vue 3, TypeScript, construction SPA | L’interface consomme le contrat serveur sans recalculer les états. Les pages serveur mélangeraient affichage et calcul. |
-| Serveur HTTP | FastAPI ; autre serveur HTTP typé Python ; serveur Go | FastAPI | Schéma d’échange typé, erreurs strictes, contrat exportable vers l’interface et les tests. |
-| Base relationnelle | PostgreSQL locale ; SQLite | PostgreSQL locale | Journal en ajout seul, sessions, worktrees isolés et tâches concurrentes tiennent mieux qu’avec un fichier unique. SQLite simplifie l’appliance, au prix des écritures concurrentes. |
-| Migrations | Alembic ; migrations SQL manuelles | Alembic | Chaque changement de schéma est versionné et rejouable dans un worktree. |
-| Tests navigateur | Playwright ; Cypress | Playwright | Parcours de bout en bout, plusieurs navigateurs, contrôle d’accessibilité. |
-| Installation et démarrage | Services système sur l’appliance ; Compose seulement en développement | Services système en production ; Compose admis pour le développement et les worktrees | L’appliance démarre sans ligne de commande pour le parcours courant. L’ISO n’est pas promise par I01. |
+Précisions obligatoires :
 
-**Choix à valider.** Retenir la recommandation, ou nommer une autre combinaison parmi les options étudiées. Tant que ce choix n’est pas écrit, I01 reste bloqué.
+1. FastAPI et le serveur sont la source du schéma d’échange.
+2. Les types de l’interface et des tests sont générés ou dérivés du schéma serveur.
+3. L’interface ne redéfinit aucun état, libellé ou action.
+4. SQLite n’est pas utilisé, ni en production, ni comme secours, ni dans les worktrees.
+5. Chaque worktree possède une base PostgreSQL isolée ou une instance PostgreSQL isolée. Aucun worktree ne partage silencieusement une base avec un autre.
+6. PostgreSQL reste local. Elle n’est pas exposée aux utilisateurs ni aux intégrations.
+7. Le démarrage vérifie la disponibilité de PostgreSQL et applique les migrations non destructives. Il crée le compte initial selon le parcours prévu.
+8. Une migration impossible produit une erreur explicite. Elle ne supprime ni ne réécrit les données.
+9. Playwright vérifie les résultats finaux, pas seulement les clics et les soumissions. Notamment : « Succès », « Terminé (simulé) », « Lecture périmée », « En attente d’approbation », « Bloquée avant exécution », « Résultat incertain ».
+10. Les services système sont utilisés en production. Docker Compose est réservé au développement et aux worktrees.
 
 ---
 
@@ -303,7 +315,7 @@ I01 ne commence pas tant que A1b n’est pas validé. Les options ci-dessous n�
 | 7 | Secrets jamais transmis à l’IA, affichés après saisie ou écrits au journal | §2, §2.7 |
 | 8 | Démonstration coexistable avec le réel, sans mélange des preuves | §2.5 |
 | 9 | Zones pour les quatre agents | `docs/architecture/zones.md` |
-| 10 | États, actions et libellés : source unique côté serveur | §3, A1a |
+| 10 | États, actions et libellés : source unique côté serveur | §3, A1a, A1b, A4 |
 | 11 | Worktrees préparables avec dépendances et données de démonstration | §4, A11 : sans socle, la préparation réussit et dit qu’il n’y a rien à installer ; après I01, elle installe, charge et vérifie, ou échoue. CA5 de I01. |
 | 12 | Aucun code | Ce cadrage seulement |
 

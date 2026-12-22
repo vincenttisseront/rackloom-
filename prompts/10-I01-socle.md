@@ -1,7 +1,7 @@
 # Incrément I01 : socle, connexion, rôles et journal d'audit
 
 **Mode :** multi-agent (`/increment I01`)
-**Dépend de :** prompt 03 validé, et décision A1b validée. I01 ne choisit pas la pile exacte.
+**Dépend de :** prompt 03 validé, A1b validée. Pile : Python 3.12, FastAPI, Vue 3 + TypeScript, PostgreSQL locale, Alembic, Playwright, services système en production, Docker Compose seulement en développement et worktrees.
 **Parallélisable avec :** aucun (fondation)
 **Worktree :** `i01-socle`
 
