@@ -119,7 +119,11 @@ export async function affirmerBandeauAbsentSansRechargementIncoherent(page: Page
   await affirmerModeDemonstrationServeur(page, false);
 
   await page.reload({ waitUntil: "domcontentloaded" });
-  await expect(page.getByRole("button", { name: libelleDuCatalogue("Se déconnecter") })).toBeVisible();
+  await attendreSessionEtablie(page);
+  await expect(
+    page.locator("nav").getByRole("button", { name: libelleDuCatalogue("Se déconnecter") }),
+    "après rechargement, la navigation de session doit offrir la déconnexion",
+  ).toBeVisible();
   await expect(
     page.getByText(marquage),
     "un rechargement ne doit pas réafficher un bandeau que le serveur a retiré",

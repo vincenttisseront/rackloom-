@@ -1,0 +1,134 @@
+# Vérification du nouveau produit. Constate les tests. Ne publie rien, ne signe
+# rien, ne fusionne pas, n'installe pas d'ISO, ne déploie pas.
+# Aucun secret de dépôt n'est lu. Aucun secret de signature. Aucun secret de
+# l'ancien produit.
+# Ce fichier n'active pas GitHub Actions et ne modifie aucun ruleset.
+# Le chemin verification.yml ne recoupe pas les workflows ci, iso et release
+# de l'ancien produit.
+name: Vérification
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - "cursor/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verification-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verification:
+    name: Vérification
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Installer Python 3.12
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+
+      - name: Installer Node.js LTS
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+
+      - name: Préparer pnpm et les outils du runner
+        run: |
+          set -euo pipefail
+          corepack enable
+          corepack prepare pnpm@9.15.9 --activate
+          python3 --version
+          node --version
+          pnpm --version
+          npm --version
+          docker compose version
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            iproute2 \
+            python3.12-venv \
+            postgresql-client
+
+      - name: Installer les dépendances système de Playwright
+        run: |
+          set -euo pipefail
+          cd tests/e2e
+          npm ci
+          npx playwright install-deps chromium
+
+      - name: Préparer le worktree de test
+        run: bash compose/preparer-worktree.sh
+
+      - name: Vérifier que l'environnement de test reste hors Git
+        run: |
+          set -euo pipefail
+          if git ls-files --error-unmatch .env >/dev/null 2>&1; then
+            echo "Le fichier d'environnement du worktree est suivi par Git." >&2
+            exit 1
+          fi
+          if [[ ! -f .env ]]; then
+            echo "L'environnement du worktree n'a pas été publié." >&2
+            exit 1
+          fi
+          if grep -Eiq 'sqlite' .env; then
+            echo "SQLite est interdit. PostgreSQL locale est requise." >&2
+            exit 1
+          fi
+
+      - name: Tests serveur
+        run: |
+          set -euo pipefail
+          set -a
+          # shellcheck disable=SC1091
+          source .env
+          set +a
+          journal="$(mktemp)"
+          set +e
+          (cd serveur && .venv/bin/pytest -q) | tee "$journal"
+          code=${PIPESTATUS[0]}
+          set -e
+          bash .github/verification/refuser-tests-ignores.sh "$journal"
+          exit "$code"
+
+      - name: Tests d'interface
+        run: |
+          set -euo pipefail
+          journal="$(mktemp)"
+          set +e
+          (cd interface && pnpm test && pnpm typecheck) | tee "$journal"
+          code=${PIPESTATUS[0]}
+          set -e
+          bash .github/verification/refuser-tests-ignores.sh "$journal"
+          exit "$code"
+
+      - name: Tests d'intégrations
+        run: |
+          set -euo pipefail
+          journal="$(mktemp)"
+          set +e
+          (cd integrations && set -a && source ../.env && set +a && .venv/bin/pytest -q) | tee "$journal"
+          code=${PIPESTATUS[0]}
+          set -e
+          bash .github/verification/refuser-tests-ignores.sh "$journal"
+          exit "$code"
+
+      - name: Parcours Playwright
+        run: |
+          set -euo pipefail
+          journal="$(mktemp)"
+          set +e
+          (cd tests/e2e && set -a && source ../../.env && set +a && npm test -- --retries=0) | tee "$journal"
+          code=${PIPESTATUS[0]}
+          set -e
+          bash .github/verification/refuser-tests-ignores.sh "$journal"
+          exit "$code"
