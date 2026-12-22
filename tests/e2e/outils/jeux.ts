@@ -33,7 +33,20 @@ export type JeuMembreProjetFixture = {
     projet_nom: string;
     portee: string;
   };
+  situations: {
+    rien: SituationMembreJeu;
+    membre_agit: SituationMembreJeu;
+    autre_agit: SituationMembreJeu;
+  };
   secrets: { origine: string; fichier_local: string };
+};
+
+export type SituationMembreJeu = {
+  cas: "rien" | "membre_agit" | "autre_agit";
+  aucune_ligne: boolean;
+  action_suivante: string | null;
+  autre_nom: string | null;
+  autre_role_libelle: string | null;
 };
 
 export type JeuDemonstration = {
@@ -92,6 +105,25 @@ export function chargerJeuMembreProjetFixture(): JeuMembreProjetFixture {
   }
   if (!jeu.personne.identifiant.endsWith(".demo.invalid")) {
     throw new Error(`Identité hors *.demo.invalid : ${jeu.personne.identifiant}`);
+  }
+  if (jeu.personne.identifiant !== "membre.projet.socle@rackloom.demo.invalid") {
+    throw new Error("La fixture de membre de projet utilise l'identité d'exemple I01.");
+  }
+  const membreAgit = jeu.situations?.membre_agit;
+  const autreAgit = jeu.situations?.autre_agit;
+  const rien = jeu.situations?.rien;
+  if (!rien || !membreAgit || !autreAgit) {
+    throw new Error("La fixture de membre de projet déclare les trois cas d'arrivée.");
+  }
+  if (membreAgit.action_suivante !== "Compléter le brouillon") {
+    throw new Error("Le cas membre_agit pose l'action « Compléter le brouillon ».");
+  }
+  if (
+    autreAgit.action_suivante !== "attribuer les ressources" ||
+    autreAgit.autre_nom !== "Marie Durand" ||
+    autreAgit.autre_role_libelle !== "référente"
+  ) {
+    throw new Error("Le cas autre_agit pose Marie Durand, référente, et l'attribution des ressources.");
   }
   return jeu;
 }

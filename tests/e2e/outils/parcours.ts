@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { libelleDuCatalogue } from "./catalogue.ts";
+import { affirmerPremiersPasDateReelNonVerifie } from "./date-preuve.ts";
 import {
   affirmerEcranHonnete,
   affirmerSsoAnnuaireNonDisponible,
@@ -255,6 +256,7 @@ export async function affirmerPremiersPas(page: Page, secrets: string[]): Promis
   expect(texte).toContain(libelleDuCatalogue("L'appliance fonctionne sans IA"));
   expect(texte).toContain(libelleDuCatalogue("Aucun projet n'existe"));
   expect(texte).not.toContain(libelleDuCatalogue("Succès"));
+  await affirmerPremiersPasDateReelNonVerifie(page);
   await affirmerEcranHonnete(page, secrets);
 }
 

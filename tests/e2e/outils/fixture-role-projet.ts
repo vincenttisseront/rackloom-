@@ -93,3 +93,103 @@ export function attribuerRoleProjetFixture(identifiant: string): void {
     throw new Error("La fixture a créé un projet Finance ou Paie, interdit en I01.");
   }
 }
+
+export type CasSituationMembre = "rien" | "membre_agit" | "autre_agit";
+
+function personneIdFixture(identifiant: string): string {
+  const jeu = chargerJeuMembreProjetFixture();
+  if (identifiant !== jeu.personne.identifiant) {
+    throw new Error("La fixture de situation n'accepte que l'identité du jeu de test.");
+  }
+  if (!identifiant.endsWith(".demo.invalid")) {
+    throw new Error(`Identité hors *.demo.invalid : ${identifiant}`);
+  }
+  const personneId = executerPsql(
+    `select id from personne where identifiant = ${litteralSql(identifiant)} and etat = 'actif';`,
+  );
+  if (!personneId) {
+    throw new Error(`Compte de fixture introuvable : ${identifiant}.`);
+  }
+  return personneId;
+}
+
+function exigerTableSituationMembre(): void {
+  const presente = executerPsql(
+    "select to_regclass('public.situation_membre_fixture') is not null;",
+  );
+  if (presente !== "t") {
+    throw new Error(
+      "La table de fixture situation_membre_fixture est absente. Le serveur de test doit charger la migration correspondante.",
+    );
+  }
+}
+
+export function retirerSituationMembreFixture(identifiant: string): void {
+  exigerTableSituationMembre();
+  const personneId = personneIdFixture(identifiant);
+  executerPsql(
+    `delete from situation_membre_fixture where personne_id = ${litteralSql(personneId)};`,
+  );
+  const restantes = executerPsql(
+    `select count(*) from situation_membre_fixture where personne_id = ${litteralSql(personneId)};`,
+  );
+  if (restantes !== "0") {
+    throw new Error("La fixture n'a pas retiré la situation du membre de projet.");
+  }
+}
+
+export function poserSituationMembreFixture(
+  identifiant: string,
+  cas: CasSituationMembre,
+): void {
+  const jeu = chargerJeuMembreProjetFixture();
+  exigerTableSituationMembre();
+  const personneId = personneIdFixture(identifiant);
+  const situation = jeu.situations[cas];
+  if (!situation) {
+    throw new Error(`Cas de fixture inconnu : ${cas}.`);
+  }
+
+  executerPsql(
+    `delete from situation_membre_fixture where personne_id = ${litteralSql(personneId)};`,
+  );
+
+  if (cas === "rien" && situation.aucune_ligne) {
+    const restantes = executerPsql(
+      `select count(*) from situation_membre_fixture where personne_id = ${litteralSql(personneId)};`,
+    );
+    if (restantes !== "0") {
+      throw new Error("Le cas « rien » exige l'absence de ligne de fixture.");
+    }
+    return;
+  }
+
+  const actionSql =
+    situation.action_suivante == null ? "null" : litteralSql(situation.action_suivante);
+  const autreNomSql = situation.autre_nom == null ? "null" : litteralSql(situation.autre_nom);
+  const autreRoleSql =
+    situation.autre_role_libelle == null ? "null" : litteralSql(situation.autre_role_libelle);
+
+  executerPsql(
+    `insert into situation_membre_fixture (
+       id, personne_id, cas, action_suivante, autre_nom, autre_role_libelle, posee_le
+     ) values (
+       ${litteralSql(randomUUID())},
+       ${litteralSql(personneId)},
+       ${litteralSql(cas)},
+       ${actionSql},
+       ${autreNomSql},
+       ${autreRoleSql},
+       now()
+     );`,
+  );
+
+  const posees = executerPsql(
+    `select count(*) from situation_membre_fixture
+     where personne_id = ${litteralSql(personneId)}
+       and cas = ${litteralSql(cas)};`,
+  );
+  if (posees !== "1") {
+    throw new Error(`La fixture n'a pas posé le cas « ${cas} » pour le membre de projet.`);
+  }
+}

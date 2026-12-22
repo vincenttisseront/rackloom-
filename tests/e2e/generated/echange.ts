@@ -829,6 +829,8 @@ export interface components {
             action_suivante: string;
             /** Destination */
             destination: string;
+            /** Texte Attente */
+            texte_attente?: string | null;
             /** Actions Offertes */
             actions_offertes: components["schemas"]["ActionOfferte"][];
             /** Message Sans Role */
