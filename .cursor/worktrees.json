@@ -1,5 +1,5 @@
 {
   "setup-worktree": [
-    "echo 'A compléter après validation du prompt 03 : installation des dépendances, copie du fichier d environnement de développement, préparation des données de démonstration.'"
+    "echo 'Socle absent : I01 n’a pas encore ajouté les dépendances, l’environnement de développement ni les données de démonstration. Aucune installation n’est lancée.' >&2; exit 1"
   ]
 }
