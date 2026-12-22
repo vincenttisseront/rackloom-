@@ -5,15 +5,20 @@ import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { libelleDuCatalogue } from "./outils/catalogue.ts";
 import { chargerJeuDemonstration } from "./outils/jeux.ts";
-import { affirmerPremiersPas } from "./outils/parcours.ts";
+import {
+  affirmerEcranConnexion,
+  affirmerPremiersPas,
+  seConnecter,
+} from "./outils/parcours.ts";
 import { racineDepot } from "./outils/racine.ts";
 import { secretDe, tousLesSecrets, type SecretsLocaux } from "./outils/secrets.ts";
-import { exigerUrlInterface } from "./outils/url.ts";
-import { remplirChamp, cliquerAction } from "./outils/parcours.ts";
 import { affirmerEcranHonnete } from "./outils/honnetete.ts";
 import { enregistrerGardesI01 } from "./outils/garde-i01.ts";
+import { retirerWorktreeCa5, urlInterfaceDuWorktree } from "./outils/worktree-ca5.ts";
 
 enregistrerGardesI01();
+
+let destinationCa5: string | undefined;
 
 function lireCommandesPreparation(racine: string): string[] {
   const fichier = path.join(racine, ".cursor/worktrees.json");
@@ -30,10 +35,18 @@ function lireCommandesPreparation(racine: string): string[] {
   return commandes;
 }
 
+test.afterEach(() => {
+  if (destinationCa5) {
+    retirerWorktreeCa5(destinationCa5);
+    destinationCa5 = undefined;
+  }
+});
+
 test("CA5 — un nouveau worktree se prépare sans intervention manuelle", async ({ page }) => {
   const jeu = chargerJeuDemonstration();
 
   const destination = path.join(os.tmpdir(), `rackloom-ca5-${Date.now()}`);
+  destinationCa5 = destination;
   const ajout = spawnSync("git", ["worktree", "add", "--detach", destination, "HEAD"], {
     cwd: racineDepot,
     encoding: "utf8",
@@ -80,21 +93,15 @@ test("CA5 — un nouveau worktree se prépare sans intervention manuelle", async
   const secrets = JSON.parse(fs.readFileSync(fichierSecrets as string, "utf8")) as SecretsLocaux;
   const secretsListe = tousLesSecrets(secrets);
 
-  const url = exigerUrlInterface(destination);
+  const url = urlInterfaceDuWorktree(destination);
   const reponse = await page.goto(url, { waitUntil: "domcontentloaded" });
   expect(reponse, "l'interface du worktree doit répondre").not.toBeNull();
+  await affirmerEcranConnexion(page, secretsListe);
 
   const secretAdmin = secretDe(secrets, jeu.compte_connexion_ca5.identifiant);
-  await remplirChamp(page, ["Identifiant de connexion", "Identifiant"], jeu.compte_connexion_ca5.identifiant);
-  await remplirChamp(page, ["Secret de connexion", "Secret"], secretAdmin);
-  await cliquerAction(page, "Se connecter", "formulaire");
+  await seConnecter(page, jeu.compte_connexion_ca5.identifiant, secretAdmin);
   await expect(page.getByText(libelleDuCatalogue("Connecter vCenter")).first()).toBeVisible();
   await affirmerPremiersPas(page, secretsListe);
   await affirmerEcranHonnete(page, secretsListe);
   await expect(page.getByText(secretAdmin)).toHaveCount(0);
-
-  spawnSync("git", ["worktree", "remove", "--force", destination], {
-    cwd: racineDepot,
-    encoding: "utf8",
-  });
 });
