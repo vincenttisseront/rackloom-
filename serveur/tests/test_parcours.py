@@ -207,6 +207,93 @@ def test_role_projet_et_operateur_refuses(client: TestClient) -> None:
     assert "non disponible" in projet.json()["motif"]
 
 
+def test_auditeur_lecture_comptes_journalise_le_refus(client: TestClient) -> None:
+    amorcer(client)
+    connecter(client, "camille@rackloom.demo.invalid", SECRET_ADMIN)
+    creation = client.post(
+        "/api/comptes",
+        json={
+            "nom_affiche": "Alex Martin",
+            "identifiant": "alex@rackloom.demo.invalid",
+            "secret_connexion": SECRET_AUTRE,
+            "confirmation_secret": SECRET_AUTRE,
+        },
+        headers=entete_csrf(client),
+    )
+    assert creation.status_code == 200, creation.text
+    client.post(
+        f"/api/comptes/{creation.json()['reference']}/roles",
+        json={"role": "Auditeur", "portee": "globale", "secret_connexion": SECRET_ADMIN},
+        headers=entete_csrf(client),
+    )
+    client.post("/api/deconnexion", headers=entete_csrf(client))
+    audit = connecter(client, "alex@rackloom.demo.invalid", SECRET_AUTRE)
+    assert audit.status_code == 200
+
+    refus = client.get("/api/comptes")
+    assert refus.status_code == 403
+    assert (
+        refus.json()["motif"]
+        == "L'auditeur ne fait que lire. Un administrateur de plateforme peut agir."
+    )
+    assert "comptes" not in refus.json()
+    assert SECRET_ADMIN not in refus.text
+    assert SECRET_AUTRE not in refus.text
+
+    journal_auditeur = client.get("/api/journal")
+    assert journal_auditeur.status_code == 200
+    entrees_apres_lecture = journal_auditeur.json()["entrees"]
+    journal_relu = client.get("/api/journal")
+    assert journal_relu.status_code == 200
+    assert journal_relu.json()["entrees"] == entrees_apres_lecture
+
+    client.post("/api/deconnexion", headers=entete_csrf(client))
+    connecter(client, "camille@rackloom.demo.invalid", SECRET_ADMIN)
+    journal = client.get("/api/journal")
+    assert journal.status_code == 200
+    refusees = [
+        entree
+        for entree in journal.json()["entrees"]
+        if entree["action"] == "action refusée" and entree["personne"] == "Alex Martin"
+    ]
+    assert refusees
+    assert refusees[0]["objet"] == "Comptes"
+    texte = journal.text
+    assert SECRET_ADMIN not in texte
+    assert SECRET_AUTRE not in texte
+
+
+def test_personne_sans_role_ne_voit_pas_les_comptes(client: TestClient) -> None:
+    amorcer(client)
+    connecter(client, "camille@rackloom.demo.invalid", SECRET_ADMIN)
+    creation = client.post(
+        "/api/comptes",
+        json={
+            "nom_affiche": "Sans Role",
+            "identifiant": "sans@rackloom.demo.invalid",
+            "secret_connexion": SECRET_AUTRE,
+            "confirmation_secret": SECRET_AUTRE,
+        },
+        headers=entete_csrf(client),
+    )
+    assert creation.status_code == 200
+    client.post("/api/deconnexion", headers=entete_csrf(client))
+    connecter(client, "sans@rackloom.demo.invalid", SECRET_AUTRE)
+    refus = client.get("/api/comptes")
+    assert refus.status_code == 404
+    assert refus.json()["motif"] == "L'objet n'existe pas."
+    assert "comptes" not in refus.json()
+    client.post("/api/deconnexion", headers=entete_csrf(client))
+    connecter(client, "camille@rackloom.demo.invalid", SECRET_ADMIN)
+    entrees = client.get("/api/journal").json()["entrees"]
+    refusees_sans_role = [
+        entree
+        for entree in entrees
+        if entree["personne"] == "Sans Role" and entree["action"] == "action refusée"
+    ]
+    assert refusees_sans_role == []
+
+
 def test_auditeur_ne_cree_pas_de_compte(client: TestClient) -> None:
     amorcer(client)
     connecter(client, "camille@rackloom.demo.invalid", SECRET_ADMIN)

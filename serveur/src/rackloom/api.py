@@ -405,6 +405,18 @@ def creer_application(
     def _exiger_admin_comptes(session: Any, personne: Personne, *, ecriture: bool) -> None:
         if peut_gerer_comptes(personne):
             return
+        # Dans le périmètre plateforme sans le droit : refus explicite, journalisé.
+        # Hors périmètre : l'objet n'existe pas. Les comptes sont un objet d'administration.
+        if est_auditeur_global(personne):
+            ajouter(
+                session,
+                horloge_app,
+                action="refusee",
+                objet="Comptes",
+                personne=personne,
+                detail=libelle("motif.droit_insuffisant"),
+            )
+            raise droit_insuffisant(auditeur=True)
         if ecriture:
             ajouter(
                 session,
@@ -414,12 +426,7 @@ def creer_application(
                 personne=personne,
                 detail=libelle("motif.droit_insuffisant"),
             )
-        if est_auditeur_global(personne) or not peut_gerer_comptes(personne):
-            # Dans le périmètre plateforme sans le droit : refus explicite.
-            # Hors périmètre projet : n'existe pas. Les comptes sont un objet d'administration.
-            if est_auditeur_global(personne):
-                raise droit_insuffisant(auditeur=True)
-            raise objet_inexistant()
+        raise objet_inexistant()
 
     @app.get("/api/comptes", response_model=ComptesListeEchange)
     def comptes(request: Request) -> dict[str, Any]:
