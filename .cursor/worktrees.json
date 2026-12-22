@@ -1,0 +1,5 @@
+{
+  "setup-worktree": [
+    "echo 'A compléter après validation du prompt 03 : installation des dépendances, copie du fichier d environnement de développement, préparation des données de démonstration.'"
+  ]
+}
