@@ -36,10 +36,14 @@ function actionDetail(entree: EntreeJournal) {
   return actionVoirDetailJournal(entree.actions_offertes);
 }
 
+function entreeEncoreListee(reference: string | undefined, entrees: EntreeJournal[]): boolean {
+  if (!reference) return false;
+  return entrees.some((entree) => entree.reference === reference);
+}
+
 function retirerDetailHorsListe(entrees: EntreeJournal[]): void {
   if (!detail.value) return;
-  const encoreListee = entrees.some((entree) => entree.reference === detail.value?.reference);
-  if (!encoreListee) detail.value = null;
+  if (!entreeEncoreListee(detail.value.reference, entrees)) detail.value = null;
 }
 
 async function charger(): Promise<void> {
@@ -80,6 +84,9 @@ async function ouvrir(entree: EntreeJournal): Promise<void> {
     erreur.value = resultat.erreur;
     return;
   }
+  const reference = resultat.valeur.reference ?? entree.reference;
+  const entrees = journal.value?.entrees ?? [];
+  if (!entreeEncoreListee(reference, entrees)) return;
   detail.value = resultat.valeur;
 }
 

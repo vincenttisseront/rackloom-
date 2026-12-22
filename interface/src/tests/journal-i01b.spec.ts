@@ -231,4 +231,74 @@ describe("journal I01b : preuve, filtre et détail", () => {
     expect(wrapper.text()).not.toContain("Détail de l'entrée du jour.");
     wrapper.unmount();
   });
+
+  it("n'affiche pas un détail dont la lecture se termine après un filtre qui vide la liste", async () => {
+    const ouverte = entree({ detail: "Détail de l'entrée du jour." });
+    let resoudreDetail: (valeur: { ok: true; valeur: EntreeJournal }) => void = () => undefined;
+    clientMock.lireJournal.mockResolvedValue({ ok: true, valeur: journalAvec({ entrees: [ouverte] }) });
+    clientMock.lireEntree.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resoudreDetail = resolve;
+        }),
+    );
+    const wrapper = mount(Journal);
+    await flushPromises();
+    await wrapper.get("button.bouton.secondaire").trigger("click");
+    await flushPromises();
+    expect(wrapper.text()).not.toContain("Détail de l'entrée du jour.");
+    clientMock.lireJournal.mockResolvedValue({
+      ok: true,
+      valeur: journalAvec({
+        entrees: [],
+        message: libelleCatalogue("journal.filtre_vide"),
+      }),
+    });
+    await wrapper.get("select[name='periode']").setValue(libelleCatalogue("periode.hier"));
+    await flushPromises();
+    expect(wrapper.text()).toContain(libelleCatalogue("journal.filtre_vide"));
+    resoudreDetail({ ok: true, valeur: ouverte });
+    await flushPromises();
+    expect(wrapper.text()).toContain(libelleCatalogue("journal.filtre_vide"));
+    expect(wrapper.text()).toContain(libelleCatalogue("filtre.periode"));
+    expect(wrapper.text()).not.toContain("Détail de l'entrée du jour.");
+    wrapper.unmount();
+  });
+
+  it("n'affiche pas un détail dont la lecture se termine après un filtre qui exclut l'entrée", async () => {
+    const ouverte = entree({ reference: "entree-1", detail: "Détail de l'entrée du jour." });
+    const autre = entree({
+      reference: "entree-2",
+      personne: "Auditeur Test Socle",
+      action: libelleCatalogue("journal.action.deconnexion"),
+      detail: "Autre entrée.",
+    });
+    let resoudreDetail: (valeur: { ok: true; valeur: EntreeJournal }) => void = () => undefined;
+    clientMock.lireJournal.mockResolvedValue({
+      ok: true,
+      valeur: journalAvec({ entrees: [ouverte, autre] }),
+    });
+    clientMock.lireEntree.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resoudreDetail = resolve;
+        }),
+    );
+    const wrapper = mount(Journal);
+    await flushPromises();
+    await wrapper.findAll("button.bouton.secondaire")[0]?.trigger("click");
+    await flushPromises();
+    clientMock.lireJournal.mockResolvedValue({
+      ok: true,
+      valeur: journalAvec({ entrees: [autre] }),
+    });
+    await wrapper.get("form").trigger("submit");
+    await flushPromises();
+    expect(wrapper.text()).toContain("Auditeur Test Socle");
+    resoudreDetail({ ok: true, valeur: ouverte });
+    await flushPromises();
+    expect(wrapper.text()).toContain("Auditeur Test Socle");
+    expect(wrapper.text()).not.toContain("Détail de l'entrée du jour.");
+    wrapper.unmount();
+  });
 });
