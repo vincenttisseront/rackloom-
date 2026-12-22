@@ -4,7 +4,7 @@ Incrément I01. Phase 1, cadrage. Aucun code. Niveau de preuve de ce texte : non
 
 Ce contrat est la seule interface entre zones. Il sert `prompts/10-I01-socle.md`, `docs/produit/` et `docs/architecture/`. Les 26 décisions de `docs/produit/questions.md` et la pile A1b restent validées. Elles ne sont pas reposées.
 
-Ce contrat s’aligne sur `docs/increments/I01/spec.md`. Au point de contrôle, l’orchestrateur tranche les questions encore ouvertes. En cas d’écart avec le cahier, le modèle, les droits ou l’architecture, ces documents prévalent.
+Ce contrat s’aligne sur `docs/increments/I01/spec.md`. Le point de contrôle a tranché les questions. En cas d’écart avec le cahier, le modèle, les droits ou l’architecture, ces documents prévalent.
 
 Vocabulaire de la constitution, partout. À l’écran : aucun code interne, aucun identifiant tronqué, aucun jargon de projet, aucun mot interdit (`job`, `déploiement` ou `serveur` pour le résultat livré, `changement` comme objet).
 
@@ -523,9 +523,9 @@ Les tests I01 ne déclarent réussi aucun critère I02. Un écran hors périmèt
 
 ---
 
-## 10. Questions bloquantes et réponses par défaut
+## 10. Questions tranchées au point de contrôle
 
-Ces réponses s’appliquent tant que l’orchestrateur ou Vincent ne les a pas tranchées.
+Ces réponses sont figées pour la phase 3.
 
 Alignées sur `docs/increments/I01/spec.md` Q-I01-1 à Q-I01-7.
 
@@ -536,7 +536,7 @@ Alignées sur `docs/increments/I01/spec.md` Q-I01-1 à Q-I01-7.
 5. **Q-I01-5 Jeux CA1 et CA5.** **Défaut :** CA1 à CA4 sur appliance neuve sans compte. Worktree préparé : administrateur, auditeur global, personne sans rôle, identités `*.demo.invalid`. Aucun projet Finance ni Paie.
 6. **Q-I01-6 Session.** **Défaut :** expiration après inactivité, politique serveur, non recopiée dans l’interface. Durée par défaut : 30 minutes d’inactivité.
 7. **Q-I01-7 Journal des lectures.** **Défaut :** la consultation du journal n’ajoute pas d’entrée. Les écritures et les refus d’écriture y entrent.
-8. **Bandeau avant connexion.** La spec dit « toute personne connectée ». Le prompt et l’architecture disent « visible en permanence ». **Défaut :** bandeau sur tous les écrans, y compris la connexion, dès que le mode est actif.
+8. **Bandeau avant connexion.** **Retenu :** bandeau sur tous les écrans, y compris la connexion, dès que le mode est actif.
 
 ---
 

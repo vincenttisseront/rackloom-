@@ -85,7 +85,7 @@ Chaque étape est vue par la personne. Chaque écran dit qui doit agir et quelle
 ### 2.5 Mode démonstration, dans le même parcours si l’administrateur l’active
 
 21. L’administrateur active le mode démonstration, avec une preuve d’identité récente.
-22. Un marquage permanent est visible sur tous les écrans, pour toute personne connectée, tant que le mode est actif. Le marquage dit que le mode démonstration est actif.
+22. Un marquage permanent est visible sur tous les écrans, y compris la connexion, tant que le mode est actif. Le marquage dit que le mode démonstration est actif.
 23. Seul ce que la démonstration produit est « Simulé ». En I01, aucune lecture d’inventaire ni aucune mise en service n’a lieu. « Premiers pas » continue de lister les manques. Une étape simulée, si elle apparaissait, resterait « Simulé » et ne clorait rien.
 24. L’administrateur désactive le mode. Le marquage disparaît. L’activation et la désactivation entrent au journal, sans secret.
 25. Qui doit agir : l’administrateur. Action suivante : lire « Premiers pas », ou poursuivre les comptes.
@@ -256,7 +256,7 @@ Pour chaque cas : message lisible, qui doit agir, action suivante. Aucun message
 
 **R22.** Chaque écran de I01 dit qui doit agir et quelle est l’action suivante, tels que le serveur les calcule.
 
-**R23.** Le mode démonstration est activable et désactivable seulement par l’administrateur de plateforme, avec preuve d’identité récente. Tant qu’il est actif, un marquage permanent est visible pour toute personne connectée.
+**R23.** Le mode démonstration est activable et désactivable seulement par l’administrateur de plateforme, avec preuve d’identité récente. Tant qu’il est actif, un marquage permanent est visible sur tous les écrans, y compris la connexion.
 
 **R24.** Seul ce que la démonstration produit est « Simulé ». En I01, le mode ne rend aucune intégration opérationnelle et ne crée aucun projet. « Premiers pas » ne mélange pas démonstration et réel.
 
@@ -334,7 +334,7 @@ Niveaux d’intégration déjà au catalogue, même si I01 n’en atteint aucun 
 | État | Libellé visible | Qui doit agir | Action suivante |
 |---|---|---|---|
 | Mode inactif | Aucun marquage de démonstration | L’administrateur, s’il veut exercer le mode | Activer le mode démonstration |
-| Mode actif | Mode démonstration actif (marquage permanent) | Toute personne : lire le marquage. L’administrateur : peut désactiver | Lire le marquage ; ne pas prendre le simulé pour du réel |
+| Mode actif | Mode démonstration actif (marquage permanent, y compris avant connexion) | Toute personne : lire le marquage. L’administrateur : peut désactiver | Lire le marquage ; ne pas prendre le simulé pour du réel |
 | Objet produit par la démonstration | Simulé | Personne pour une correction réelle | Lire le niveau de preuve |
 
 ### 5.6 Journal
@@ -382,7 +382,7 @@ Les droits sont ceux de `docs/produit/droits.md`, restreints à ce que I01 rend 
 | Lire le journal de plateforme | — | L | L | — |
 | Modifier ou effacer le journal | — | R | R | — |
 | Activer ou désactiver le mode démonstration | — | R | A, avec preuve d’identité récente | R |
-| Voir le marquage du mode démonstration | L, une fois connectée | L | L | L |
+| Voir le marquage du mode démonstration | L, y compris avant connexion | L | L | L |
 | Voir une donnée de projet | — | — | — (aucun projet en I01) | — |
 | SSO, annuaire | non disponible | non disponible | non disponible | non disponible |
 
@@ -484,7 +484,7 @@ Ces critères ne remplacent pas CA1 à CA5. Ils ferment les règles d’honnête
 
 **CA6.** Une personne sans rôle, après connexion, voit pourquoi elle ne voit rien et à qui s’adresser. Elle ne voit ni comptes, ni journal, ni donnée de projet.
 
-**CA7.** Mode démonstration actif : le marquage permanent est visible sur « Premiers pas », les comptes et le journal. « Premiers pas » ne dit pas « prête ». Aucun objet réel n’est marqué « Simulé » du seul fait du bandeau.
+**CA7.** Mode démonstration actif : le marquage permanent est visible sur la connexion, « Premiers pas », les comptes et le journal. « Premiers pas » ne dit pas « prête ». Aucun objet réel n’est marqué « Simulé » du seul fait du bandeau.
 
 **CA8.** Attribuer ou retirer un rôle sans preuve d’identité récente : le rôle affiché ne change pas. Le refus est lisible.
 
@@ -539,9 +539,9 @@ Un test de démonstration ne déclare aucune de ces preuves réelles comme labor
 
 ---
 
-## 10. Questions bloquantes, avec réponse par défaut
+## 10. Questions tranchées au point de contrôle
 
-Ces questions attendent l’arbitrage de l’orchestrateur au point de contrôle. Tant qu’elles ne sont pas tranchées, les réponses par défaut s’appliquent. Aucune ne donne la main à l’IA, ni n’ajoute de double validation, ni ne choisit de technologie.
+L’orchestrateur a tranché ces questions. Aucune ne donne la main à l’IA, ni n’ajoute de double validation, ni ne choisit de technologie hors A1b.
 
 ### Q-I01-1. Preuve d’identité à l’amorçage
 
@@ -577,13 +577,19 @@ Le worktree préparé contient-il déjà un administrateur, alors que CA1 part d
 
 Quand une session expire-t-elle ?
 
-**Réponse par défaut.** La session expire après une période d’inactivité. L’écran dit que la session a expiré et demande de se reconnecter. La durée chiffrée est une politique serveur, affichée nulle part comme un code. Elle n’est pas recopiée dans l’interface.
+**Réponse retenue.** La session expire après 30 minutes d’inactivité. L’écran dit que la session a expiré et demande de se reconnecter. La durée est une politique serveur, affichée nulle part comme un code. Elle n’est pas recopiée dans l’interface.
 
 ### Q-I01-7. Journal des lectures
 
 La consultation du journal entre-t-elle elle-même au journal ?
 
-**Réponse par défaut.** Non en I01. Les écritures et les refus d’écriture y entrent. La lecture du journal par l’auditeur n’ajoute pas une entrée à chaque filtre. Cette réponse pourra être revue plus tard sans changer l’ajout seul.
+**Réponse retenue.** Non en I01. Les écritures et les refus d’écriture y entrent. La lecture du journal par l’auditeur n’ajoute pas une entrée à chaque filtre. Cette réponse pourra être revue plus tard sans changer l’ajout seul.
+
+### Q-I01-8. Bandeau avant connexion
+
+Le bandeau de démonstration est-il visible avant connexion ?
+
+**Réponse retenue.** Oui. Dès que le mode est actif, le bandeau est visible sur tous les écrans, y compris la connexion.
 
 ---
 
