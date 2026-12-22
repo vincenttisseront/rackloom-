@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { MagasinFige } from "../echange/fige/magasin";
 import { contientCodeInterne } from "../echange/affichage";
 import { catalogueDisponible, lireCatalogue, valeursCatalogue } from "./lire-catalogue";
+import { cheminDepuisEcran, ecranDepuisChemin } from "../echange/navigation";
 
 function textes(valeur: unknown, acc: string[] = []): string[] {
   if (typeof valeur === "string") acc.push(valeur);
@@ -101,6 +102,14 @@ describe("réponses figées I01", () => {
     expect(session.libelle).toContain("administrateur de plateforme");
     const journal = magasin.lireJournal({});
     expect("motif" in journal).toBe(true);
+  });
+
+  it("lit le chemin demandé pour ouvrir l'écran correspondant", () => {
+    expect(ecranDepuisChemin("/comptes")).toBe("comptes");
+    expect(ecranDepuisChemin("/journal")).toBe("journal");
+    expect(ecranDepuisChemin("/")).toBeUndefined();
+    expect(cheminDepuisEcran("comptes")).toBe("/comptes");
+    expect(cheminDepuisEcran("journal")).toBe("/journal");
   });
 
   it("lit le catalogue serveur lorsqu'il est publié", () => {

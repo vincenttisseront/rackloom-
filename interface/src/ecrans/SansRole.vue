@@ -24,9 +24,11 @@ onMounted(async () => {
     ...resultat.valeur,
     libelle: resultat.valeur.libelle,
   };
-  if (resultat.valeur.bandeau) {
-    emit("bandeau", resultat.valeur.bandeau.visible, resultat.valeur.bandeau.libelle);
-  }
+  emit(
+    "bandeau",
+    Boolean(resultat.valeur.bandeau?.visible),
+    resultat.valeur.bandeau?.libelle ?? "",
+  );
 });
 </script>
 

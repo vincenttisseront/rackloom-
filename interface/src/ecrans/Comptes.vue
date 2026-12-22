@@ -46,9 +46,11 @@ async function charger(): Promise<void> {
   if (!roleChoisi.value && resultat.valeur.roles_attribuables?.[0]) {
     roleChoisi.value = resultat.valeur.roles_attribuables[0].identifiant;
   }
-  if (resultat.valeur.bandeau) {
-    emit("bandeau", resultat.valeur.bandeau.visible, resultat.valeur.bandeau.libelle);
-  }
+  emit(
+    "bandeau",
+    Boolean(resultat.valeur.bandeau?.visible),
+    resultat.valeur.bandeau?.libelle ?? "",
+  );
 }
 
 async function ouvrir(compte: CompteVisible): Promise<void> {

@@ -100,6 +100,7 @@ async function appelServeur<T>(
     credentials: "include",
     headers: entetes,
     body: options.corps !== undefined ? JSON.stringify(options.corps) : null,
+    keepalive: operation.methode !== "GET",
   });
   const texte = await reponse.text();
   const json = texte ? (JSON.parse(texte) as unknown) : {};

@@ -26,9 +26,11 @@ async function charger(): Promise<void> {
   }
   erreur.value = null;
   objet.value = resultat.valeur;
-  if (resultat.valeur.bandeau) {
-    emit("bandeau", resultat.valeur.bandeau.visible, resultat.valeur.bandeau.libelle);
-  }
+  emit(
+    "bandeau",
+    Boolean(resultat.valeur.bandeau?.visible),
+    resultat.valeur.bandeau?.libelle ?? "",
+  );
 }
 
 function choisir(action: ActionOfferte): void {

@@ -1,9 +1,14 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref } from "vue";
 import { client } from "./echange/client";
-import type { ActionOfferte, ErreurLisible, ReponseAccueil, ReponseSession } from "./echange/types";
+import type { ActionOfferte, Bandeau as BandeauVisible, ErreurLisible, ReponseAccueil, ReponseSession } from "./echange/types";
 import { cleAction } from "./echange/actions";
-import { ecranDepuisAction, ecranDepuisDestination } from "./echange/navigation";
+import {
+  cheminDepuisEcran,
+  ecranDepuisAction,
+  ecranDepuisChemin,
+  ecranDepuisDestination,
+} from "./echange/navigation";
 import Bandeau from "./composants/Bandeau.vue";
 import PanneauErreur from "./composants/PanneauErreur.vue";
 import EcranEntree from "./ecrans/EcranEntree.vue";
@@ -20,20 +25,50 @@ const erreur = ref<ErreurLisible | null>(null);
 const bandeau = ref<{ visible: boolean; libelle: string } | null>(null);
 const preuveDemo = ref("");
 const actionDemo = ref<ActionOfferte | null>(null);
+const generationEcran = ref(0);
 
-function majBandeau(visible: boolean, libelle: string): void {
-  bandeau.value = visible ? { visible, libelle } : null;
+const montrerSansRole = computed(
+  () =>
+    Boolean(session.value) &&
+    (ecran.value === "sans-role" || session.value?.destination === "sans-role"),
+);
+
+function appliquerBandeau(source: BandeauVisible | null | undefined): void {
+  bandeau.value = source?.visible ? { visible: true, libelle: source.libelle } : null;
 }
 
-function appliquerSession(valeur: ReponseSession, destination?: string): void {
+function majBandeau(visible: boolean, libelle: string): void {
+  appliquerBandeau(visible ? { visible, libelle } : null);
+}
+
+function poserChemin(ecranCible: string): void {
+  const chemin = cheminDepuisEcran(ecranCible);
+  if (window.location.pathname !== chemin) {
+    window.history.pushState({}, "", chemin);
+  }
+}
+
+function appliquerEcranSession(destination?: string): void {
+  if (!session.value) return;
+  const demande = ecranDepuisChemin(window.location.pathname);
+  ecran.value = demande ?? ecranDepuisDestination(destination || session.value.destination, session.value.etat);
+}
+
+function appliquerSession(
+  valeur: ReponseSession,
+  destination?: string,
+  honorerChemin = false,
+): void {
   session.value = valeur;
-  if (valeur.bandeau) bandeau.value = valeur.bandeau;
-  ecran.value = ecranDepuisDestination(destination || valeur.destination, valeur.etat);
+  appliquerBandeau(valeur.bandeau);
+  if (honorerChemin) appliquerEcranSession(destination);
+  else ecran.value = ecranDepuisDestination(destination || valeur.destination, valeur.etat);
+  generationEcran.value += 1;
 }
 
 function appliquerAccueil(valeur: ReponseAccueil): void {
   accueil.value = valeur;
-  if (valeur.bandeau) bandeau.value = valeur.bandeau;
+  appliquerBandeau(valeur.bandeau);
   const destination = ecranDepuisDestination(valeur.destination, valeur.etat);
   session.value = null;
   ecran.value = destination === "amorcage" ? "amorcage" : "connexion";
@@ -53,8 +88,7 @@ async function chargerSession(): Promise<void> {
   const resultat = await client.lireSession();
   if (!resultat.ok) {
     session.value = null;
-    if (!accueil.value) await chargerAccueil();
-    else ecran.value = accueil.value.etat === "non_amorcee" ? "amorcage" : "connexion";
+    await chargerAccueil();
     return;
   }
   erreur.value = null;
@@ -62,10 +96,18 @@ async function chargerSession(): Promise<void> {
 }
 
 async function demarrer(): Promise<void> {
-  const sessionLue = await client.lireSession();
-  if (sessionLue.ok) {
-    appliquerSession(sessionLue.valeur);
-    return;
+  const essais = ecranDepuisChemin(window.location.pathname) ? 8 : 1;
+  for (let essai = 0; essai < essais; essai += 1) {
+    const sessionLue = await client.lireSession();
+    if (sessionLue.ok) {
+      appliquerSession(sessionLue.valeur, undefined, true);
+      return;
+    }
+    if (essai < essais - 1) {
+      await new Promise((resolve) => {
+        window.setTimeout(resolve, 50);
+      });
+    }
   }
   await chargerAccueil();
 }
@@ -83,7 +125,7 @@ async function apresConnexion(destination: string): Promise<void> {
     return;
   }
   erreur.value = null;
-  appliquerSession(sessionLue.valeur, destination);
+  appliquerSession(sessionLue.valeur, destination, true);
 }
 
 async function traiterAction(action: ActionOfferte): Promise<void> {
@@ -95,6 +137,7 @@ async function traiterAction(action: ActionOfferte): Promise<void> {
     }
     erreur.value = null;
     appliquerAccueil(resultat.valeur);
+    poserChemin("connexion");
     return;
   }
   if (cleAction(action) === "activer_demonstration" || cleAction(action) === "desactiver_demonstration") {
@@ -102,7 +145,7 @@ async function traiterAction(action: ActionOfferte): Promise<void> {
     return;
   }
   const cible = action.destination ?? ecranDepuisAction(cleAction(action));
-  if (cible) ecran.value = ecranDepuisDestination(cible);
+  if (cible) naviguer(ecranDepuisDestination(cible));
 }
 
 async function confirmerDemo(): Promise<void> {
@@ -123,11 +166,22 @@ async function confirmerDemo(): Promise<void> {
 }
 
 function naviguer(destination: string): void {
-  ecran.value = destination;
+  const cible = ecranDepuisDestination(destination);
+  ecran.value = cible;
+  poserChemin(cible);
+}
+
+function surRetourHistorique(): void {
+  if (session.value) appliquerEcranSession();
 }
 
 onMounted(() => {
+  window.addEventListener("popstate", surRetourHistorique);
   void demarrer();
+});
+
+onUnmounted(() => {
+  window.removeEventListener("popstate", surRetourHistorique);
 });
 </script>
 
@@ -163,26 +217,41 @@ onMounted(() => {
       />
       <PremiersPas
         v-else-if="ecran === 'premiers-pas'"
+        :key="generationEcran"
         @naviguer="naviguer"
         @action="traiterAction"
         @bandeau="majBandeau"
       />
       <Comptes
         v-else-if="ecran === 'comptes'"
+        :key="generationEcran"
         @naviguer="naviguer"
         @action="traiterAction"
         @bandeau="majBandeau"
       />
       <Journal
         v-else-if="ecran === 'journal'"
+        :key="generationEcran"
         @naviguer="naviguer"
         @action="traiterAction"
         @bandeau="majBandeau"
       />
-      <SansRole v-else-if="ecran === 'sans-role'" @action="traiterAction" @bandeau="majBandeau" />
+      <SansRole
+        v-else-if="montrerSansRole && ecran === 'sans-role'"
+        :key="generationEcran"
+        @action="traiterAction"
+        @bandeau="majBandeau"
+      />
       <Projets
         v-else-if="ecran === 'projets'"
+        :key="generationEcran"
         @naviguer="naviguer"
+        @action="traiterAction"
+        @bandeau="majBandeau"
+      />
+      <SansRole
+        v-if="montrerSansRole && ecran !== 'sans-role'"
+        :key="`sans-role-${generationEcran}`"
         @action="traiterAction"
         @bandeau="majBandeau"
       />

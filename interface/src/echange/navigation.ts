@@ -20,3 +20,25 @@ export function ecranDepuisAction(cle: string): string | undefined {
   if (cle === "voir_detail") return "journal";
   return undefined;
 }
+
+const ECRANS_CHEMIN: Record<string, string> = {
+  "/premiers-pas": "premiers-pas",
+  "/comptes": "comptes",
+  "/journal": "journal",
+  "/sans-role": "sans-role",
+  "/projets": "projets",
+};
+
+export function ecranDepuisChemin(chemin: string): string | undefined {
+  const normalise = chemin.replace(/\/+$/, "") || "/";
+  return ECRANS_CHEMIN[normalise];
+}
+
+export function cheminDepuisEcran(ecran: string): string {
+  if (ecran === "premiers-pas") return "/premiers-pas";
+  if (ecran === "comptes") return "/comptes";
+  if (ecran === "journal") return "/journal";
+  if (ecran === "sans-role") return "/sans-role";
+  if (ecran === "projets") return "/projets";
+  return "/";
+}
