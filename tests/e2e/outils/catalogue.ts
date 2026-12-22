@@ -112,13 +112,25 @@ export function chargerCatalogue(): CatalogueLibelles {
   return catalogue;
 }
 
+function variantesPonctuation(texte: string): string[] {
+  const sansPoint = texte.endsWith(".") ? texte.slice(0, -1) : texte;
+  const avecPoint = `${sansPoint}.`;
+  return [texte, avecPoint, sansPoint];
+}
+
 export function libelleDuCatalogue(texteSpec: string): string {
   const catalogue = chargerCatalogue();
   if (catalogue.parCle.has(texteSpec)) {
     return catalogue.parCle.get(texteSpec) as string;
   }
-  if (catalogue.valeurs.has(texteSpec)) {
-    return texteSpec;
+  const candidats = variantesPonctuation(texteSpec);
+  const avecPoint = candidats.find((candidat) => candidat.endsWith(".") && catalogue.valeurs.has(candidat));
+  if (avecPoint) {
+    return avecPoint;
+  }
+  const exact = candidats.find((candidat) => catalogue.valeurs.has(candidat));
+  if (exact) {
+    return exact;
   }
   throw new Error(
     `Libellé absent du catalogue serveur : « ${texteSpec} ». Un libellé absent du catalogue fait échouer le test.`,

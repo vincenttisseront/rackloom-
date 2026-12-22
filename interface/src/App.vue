@@ -6,8 +6,7 @@ import { cleAction } from "./echange/actions";
 import { ecranDepuisAction, ecranDepuisDestination } from "./echange/navigation";
 import Bandeau from "./composants/Bandeau.vue";
 import PanneauErreur from "./composants/PanneauErreur.vue";
-import Amorcage from "./ecrans/Amorcage.vue";
-import Connexion from "./ecrans/Connexion.vue";
+import EcranEntree from "./ecrans/EcranEntree.vue";
 import PremiersPas from "./ecrans/PremiersPas.vue";
 import Comptes from "./ecrans/Comptes.vue";
 import Journal from "./ecrans/Journal.vue";
@@ -26,6 +25,20 @@ function majBandeau(visible: boolean, libelle: string): void {
   bandeau.value = visible ? { visible, libelle } : null;
 }
 
+function appliquerSession(valeur: ReponseSession, destination?: string): void {
+  session.value = valeur;
+  if (valeur.bandeau) bandeau.value = valeur.bandeau;
+  ecran.value = ecranDepuisDestination(destination || valeur.destination, valeur.etat);
+}
+
+function appliquerAccueil(valeur: ReponseAccueil): void {
+  accueil.value = valeur;
+  if (valeur.bandeau) bandeau.value = valeur.bandeau;
+  const destination = ecranDepuisDestination(valeur.destination, valeur.etat);
+  session.value = null;
+  ecran.value = destination === "amorcage" ? "amorcage" : "connexion";
+}
+
 async function chargerAccueil(): Promise<void> {
   const resultat = await client.lireAccueil();
   if (!resultat.ok) {
@@ -33,46 +46,55 @@ async function chargerAccueil(): Promise<void> {
     return;
   }
   erreur.value = null;
-  accueil.value = resultat.valeur;
-  if (resultat.valeur.bandeau) bandeau.value = resultat.valeur.bandeau;
-  const destination = ecranDepuisDestination(resultat.valeur.destination, resultat.valeur.etat);
-  if (destination === "amorcage") {
-    session.value = null;
-    ecran.value = "amorcage";
-    return;
-  }
-  await chargerSession();
+  appliquerAccueil(resultat.valeur);
 }
 
 async function chargerSession(): Promise<void> {
   const resultat = await client.lireSession();
   if (!resultat.ok) {
     session.value = null;
-    ecran.value = accueil.value?.etat === "non_amorcee" ? "amorcage" : "connexion";
+    if (!accueil.value) await chargerAccueil();
+    else ecran.value = accueil.value.etat === "non_amorcee" ? "amorcage" : "connexion";
     return;
   }
-  session.value = resultat.valeur;
-  if (resultat.valeur.bandeau) bandeau.value = resultat.valeur.bandeau;
-  ecran.value = ecranDepuisDestination(resultat.valeur.destination, resultat.valeur.etat);
+  erreur.value = null;
+  appliquerSession(resultat.valeur);
+}
+
+async function demarrer(): Promise<void> {
+  const sessionLue = await client.lireSession();
+  if (sessionLue.ok) {
+    appliquerSession(sessionLue.valeur);
+    return;
+  }
+  await chargerAccueil();
+}
+
+async function apresAmorcage(): Promise<void> {
+  await chargerAccueil();
 }
 
 async function apresConnexion(destination: string): Promise<void> {
   const sessionLue = await client.lireSession();
   if (sessionLue.ok === false) {
-    await chargerAccueil();
-    if (destination) ecran.value = ecranDepuisDestination(destination);
+    erreur.value = sessionLue.erreur;
+    if (!accueil.value) await chargerAccueil();
+    ecran.value = "connexion";
     return;
   }
-  session.value = sessionLue.valeur;
-  if (sessionLue.valeur.bandeau) bandeau.value = sessionLue.valeur.bandeau;
-  ecran.value = ecranDepuisDestination(destination || sessionLue.valeur.destination, sessionLue.valeur.etat);
+  erreur.value = null;
+  appliquerSession(sessionLue.valeur, destination);
 }
 
 async function traiterAction(action: ActionOfferte): Promise<void> {
   if (cleAction(action) === "se_deconnecter") {
-    await client.seDeconnecter();
-    session.value = null;
-    await chargerAccueil();
+    const resultat = await client.seDeconnecter();
+    if (!resultat.ok) {
+      erreur.value = resultat.erreur;
+      return;
+    }
+    erreur.value = null;
+    appliquerAccueil(resultat.valeur);
     return;
   }
   if (cleAction(action) === "activer_demonstration" || cleAction(action) === "desactiver_demonstration") {
@@ -105,7 +127,7 @@ function naviguer(destination: string): void {
 }
 
 onMounted(() => {
-  void chargerAccueil();
+  void demarrer();
 });
 </script>
 
@@ -113,7 +135,7 @@ onMounted(() => {
   <div class="coquille">
     <Bandeau :bandeau="bandeau" />
     <header class="entete">
-      <p class="marque">{{ accueil?.identite_lisible ?? session?.identite_lisible }}</p>
+      <p class="marque">{{ session?.identite_lisible ?? accueil?.identite_lisible }}</p>
       <nav v-if="session" class="nav">
         <button
           v-for="item in session.navigation ?? session.actions_offertes ?? []"
@@ -133,8 +155,12 @@ onMounted(() => {
     </header>
     <main class="page">
       <PanneauErreur :erreur="erreur" />
-      <Amorcage v-if="ecran === 'amorcage' && accueil" :accueil="accueil" @suivant="apresConnexion" />
-      <Connexion v-else-if="ecran === 'connexion' && accueil" :accueil="accueil" @suivant="apresConnexion" />
+      <EcranEntree
+        v-if="(ecran === 'amorcage' || ecran === 'connexion') && accueil"
+        :accueil="accueil"
+        @amorcage="apresAmorcage"
+        @connexion="apresConnexion"
+      />
       <PremiersPas
         v-else-if="ecran === 'premiers-pas'"
         @naviguer="naviguer"

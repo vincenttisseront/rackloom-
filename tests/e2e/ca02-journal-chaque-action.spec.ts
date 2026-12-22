@@ -73,7 +73,7 @@ test("CA2 — chaque action de l'incrément produit une entrée de journal lisib
   );
 
   await seDeconnecter(page);
-  await seConnecter(page, personnes.premier_administrateur.identifiant, "secret-incorrect-i01");
+  await seConnecter(page, personnes.premier_administrateur.identifiant, "secret-incorrect-essai");
   await expect(page.getByText(libelleDuCatalogue("La connexion a échoué")).first()).toBeVisible();
   await seConnecter(page, personnes.premier_administrateur.identifiant, secretAdmin);
   await verifierEntree(
@@ -132,7 +132,7 @@ test("CA2 — chaque action de l'incrément produit une entrée de journal lisib
   await ouvrirFicheCompte(page, personnes.auditeur_global.nom_affiche);
   await page.getByRole("button", { name: libelleDuCatalogue("Attribuer un rôle") }).click();
   await page.getByText(libelleDuCatalogue("Auditeur"), { exact: true }).first().click();
-  await page.getByLabel(/secret/i).first().fill("preuve-refusee-i01");
+  await page.getByLabel(/secret/i).first().fill("preuve-refusee-essai");
   await page.getByRole("button", { name: libelleDuCatalogue("Confirmer votre identité") }).click();
   await expect(page.getByText(libelleDuCatalogue("Sans rôle")).first()).toBeVisible();
   await expect(page.getByText(/preuve/i).first()).toBeVisible();

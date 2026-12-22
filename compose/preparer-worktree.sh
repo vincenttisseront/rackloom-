@@ -14,7 +14,8 @@ if [[ ! -d serveur || ! -d interface || ! -d integrations || ! -d tests/e2e ]]; 
   exit 0
 fi
 
-export PATH="${HOME}/.local/bin:${PATH}"
+export PATH="${HOME}/.nvm/versions/node/v22.23.4/bin:${HOME}/.local/bin:/usr/local/bin:/usr/bin:${PATH}"
+unset npm_config_prefix || true
 
 ETAT="$RACINE/.rackloom-worktree"
 mkdir -p "$ETAT" "$RACINE/tests/jeux/.local" "$RACINE/integrations/.donnees"
@@ -151,17 +152,30 @@ docker_cmd compose -f "$RACINE/compose/compose.yaml" --env-file "$RACINE/.env" e
   || docker_cmd compose -f "$RACINE/compose/compose.yaml" --env-file "$RACINE/.env" exec -T postgres \
     psql -U rackloom -d postgres -v ON_ERROR_STOP=1 -c "CREATE DATABASE ${PG_DB}_test OWNER rackloom;"
 
+installer_python() {
+  local projet="$1"
+  if [[ ! -x "$projet/.venv/bin/python" ]]; then
+    if command -v uv >/dev/null 2>&1; then
+      uv venv --python 3.12 "$projet/.venv"
+    else
+      python3 -m venv "$projet/.venv"
+    fi
+  fi
+  if command -v uv >/dev/null 2>&1; then
+    uv pip install --python "$projet/.venv/bin/python" -e "$projet[dev]"
+  elif "$projet/.venv/bin/python" -m pip --version >/dev/null 2>&1; then
+    "$projet/.venv/bin/python" -m pip install -q -e "$projet[dev]"
+  else
+    echo "Les dépendances Python de ${projet} ne peuvent pas être installées." >&2
+    exit 1
+  fi
+}
+
 echo "Installation des dépendances du serveur."
-if [[ ! -x "$RACINE/serveur/.venv/bin/python" ]]; then
-  python3 -m venv "$RACINE/serveur/.venv"
-fi
-"$RACINE/serveur/.venv/bin/pip" install -q -e "$RACINE/serveur[dev]"
+installer_python "$RACINE/serveur"
 
 echo "Installation des dépendances des intégrations."
-if [[ ! -x "$RACINE/integrations/.venv/bin/python" ]]; then
-  python3 -m venv "$RACINE/integrations/.venv"
-fi
-"$RACINE/integrations/.venv/bin/pip" install -q -e "$RACINE/integrations[dev]"
+installer_python "$RACINE/integrations"
 
 echo "Installation des dépendances de l'interface."
 (cd "$RACINE/interface" && pnpm install --frozen-lockfile)

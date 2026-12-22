@@ -58,7 +58,7 @@ test("CA3 — aucun code interne n'est visible à l'écran", async ({ page }) =>
   );
   await controlerEcran(page, secretsListe);
 
-  await seConnecter(page, "inconnu.i01@rackloom.demo.invalid", "mauvais-secret-i01");
+  await seConnecter(page, "inconnu.socle@rackloom.demo.invalid", "mauvais-secret-essai");
   await expect(page.getByText(libelleDuCatalogue("La connexion a échoué")).first()).toBeVisible();
   await controlerEcran(page, secretsListe);
 

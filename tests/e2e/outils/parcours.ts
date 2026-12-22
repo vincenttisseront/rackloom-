@@ -67,7 +67,9 @@ export async function seConnecter(page: Page, identifiant: string, secret: strin
 
 export async function seDeconnecter(page: Page): Promise<void> {
   await cliquerAction(page, "Se déconnecter");
+  await expect(page.getByRole("button", { name: libelleDuCatalogue("Se connecter") })).toBeVisible();
   await expect(page.getByText(libelleDuCatalogue("Connexion")).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: libelleDuCatalogue("Se déconnecter") })).toHaveCount(0);
 }
 
 export async function confirmerIdentite(page: Page, secret: string): Promise<void> {
@@ -213,7 +215,7 @@ export async function desactiverDemonstration(page: Page, secretAdmin: string): 
 export async function filtrerJournalSansResultat(page: Page): Promise<void> {
   const champPersonne = page.getByLabel(/personne/i);
   if ((await champPersonne.count()) > 0) {
-    await champPersonne.first().fill("Personne Inexistante I01");
+    await champPersonne.first().fill("Personne Inexistante Socle");
   }
   const appliquer = page.getByRole("button", { name: /filtrer|appliquer/i });
   if ((await appliquer.count()) > 0) {

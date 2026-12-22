@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { reactive, ref } from "vue";
+import { computed, reactive, ref } from "vue";
 import { client } from "../echange/client";
 import type { ActionOfferte, CapaciteIndisponible, ChampSaisie, ErreurLisible, ReponseAccueil } from "../echange/types";
 import { cleAction } from "../echange/actions";
@@ -14,7 +14,7 @@ const emit = defineEmits<{ suivant: [destination: string] }>();
 
 const modele = reactive<Record<string, string>>({ identifiant: "", secret: "" });
 const erreur = ref<ErreurLisible | null>(null);
-const champs = (props.accueil.champs ?? []) as ChampSaisie[];
+const champs = computed(() => (props.accueil.champs ?? []) as ChampSaisie[]);
 
 async function soumettre(): Promise<void> {
   erreur.value = null;

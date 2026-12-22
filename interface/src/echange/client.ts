@@ -93,7 +93,7 @@ async function appelServeur<T>(
   }
   const entetes: Record<string, string> = { Accept: "application/json" };
   if (options.corps !== undefined) entetes["Content-Type"] = "application/json";
-  const csrf = jetonCsrf || lireCookie("rackloom_csrf") || "";
+  const csrf = lireCookie("rackloom_csrf") || jetonCsrf || "";
   if (csrf && operation.methode !== "GET") entetes["x-jeton-csrf"] = csrf;
   const reponse = await fetch(chemin, {
     method: operation.methode,
