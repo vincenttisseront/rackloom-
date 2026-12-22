@@ -543,3 +543,52 @@ Alignées sur `docs/increments/I01/spec.md` Q-I01-1 à Q-I01-7.
 ## 11. Preuve
 
 Cadrage seul. Aucun écran, aucune règle serveur, aucun test, aucune préparation de worktree I01 n’a été exercé. Niveau de preuve : non vérifié.
+
+---
+
+## 12. Correction des deux constats majeurs de la recette `62fbd0c`
+
+Cette section est l’interface entre zones pour la dernière correction I01. Elle ne livre ni projet, ni brouillon, ni attribution de ressources. I02 n’est pas commencé. Aucune nouvelle fonctionnalité hors de ces deux corrections.
+
+### 12.1 Libellé de date selon le niveau de preuve
+
+Le libellé vient du catalogue serveur. L’interface l’affiche tel quel. Elle ne compose ni « vérifié le », ni « Relevé le », ni « Simulé le ».
+
+| Niveau de preuve | Libellé de date |
+|---|---|
+| réel vérifié | Vérifié le … |
+| réel non vérifié | Relevé le … (non vérifié) |
+| simulé | Simulé le … |
+
+« Vérifié le » est réservé à une vérification réelle. Une lecture I01 de Premiers pas reste « réel non vérifié » : elle s’affiche « Relevé le … (non vérifié) ». Une étape non vérifiée n’est jamais dite faite.
+
+Un test serveur et un test d’écran existent pour chacun des trois niveaux. Ils couvrent Premiers pas et tout autre endroit I01 où une date de vérification s’affiche. Playwright affirme le libellé réellement visible sur Premiers pas. En I01, ce libellé visible est celui du réel non vérifié. Les deux autres niveaux sont exercés par les tests serveur et d’écran, sans présenter une lecture I01 comme vérifiée.
+
+### 12.2 Qui doit agir et action suivante
+
+Le contrat sépare deux champs, déjà nommés :
+
+- `qui_doit_agir` : la personne ou le rôle qui doit agir ;
+- `action_suivante` : l’action, un verbe ou une phrase d’action.
+
+Un libellé de rôle n’est jamais renvoyé ni affiché comme `action_suivante`. « Référent », « Opérateur », « Approbateur », « Auditeur », « Administrateur de plateforme » restent des rôles ou des acteurs, jamais une action.
+
+`destination` reste une clé de navigation. Pour un membre de projet, cette clé est `role_projet`. Elle n’est pas un libellé d’écran et n’est pas l’action suivante.
+
+Trois cas, calculés par le serveur :
+
+| Cas | `qui_doit_agir` | `action_suivante` | Affichage |
+|---|---|---|---|
+| Le membre a quelque chose à faire | Le membre | L’action à faire, par exemple « Compléter le brouillon » | L’action à faire |
+| Quelqu’un d’autre doit agir | Le nom et le rôle de cette personne, par exemple « Marie Durand (référente) » | Ce qu’elle doit faire, par exemple « attribuer les ressources » | « En attente de Marie Durand (référente) : attribuer les ressources » |
+| Rien à faire | Le membre, ou personne d’autre | Aucune action attendue de votre part | « Aucune action attendue de votre part ». Jamais un écran vide. |
+
+Le texte d’attente, s’il est renvoyé, est un champ d’affichage déjà calculé par le serveur. L’interface ne le compose pas à partir d’un rôle.
+
+En I01, aucun projet n’existe. Le membre de projet de l’appliance de test n’a alors rien à faire : l’écran d’arrivée dit « Aucune action attendue de votre part ». Les deux autres cas sont exercés par une fixture de test, acceptable pour I01. Ils seront vérifiés en réel avec I02 et les incréments suivants. La fixture n’utilise ni Finance, ni Paie, ni secret réel. Identités en `*.demo.invalid`.
+
+Un parcours Playwright ouvre l’écran du membre de projet dans les trois cas et vérifie le texte affiché jusqu’au résultat final.
+
+### 12.3 Hors de cette correction
+
+Les constats mineurs de la recette `62fbd0c` ne sont pas corrigés ici. Ils sont inscrits dans `docs/increments/I01/reserves.md`.
