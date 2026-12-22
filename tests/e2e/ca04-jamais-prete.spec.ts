@@ -12,6 +12,7 @@ import {
   ouvrirComptes,
   ouvrirFicheCompte,
   ouvrirJournal,
+  ouvrirPremiersPas,
   seConnecter,
   seDeconnecter,
 } from "./outils/parcours.ts";
@@ -58,7 +59,7 @@ test("CA4 — sans projet, aucun écran ne dit « prête »", async ({ page }) =
 
   await parcourirEtInterdirePrete(page, [
     async () => {
-      await expect(page.getByText(libelleDuCatalogue("Premiers pas")).first()).toBeVisible();
+      await expect(page.getByText(libelleDuCatalogue("Connecter vCenter")).first()).toBeVisible();
     },
     async () => {
       await ouvrirComptes(page);
@@ -89,7 +90,7 @@ test("CA4 — sans projet, aucun écran ne dit « prête »", async ({ page }) =
   await expect(page.getByText(libelleDuCatalogue("Mode démonstration actif")).first()).toBeVisible();
   await parcourirEtInterdirePrete(page, [
     async () => {
-      await page.getByText(libelleDuCatalogue("Premiers pas")).first().click();
+      await ouvrirPremiersPas(page);
     },
     async () => {
       await ouvrirComptes(page);

@@ -17,6 +17,7 @@ import {
   retirerRole,
   seConnecter,
   seDeconnecter,
+  tenterAttribuerRolePreuveRefusee,
 } from "./outils/parcours.ts";
 import { enregistrerGardesI01 } from "./outils/garde-i01.ts";
 import { remettreApplianceNeuve } from "./outils/remettre-appliance-neuve.ts";
@@ -130,12 +131,9 @@ test("CA2 — chaque action de l'incrément produit une entrée de journal lisib
 
   await ouvrirComptes(page);
   await ouvrirFicheCompte(page, personnes.auditeur_global.nom_affiche);
-  await page.getByRole("button", { name: libelleDuCatalogue("Attribuer un rôle") }).click();
-  await page.getByText(libelleDuCatalogue("Auditeur"), { exact: true }).first().click();
-  await page.getByLabel(/secret/i).first().fill("preuve-refusee-essai");
-  await page.getByRole("button", { name: libelleDuCatalogue("Confirmer votre identité") }).click();
+  await tenterAttribuerRolePreuveRefusee(page, "Auditeur", "preuve-refusee-essai");
   await expect(page.getByText(libelleDuCatalogue("Sans rôle")).first()).toBeVisible();
-  await expect(page.getByText(/preuve/i).first()).toBeVisible();
+  await expect(page.getByText(libelleDuCatalogue("La preuve d'identité a été refusée")).first()).toBeVisible();
   await verifierEntree(
     page,
     "preuve d'identité refusée",

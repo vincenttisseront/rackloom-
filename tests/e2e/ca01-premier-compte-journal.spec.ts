@@ -70,10 +70,14 @@ test("CA1 — premier compte, connexion, compte, rôle, journal lu par un audite
   await attribuerRole(page, "Auditeur", secretAdmin);
   await expect(page.getByText(libelleDuCatalogue("Auditeur")).first()).toBeVisible();
   await expect(page.getByText(personnes.auditeur_global.nom_affiche).first()).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: personnes.auditeur_global.nom_affiche, exact: true }).locator("xpath=ancestor::*[self::tr or self::li or self::article][1]"),
+  ).toContainText(libelleDuCatalogue("Auditeur"));
   await affirmerEcranHonnete(page, secretsListe);
 
   await seDeconnecter(page);
   await seConnecter(page, personnes.auditeur_global.identifiant, secretAuditeur);
+  await expect(page.getByRole("button", { name: libelleDuCatalogue("Se déconnecter") }).first()).toBeVisible();
   await ouvrirJournal(page);
   await expect(page.getByText(libelleDuCatalogue("plateforme seule")).first()).toBeVisible();
 

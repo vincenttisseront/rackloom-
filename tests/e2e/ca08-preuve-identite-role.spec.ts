@@ -10,6 +10,8 @@ import {
   ouvrirComptes,
   ouvrirFicheCompte,
   seConnecter,
+  tenterAttribuerRoleSansPreuve,
+  tenterRetirerRoleSansPreuve,
 } from "./outils/parcours.ts";
 import { enregistrerGardesI01 } from "./outils/garde-i01.ts";
 import { remettreApplianceNeuve } from "./outils/remettre-appliance-neuve.ts";
@@ -49,21 +51,22 @@ test("CA8 — attribuer ou retirer un rôle sans preuve récente : le rôle ne c
   await ouvrirFicheCompte(page, personnes.auditeur_global.nom_affiche);
   await expect(page.getByText(libelleDuCatalogue("Sans rôle")).first()).toBeVisible();
 
-  await page.getByRole("button", { name: libelleDuCatalogue("Attribuer un rôle") }).click();
-  await page.getByText(libelleDuCatalogue("Auditeur"), { exact: true }).first().click();
-  await page.getByRole("button", { name: libelleDuCatalogue("Confirmer votre identité") }).click();
-  await expect(page.getByText(/preuve/i).first()).toBeVisible();
+  await tenterAttribuerRoleSansPreuve(page, "Auditeur");
+  await expect(page.getByText(libelleDuCatalogue("La preuve d'identité récente est exigée")).first()).toBeVisible();
   await expect(page.getByText(libelleDuCatalogue("Sans rôle")).first()).toBeVisible();
-  await expect(page.getByText(libelleDuCatalogue("Auditeur"))).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: personnes.auditeur_global.nom_affiche, exact: true }).locator("xpath=ancestor::*[self::tr or self::li or self::article][1]"),
+  ).toContainText(libelleDuCatalogue("Sans rôle"));
   await affirmerEcranHonnete(page, secretsListe);
 
   await attribuerRole(page, "Auditeur", secretAdmin);
   await expect(page.getByText(libelleDuCatalogue("Auditeur")).first()).toBeVisible();
 
-  await page.getByRole("button", { name: libelleDuCatalogue("Retirer un rôle") }).click();
-  await page.getByText(libelleDuCatalogue("Auditeur"), { exact: true }).first().click();
-  await page.getByRole("button", { name: libelleDuCatalogue("Confirmer votre identité") }).click();
-  await expect(page.getByText(/preuve/i).first()).toBeVisible();
+  await tenterRetirerRoleSansPreuve(page, "Auditeur");
+  await expect(page.getByText(libelleDuCatalogue("La preuve d'identité récente est exigée")).first()).toBeVisible();
   await expect(page.getByText(libelleDuCatalogue("Auditeur")).first()).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: personnes.auditeur_global.nom_affiche, exact: true }).locator("xpath=ancestor::*[self::tr or self::li or self::article][1]"),
+  ).toContainText(libelleDuCatalogue("Auditeur"));
   await affirmerEcranHonnete(page, secretsListe);
 });

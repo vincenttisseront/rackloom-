@@ -87,8 +87,8 @@ test("CA5 — un nouveau worktree se prépare sans intervention manuelle", async
   const secretAdmin = secretDe(secrets, jeu.compte_connexion_ca5.identifiant);
   await remplirChamp(page, ["Identifiant de connexion", "Identifiant"], jeu.compte_connexion_ca5.identifiant);
   await remplirChamp(page, ["Secret de connexion", "Secret"], secretAdmin);
-  await cliquerAction(page, "Se connecter");
-  await expect(page.getByText(libelleDuCatalogue("Premiers pas")).first()).toBeVisible();
+  await cliquerAction(page, "Se connecter", "formulaire");
+  await expect(page.getByText(libelleDuCatalogue("Connecter vCenter")).first()).toBeVisible();
   await affirmerPremiersPas(page, secretsListe);
   await affirmerEcranHonnete(page, secretsListe);
   await expect(page.getByText(secretAdmin)).toHaveCount(0);

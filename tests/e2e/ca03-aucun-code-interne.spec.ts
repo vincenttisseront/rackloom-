@@ -20,6 +20,7 @@ import {
   retirerRole,
   seConnecter,
   seDeconnecter,
+  tenterAttribuerRoleSansPreuve,
 } from "./outils/parcours.ts";
 import { enregistrerGardesI01 } from "./outils/garde-i01.ts";
 import { remettreApplianceNeuve } from "./outils/remettre-appliance-neuve.ts";
@@ -63,6 +64,7 @@ test("CA3 — aucun code interne n'est visible à l'écran", async ({ page }) =>
   await controlerEcran(page, secretsListe);
 
   await seConnecter(page, personnes.premier_administrateur.identifiant, secretAdmin);
+  await expect(page.getByText(libelleDuCatalogue("Connecter vCenter")).first()).toBeVisible();
   await expect(page.getByText(libelleDuCatalogue("Premiers pas")).first()).toBeVisible();
   await controlerEcran(page, secretsListe);
 
@@ -83,10 +85,8 @@ test("CA3 — aucun code interne n'est visible à l'écran", async ({ page }) =>
   await ouvrirFicheCompte(page, personnes.auditeur_global.nom_affiche);
   await controlerEcran(page, secretsListe);
 
-  await page.getByRole("button", { name: libelleDuCatalogue("Attribuer un rôle") }).click();
-  await page.getByText(libelleDuCatalogue("Auditeur"), { exact: true }).first().click();
-  await page.getByRole("button", { name: libelleDuCatalogue("Confirmer votre identité") }).click();
-  await expect(page.getByText(/preuve/i).first()).toBeVisible();
+  await tenterAttribuerRoleSansPreuve(page, "Auditeur");
+  await expect(page.getByText(libelleDuCatalogue("La preuve d'identité récente est exigée")).first()).toBeVisible();
   await controlerEcran(page, secretsListe);
 
   await attribuerRole(page, "Auditeur", secretAdmin);

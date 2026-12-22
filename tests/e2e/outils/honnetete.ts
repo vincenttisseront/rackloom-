@@ -65,12 +65,20 @@ export async function affirmerQuiDoitAgirEtActionSuivante(page: Page): Promise<v
     for (const libelle of visibles) {
       await expect(page.getByText(libelle, { exact: false })).toBeVisible();
     }
-  } else {
-    expect(
-      /doit agir|action suivante|se connecter|créer le compte|s'adresser|lire/i.test(texte),
-      "chaque écran dit qui doit agir et quelle est l'action suivante",
-    ).toBeTruthy();
+    return;
   }
+  const suites = [...catalogue.parCle.entries()]
+    .filter(([cle]) => cle.includes("suite."))
+    .map(([, valeur]) => valeur);
+  const acteurs = [...catalogue.parCle.entries()]
+    .filter(([cle]) => cle.includes("acteur."))
+    .map(([, valeur]) => valeur);
+  const suiteVisible = suites.some((libelle) => texte.includes(libelle));
+  const acteurVisible = acteurs.some((libelle) => texte.includes(libelle));
+  expect(
+    suiteVisible && acteurVisible,
+    "chaque écran dit qui doit agir et quelle est l'action suivante",
+  ).toBeTruthy();
 }
 
 export async function affirmerLibellesEcranDansCatalogue(page: Page): Promise<void> {
