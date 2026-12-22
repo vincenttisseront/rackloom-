@@ -658,18 +658,6 @@ def creer_application(
                 lecteur=acteur,
             )
             actif = demonstration_active(session, integrations_app)
-            offertes = [
-                {"cle": "filtrer", "libelle": libelle("action.filtrer")},
-                {"cle": "voir_detail", "libelle": libelle("action.voir_detail")},
-                {"cle": "se_deconnecter", "libelle": libelle("action.se_deconnecter")},
-            ]
-            if est_admin(acteur):
-                deja = {action["cle"] for action in offertes}
-                for action in actions_session(acteur, demonstration_active=actif):
-                    if action["cle"] not in deja:
-                        offertes.append(action)
-                        deja.add(action["cle"])
-            corps["actions_offertes"] = offertes
             corps["bandeau_demonstration"] = bandeau(actif)
             corps["aucun_ecran_ne_dit_prete"] = True
             return corps

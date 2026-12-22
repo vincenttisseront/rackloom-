@@ -444,15 +444,28 @@ def test_journal_qui_doit_agir_est_le_lecteur_et_offre_filtrer(client: TestClien
     assert corps_admin["action_suivante"] == "Filtrer, ou ouvrir le détail d'une entrée"
     assert corps_admin["action_suivante"] != "Auditeur"
     libelles = [action["libelle"] for action in corps_admin["actions_offertes"]]
-    assert "Filtrer" in libelles
+    assert libelles == ["Filtrer", "Voir le détail"]
     assert "Journal d'audit" not in [
         action["libelle"] for action in corps_admin["actions_offertes"] if action["cle"] == "filtrer"
     ]
     cles = [action["cle"] for action in corps_admin["actions_offertes"]]
     assert cles.count("filtrer") == 1
+    for interdite in (
+        "Se déconnecter",
+        "Créer un compte",
+        "Attribuer un rôle",
+        "Retirer un rôle",
+        "Premiers pas",
+        "Projets",
+        "Journal d'audit",
+        "Activer le mode démonstration",
+        "Désactiver le mode démonstration",
+    ):
+        assert interdite not in libelles
     for entree in corps_admin["entrees"]:
         assert entree["niveau_preuve"]
         assert entree["qui_doit_agir"] == "Camille Martin"
+        assert [action["libelle"] for action in entree["actions_offertes"]] == ["Voir le détail"]
         detail = client.get(f"/api/journal/{entree['reference']}").json()
         assert detail["qui_doit_agir"] == "Camille Martin"
         assert detail["niveau_preuve"] == entree["niveau_preuve"]
@@ -463,7 +476,11 @@ def test_journal_qui_doit_agir_est_le_lecteur_et_offre_filtrer(client: TestClien
     journal_audit = client.get("/api/journal").json()
     assert journal_audit["qui_doit_agir"] == "Alex Martin"
     assert journal_audit["action_suivante"] == "Filtrer, ou ouvrir le détail d'une entrée"
-    assert "Filtrer" in [action["libelle"] for action in journal_audit["actions_offertes"]]
+    libelles_audit = [action["libelle"] for action in journal_audit["actions_offertes"]]
+    assert libelles_audit == ["Filtrer", "Voir le détail"]
+    assert "Se déconnecter" not in libelles_audit
+    for entree in journal_audit["entrees"]:
+        assert [action["libelle"] for action in entree["actions_offertes"]] == ["Voir le détail"]
 
 
 def test_identifiants_operation_interdictions_journal_uniques(client: TestClient) -> None:
