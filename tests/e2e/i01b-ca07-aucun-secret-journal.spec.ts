@@ -1,8 +1,10 @@
 import { expect, test } from "@playwright/test";
 import { libelleDuCatalogue } from "./outils/catalogue.ts";
-import { ecrireMethode, lireEchange } from "./outils/echange.ts";
+import { lireEchange } from "./outils/echange.ts";
 import { affirmerEcranHonneteI01b } from "./outils/i01b.ts";
 import { texteVisible } from "./outils/honnetete.ts";
+import { tenterAjoutJournalAvecSecret } from "./outils/journal-ajout.ts";
+import { compterEntreesJournal } from "./outils/journal-base.ts";
 import { chargerJeuNeuve } from "./outils/jeux.ts";
 import {
   attribuerRole,
@@ -78,12 +80,22 @@ test("CA-I01b-7 — aucun secret n'entre au journal, liste et détail", async ({
   await affirmerEcranHonneteI01b(page, secretsListe);
 
   const avant = entrees.length;
-  const tentative = await ecrireMethode(page, "post", "/api/journal", {
-    detail: secretAdmin,
-    objet: secretAuditeur,
-    personne: secretAdmin,
-  });
-  expect(tentative.statut, "un ajout portant une valeur secrète est refusé").not.toBe(200);
+  const compteAvant = compterEntreesJournal();
+  expect(compteAvant).toBeGreaterThan(0);
+  const sonde = tenterAjoutJournalAvecSecret([secretAdmin, secretAuditeur]);
+  expect(sonde.tentatives.length, "le détail, l'objet et le nom sont tentés").toBe(3);
+  const champs = sonde.tentatives.map((tentative) => tentative.champ).sort();
+  expect(champs).toEqual(["detail", "nom", "objet"]);
+  const motifRefuse = libelleDuCatalogue("L'ajout au journal a été refusé.");
+  for (const tentative of sonde.tentatives) {
+    expect(tentative.refuse, `un ajout dont le ${tentative.champ} porte une valeur secrète est refusé`).toBeTruthy();
+    expect(tentative.motif).toBe(motifRefuse);
+    for (const secret of secretsListe) {
+      expect(tentative.motif, "le refus d'ajout ne répète aucun secret").not.toContain(secret);
+    }
+  }
+  expect(sonde.compteApres, "aucune entrée n'est écrite après le refus").toBe(sonde.compteAvant);
+  expect(compterEntreesJournal(), "le journal n'a reçu aucune entrée secrète").toBe(compteAvant);
   const apres = await lireEchange(page, "/api/journal");
   expect(apres.statut).toBe(200);
   const entreesApres = apres.corps.entrees as Array<Record<string, unknown>>;
@@ -91,6 +103,14 @@ test("CA-I01b-7 — aucun secret n'entre au journal, liste et détail", async ({
   const texteApres = JSON.stringify(apres.corps);
   for (const secret of secretsListe) {
     expect(texteApres).not.toContain(secret);
+  }
+  for (const entree of entreesApres) {
+    const detail = await lireEchange(page, `/api/journal/${encodeURIComponent(String(entree.reference))}`);
+    expect(detail.statut).toBe(200);
+    const texteDetail = JSON.stringify(detail.corps);
+    for (const secret of secretsListe) {
+      expect(texteDetail, "le détail du journal ne porte aucun secret après la tentative").not.toContain(secret);
+    }
   }
   await ouvrirJournal(page);
   const texteFinal = await texteVisible(page);

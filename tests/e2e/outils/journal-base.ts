@@ -75,11 +75,17 @@ export function tenterUpdateJournal(): { code: number; sortie: string } {
   if (tables.length === 0) {
     throw new Error("Aucune table de journal n'est présente pour tenter la modification.");
   }
-  const table = tables[0];
-  if (!/^[a-z_][a-z0-9_]*$/.test(table)) {
-    throw new Error(`Nom de table de journal inattendu : ${table}`);
+  if (!tables.includes("journal_entree")) {
+    throw new Error("La table journal_entree est absente. La modification ne peut pas exercer l'ajout seul.");
   }
-  return executerPsql(`update ${table} set personne = personne;`);
+  const lecture = executerPsql(`update journal_entree set personne_nom = personne_nom;`);
+  const sortie = lecture.sortie.toLowerCase();
+  if (sortie.includes("does not exist") || sortie.includes("n'existe pas")) {
+    throw new Error(
+      `La sonde d'UPDATE a visé une colonne absente. Un échec de colonne n'est pas une preuve d'ajout seul : ${lecture.sortie}`,
+    );
+  }
+  return lecture;
 }
 
 export function tenterDeleteJournal(): { code: number; sortie: string } {

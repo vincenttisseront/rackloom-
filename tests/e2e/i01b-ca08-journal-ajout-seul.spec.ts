@@ -69,10 +69,16 @@ test("CA-I01b-8 — le journal ne peut être ni modifié, ni effacé, ni vidé",
 
   const update = tenterUpdateJournal();
   expect(update.code, `UPDATE du journal bloqué : ${update.sortie}`).not.toBe(0);
+  expect(update.sortie, "le refus d'UPDATE vient de l'ajout seul").toContain("journal ajout seul");
+  expect(update.sortie.toLowerCase(), "un échec de colonne n'est pas une preuve d'ajout seul").not.toContain(
+    "does not exist",
+  );
   const suppression = tenterDeleteJournal();
   expect(suppression.code, `DELETE du journal bloqué : ${suppression.sortie}`).not.toBe(0);
+  expect(suppression.sortie, "le refus de DELETE vient de l'ajout seul").toContain("journal ajout seul");
   const vidage = tenterTruncateJournal();
   expect(vidage.code, `TRUNCATE du journal bloqué : ${vidage.sortie}`).not.toBe(0);
+  expect(vidage.sortie, "le refus de TRUNCATE vient de l'ajout seul").toContain("journal ajout seul");
 
   const compteApres = compterEntreesJournal();
   expect(compteApres, "aucune entrée n'a disparu").toBeGreaterThanOrEqual(compteAvant);

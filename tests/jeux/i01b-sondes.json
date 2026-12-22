@@ -16,8 +16,9 @@
     "ecriture_sans_role": "L'objet n'existe pas.",
     "ecriture_membre": "L'objet n'existe pas.",
     "demonstration_sans_session": "aucune action d'administration",
-    "secret_au_journal": "ajout refusé, valeur absente",
+    "secret_au_journal": "ajout refusé par rackloom.journal.ajouter, valeur absente de la liste et du détail",
     "truncate_journal": "échec, entrées toujours présentes",
+    "update_journal": "refus journal ajout seul sur personne_nom, entrées toujours lisibles",
     "journal_administrateur": "qui doit agir = nom affiché de l'administrateur",
     "filtre_hier_apres_detail": "liste vide, détail retiré"
   },
