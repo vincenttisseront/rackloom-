@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Un test skip, fixme, todo ou xfail fait échouer la CI. Aucun secret n'est lu.
+# Un test skip, fixme, todo ou xfail fait échouer la vérification. Aucun secret n'est lu.
 set -euo pipefail
 
 journal="${1:-}"
