@@ -147,10 +147,34 @@ export async function creerPremierCompte(
   await cliquerAction(page, "Créer le compte administrateur", "formulaire");
 }
 
+async function attendreResultatConnexion(page: Page): Promise<void> {
+  const deconnexion = page.getByRole("button", { name: libelleDuCatalogue("Se déconnecter") });
+  const echec = page.getByText(libelleDuCatalogue("La connexion a échoué"));
+  await expect(
+    deconnexion.first().or(echec.first()),
+    "la connexion atteint son résultat final",
+  ).toBeVisible();
+
+  if ((await deconnexion.count()) === 0 || !(await deconnexion.first().isVisible())) {
+    return;
+  }
+
+  await expect
+    .poll(
+      async () => {
+        const reponse = await page.request.get(new URL("/api/session", page.url()).toString());
+        return reponse.status();
+      },
+      { message: "la session est établie après la connexion" },
+    )
+    .toBe(200);
+}
+
 export async function seConnecter(page: Page, identifiant: string, secret: string): Promise<void> {
   await remplirChamp(page, ["Identifiant de connexion", "Identifiant"], identifiant);
   await remplirChamp(page, ["Secret de connexion", "Secret"], secret);
   await cliquerAction(page, "Se connecter", "formulaire");
+  await attendreResultatConnexion(page);
 }
 
 export async function seDeconnecter(page: Page): Promise<void> {

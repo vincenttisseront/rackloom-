@@ -12,6 +12,7 @@ import {
   ouvrirComptes,
   ouvrirFicheCompte,
   ouvrirJournal,
+  ouvrirPremiersPas,
   seConnecter,
   seDeconnecter,
 } from "./outils/parcours.ts";
@@ -58,6 +59,8 @@ test("CA7 — mode démonstration actif : marquage permanent, jamais « prête �
 
   await activerDemonstration(page, secretAdmin);
   await affirmerBandeauPresentSelonServeur(page);
+  await exigerBandeau(page);
+  await ouvrirPremiersPas(page);
   await exigerBandeau(page);
   await affirmerPremiersPas(page, secretsListe);
   await affirmerJamaisPrete(page);

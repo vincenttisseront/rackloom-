@@ -143,7 +143,20 @@ export function motifLisibleDuCatalogue(motif: string): string {
   return texte;
 }
 
+async function attendreSessionEtablie(page: Page): Promise<void> {
+  await expect
+    .poll(
+      async () => {
+        const session = await lireEchangeSiJson(page, "/api/session");
+        return session?.statut ?? 0;
+      },
+      { message: "la session de l'auditeur doit être établie avant la lecture des comptes" },
+    )
+    .toBe(200);
+}
+
 export async function affirmerRefusAuditeurComptes(page: Page): Promise<string> {
+  await attendreSessionEtablie(page);
   const lecture = await lireEchange(page, "/api/comptes");
   expect(
     lecture.statut,
@@ -229,6 +242,13 @@ async function lireEchangeSiJson(page: Page, chemin: string): Promise<ReponseEch
 export async function affirmerPageProjetsSansRecyclerPremiersPas(page: Page): Promise<void> {
   await page.goto(new URL("/projets", page.url()).toString(), { waitUntil: "domcontentloaded" });
 
+  const aucunProjet = libelleDuCatalogue("Aucun projet n'existe");
+  const objetInexistant = libelleDuCatalogue("L'objet n'existe pas.");
+  await expect(
+    page.getByText(aucunProjet).or(page.getByText(objetInexistant)).first(),
+    "l'écran Projets atteint l'état vide ou le refus serveur",
+  ).toBeVisible();
+
   const texte = await texteVisible(page);
   const vcenter = libelleDuCatalogue("Connecter vCenter");
   const github = libelleDuCatalogue("Connecter GitHub");
@@ -240,8 +260,6 @@ export async function affirmerPageProjetsSansRecyclerPremiersPas(page: Page): Pr
   expect(texte.includes(vcenter) && texte.includes(ia)).toBeFalsy();
   await expect(page.getByRole("heading", { name: libelleDuCatalogue("Premiers pas") })).toHaveCount(0);
 
-  const aucunProjet = libelleDuCatalogue("Aucun projet n'existe");
-  const objetInexistant = libelleDuCatalogue("L'objet n'existe pas.");
   const lecture = await lireEchangeSiJson(page, "/api/projets");
   if (lecture && lecture.statut === 404 && typeof lecture.corps.motif === "string") {
     const motifCatalogue = motifLisibleDuCatalogue(lecture.corps.motif);
@@ -267,32 +285,48 @@ export async function affirmerSansRoleSelonPersonne(
   const message = libelleDuCatalogue(
     "Vous n'avez encore aucun rôle. Vous ne voyez aucune donnée de projet. Adressez-vous à un administrateur de plateforme.",
   );
-  const lecture = await lireEchange(page, "/api/sans-role");
+  const objetInexistant = libelleDuCatalogue("L'objet n'existe pas.");
   await page.goto(new URL("/sans-role", page.url()).toString(), { waitUntil: "domcontentloaded" });
-  const texte = await texteVisible(page);
 
   if (sansRole) {
+    await expect(
+      page.getByText(message).first(),
+      "la personne sans rôle voit le message catalogue",
+    ).toBeVisible();
+    const lecture = await lireEchange(page, "/api/sans-role");
     expect(lecture.statut).toBe(200);
-    await expect(page.getByText(message).first()).toBeVisible();
+    const texte = await texteVisible(page);
     expect(texte).toContain(message);
     return;
   }
 
-  expect(texte.includes(message), "un administrateur connecté ne voit pas le message sans rôle").toBeFalsy();
-  await expect(page.getByText(message)).toHaveCount(0);
+  const contenuRole = page.getByText(libelleDuCatalogue("Connecter vCenter"));
+  const refus = page.getByText(objetInexistant);
+  await expect(
+    contenuRole.first().or(refus.first()),
+    "l'administrateur voit l'écran de son rôle, ou le refus serveur",
+  ).toBeVisible();
+  await expect(page.getByText(message), "un administrateur connecté ne voit pas le message sans rôle").toHaveCount(
+    0,
+  );
 
-  const objetInexistant = libelleDuCatalogue("L'objet n'existe pas.");
+  const lecture = await lireEchange(page, "/api/sans-role");
   if (lecture.statut === 404) {
     const motif = lecture.corps.motif;
     expect(typeof motif).toBe("string");
     expect(motifLisibleDuCatalogue(motif as string)).toBe(objetInexistant);
   } else if (lecture.statut === 200 && typeof lecture.corps.message_sans_role === "string") {
     expect(lecture.corps.message_sans_role).not.toBe(message);
+  } else {
+    expect(
+      lecture.statut,
+      "hors personne sans rôle, le serveur refuse ou n'expose pas l'écran sans rôle",
+    ).not.toBe(401);
   }
 
+  const texte = await texteVisible(page);
+  expect(texte.includes(message), "un administrateur connecté ne voit pas le message sans rôle").toBeFalsy();
   const ecranRole =
-    texte.includes(libelleDuCatalogue("Premiers pas")) ||
-    texte.includes(libelleDuCatalogue("Connecter vCenter")) ||
-    texte.includes(objetInexistant);
+    texte.includes(libelleDuCatalogue("Connecter vCenter")) || texte.includes(objetInexistant);
   expect(ecranRole, "l'administrateur voit l'écran de son rôle, ou le refus serveur").toBeTruthy();
 }
