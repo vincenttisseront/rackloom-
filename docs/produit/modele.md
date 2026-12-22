@@ -23,7 +23,7 @@ Le premier lot n’a qu’un objectif : mettre en service une application issue 
 | Machine | Machine virtuelle déjà existante, relevée dans l’inventaire. Le premier lot n’en crée, n’en clone, n’en prépare et n’en supprime aucune. |
 | Ressource autorisée | Machine qu’un environnement a le droit d’utiliser, choisie dans l’inventaire. Une machine issue d’un inventaire simulé reste marquée « simulé ». |
 | Application | Application déclarée dans un projet, issue d’un dépôt GitHub lu en lecture seule. Forme du premier lot : application conteneurisée décrite dans le dépôt. |
-| Version | Version publiée ou étiquette du dépôt, dans tous les environnements. Une branche mouvante n’est jamais une version. « La dernière version » désigne la plus récente parmi les versions publiées ou les étiquettes, confirmée par un humain. |
+| Version | Version publiée ou étiquette du dépôt, dans tous les environnements. Une branche mouvante n’est jamais une version. Le modèle distingue quatre états distincts : version sélectionnée explicitement, version proposée comme la plus récente, version confirmée par l’utilisateur, version utilisée dans le plan approuvé. |
 | Demande | Intention d’une personne de produire un résultat, suivie de bout en bout sous une référence lisible. |
 | Nature de la demande | Ce que la demande vise. Premier lot : « mettre en service une application ». Plus tard dans le même lot : « retour arrière ». |
 | Besoin | Ce que le demandeur veut obtenir, exprimé sans valeur technique : projet, environnement, application, version, machine, moment souhaité. Chaque valeur montre son origine. |
@@ -108,7 +108,7 @@ Cardinalités du premier lot :
 
 1. La nature « mettre en service une application » porte sur une seule application du projet et une seule machine.
 2. L’application est déjà déclarée dans le projet, lue depuis un dépôt GitHub accessible. La forme est une application conteneurisée décrite dans le dépôt. Toute autre forme est refusée avec un motif, l’action suivante et la personne qui peut résoudre.
-3. La version est une version publiée ou une étiquette, identifiée avant le plan, dans tous les environnements. Une branche mouvante est refusée partout.
+3. La version est une version publiée ou une étiquette, identifiée avant le plan, dans tous les environnements. Une branche mouvante est refusée partout. Une version proposée comme la plus récente n’entre pas dans le plan tant qu’un humain ne l’a pas confirmée.
 4. La machine est une ressource autorisée de l’environnement visé. Elle doit déjà être préparée hors Rackloom, joignable, accessible par un accès enregistré dans le coffre, et observée récemment. Rackloom ne prépare pas la machine dans le premier lot.
 5. Hors démonstration, une observation périmée, absente, indisponible ou simulée de la machine bloque une mise en service réelle. En démonstration, la machine simulée peut être utilisée, marquée « Simulé », et le résultat final reste « Terminé (simulé) ».
 6. Si la phrase demande plusieurs applications ou plusieurs machines, le refus est motivé.
@@ -143,7 +143,27 @@ Cardinalités du premier lot :
 6. Une reprise après « Résultat incertain » n’est pas une seconde exécution silencieuse. On relit l’état réel. Toute nouvelle écriture est une action humaine autorisée.
 7. La page de la demande ne montre que le résultat de cette demande. L’état de la machine, ou l’état actuel de l’application, n’est jamais présenté comme le résultat de la demande.
 
-### 3.6 Autres règles utiles au premier lot
+### 3.6 Quatre états de la version
+
+Ces quatre états ne se confondent pas. Une version plus récente apparue ensuite dans le dépôt ne remplace aucune d’elles en silence.
+
+| État | Sens | Origine affichée | Peut entrer dans le plan |
+|---|---|---|---|
+| Version sélectionnée explicitement | Le demandeur a choisi une version publiée ou une étiquette, dans le formulaire ou parmi plusieurs candidates. Ce n’est ni une proposition de « dernière version », ni encore la version du plan approuvé. | « saisie par vous », ou « connue de Rackloom » si la liste vient de la source | Oui, pour calculer le plan, après identification |
+| Version proposée comme la plus récente | Le demandeur a dit « dernière version ». Q9 : « Dernière version » désigne la version publiée ou étiquetée la plus récente selon la date fournie par la source. Rackloom affiche la version retenue. Si la date ne permet pas de trancher, choix explicite. Jamais une branche mouvante. | « connue de Rackloom », ou « proposée par l’assistant (à confirmer) » | Non |
+| Version confirmée par l’utilisateur | Un humain a confirmé la version proposée comme la plus récente. Rackloom demande cette confirmation avant de l’utiliser. | Origine de production, plus « confirmée par vous » | Oui, pour calculer le plan |
+| Version utilisée dans le plan approuvé | La version figée dans le plan, identifiée par l’empreinte. C’est celle que l’approbation autorise et que l’exécution revérifie. Elle peut venir d’une sélection explicite ou d’une version confirmée. | Valeur du plan, jamais présentée comme une nouvelle saisie | Déjà dans le plan approuvé |
+
+Règles :
+
+1. « Dernière version » ne devient jamais, à elle seule, la version du plan.
+2. Rackloom affiche la version retenue et demande une confirmation humaine avant de l’utiliser.
+3. Confirmer ne change pas une version proposée en « saisie par vous ».
+4. Le plan fige la version retenue : sélectionnée explicitement, ou confirmée après proposition. Modifier cette version rend le plan et l’approbation caducs.
+5. L’exécution n’applique que la version du plan approuvé. Une version plus récente dans le dépôt n’est pas substituée.
+6. Le contrôle après mise en service compare la version en service à la version du plan approuvé.
+
+### 3.7 Autres règles utiles au premier lot
 
 - L’IA est facultative. Le formulaire produit le même besoin, avec les mêmes règles. L’IA ne reçoit ni secret, ni inventaire technique, ni contenu lu du dépôt, ni journal d’exécution. Une phrase contenant un secret est refusée avant tout envoi à l’IA.
 - vCenter et GitHub sont lus, jamais écrits.
@@ -156,7 +176,7 @@ Cardinalités du premier lot :
 
 ## 4. Empreinte et durée de validité du plan
 
-Le plan fige : projet, environnement, application, version identifiée, machine ; l’avant avec source, date et niveau de preuve ; l’après ; ce qui change et ce qui ne change pas ; l’instantané prévu ; les contrôles ; les limites ; qui peut approuver ; la fenêtre ; la possibilité de retour arrière.
+Le plan fige : projet, environnement, application, version du plan, machine ; l’avant avec source, date et niveau de preuve ; l’après ; ce qui change et ce qui ne change pas ; l’instantané prévu ; les contrôles ; les limites ; qui peut approuver ; la fenêtre ; la possibilité de retour arrière. La version du plan est la version sélectionnée explicitement, ou la version confirmée après proposition. Une version seulement proposée, non confirmée, n’entre pas dans le plan.
 
 Dès que le plan est produit, il est figé par une empreinte. L’empreinte identifie le plan entier. L’approbation enregistre l’empreinte du plan vu. Au démarrage réel, Rackloom revérifie que le plan à exécuter a la même empreinte. L’empreinte n’est pas un secret. Elle n’est pas un identifiant tronqué affiché à la place du nom de la demande. Elle n’est pas une preuve que le résultat a été vérifié.
 

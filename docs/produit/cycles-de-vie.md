@@ -70,9 +70,18 @@ En tête de chaque page : où en est la demande, qui doit agir, action suivante.
 | Qui y fait entrer | Un opérateur, depuis « Mettre en service une application », par la phrase ou par le formulaire. Rackloom, lorsqu’un plan devient caduc avant soumission : le plan caduc est dit. |
 | Sorties | En attente d’approbation, si l’environnement exige une approbation. Sinon l’attente visible qui s’applique. Plan expiré. Annulée. |
 | Qui doit agir | Le demandeur. Le référent, si un contrôle bloquant dépend de lui. L’administrateur, pour un blocage de plateforme. |
-| Action suivante | Recalculer le plan s’il est caduc. Sinon celle du premier contrôle non validé, ou soumettre lorsque la grille le permet. |
+| Action suivante | Recalculer le plan s’il est caduc. Sinon confirmer la version proposée comme la plus récente si elle n’est pas encore confirmée. Sinon celle du premier contrôle non validé, ou soumettre lorsque la grille le permet. |
 
 Sans IA, le brouillon se remplit par le formulaire. Une phrase contenant un secret est refusée avant tout envoi à l’IA. Une branche mouvante est refusée. Une demande qui viserait plusieurs applications ou plusieurs machines est refusée.
+
+La version suit quatre états distincts, sans se confondre :
+
+1. Version sélectionnée explicitement : le demandeur l’a choisie. Ce n’est pas une proposition de « dernière version ».
+2. Version proposée comme la plus récente : « dernière version » désigne la version publiée ou étiquetée la plus récente selon la date fournie par la source. Rackloom affiche la version retenue.
+3. Version confirmée par l’utilisateur : confirmation humaine demandée avant d’utiliser une version proposée comme la plus récente.
+4. Version utilisée dans le plan approuvé : celle figée par l’empreinte, seule version que l’exécution revérifie.
+
+Une version proposée n’est pas encore une version confirmée. Une version sélectionnée explicitement n’est pas une version confirmée. Une version confirmée, comme une version sélectionnée explicitement, n’est pas encore la version du plan approuvé. Une version plus récente apparue ensuite dans le dépôt ne remplace pas la version du plan.
 
 ### Plan expiré
 
@@ -90,7 +99,7 @@ Sans IA, le brouillon se remplit par le formulaire. Une phrase contenant un secr
 | Champ | Contenu |
 |---|---|
 | Libellé | En attente d’approbation |
-| Sens | La demande est soumise. L’environnement exige une approbation. Une seule décision est attendue. Le plan, son empreinte, les cibles et le contenu prévu sont figés. |
+| Sens | La demande est soumise. L’environnement exige une approbation. Une seule décision est attendue. Le plan, son empreinte, les cibles et le contenu prévu sont figés, y compris la version du plan. Après l’approbation, cette version figée devient la version utilisée dans le plan approuvé. |
 | Qui y fait entrer | Le demandeur, en soumettant. |
 | Sorties | Une attente visible après approbation. Refusée. Plan expiré. Brouillon, si le dossier est modifié : le plan et l’approbation attendue deviennent caducs. |
 | Qui doit agir | Un approbateur du projet, autre que l’auteur lorsque l’environnement l’exige. L’auteur lit pourquoi il ne peut pas approuver sa propre demande. |
@@ -323,7 +332,7 @@ La page de la demande ne montre que le résultat de cette demande. L’état cou
 | Le projet peut-il recevoir une demande ? | Page du projet : En préparation, Actif ou Clos, avec ce qui manque. |
 | Quelle machine puis-je viser ? | Ressources autorisées de l’environnement. Sans inventaire : « inventaire requis ». Sans accès : « accès requis ». |
 | La machine est-elle utilisable ? | Grille : joignable, accès valide, observation récente. Rackloom ne prépare pas la machine. Le manque nomme qui peut agir hors Rackloom. |
-| Quelle application, quelle version ? | Déclaration d’application, versions publiées ou étiquetées. Branche mouvante refusée. |
+| Quelle application, quelle version ? | Déclaration d’application, versions publiées ou étiquetées. Branche mouvante refusée. L’écran distingue version sélectionnée, version proposée comme la plus récente, version confirmée, et version du plan approuvé. « Dernière version » : plus récente selon la date de la source, affichée, puis confirmation humaine. |
 | Qu’est-ce que je demande ? | « Mettre en service une application » : phrase ou formulaire, même besoin. |
 | Puis-je le faire sans IA ? | Oui. Bandeau si l’IA est absente. Le formulaire suffit. |
 | Une suggestion est-elle retenue ? | « Proposée par l’assistant (à confirmer) » tant qu’un humain ne l’a pas retenue. Après confirmation : origine de production, plus « confirmée par vous ». |

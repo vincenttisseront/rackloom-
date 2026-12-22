@@ -83,6 +83,7 @@ Légende : **E** existence seulement · **L** lecture · **A** action · **—**
 | Action | Sans rôle | Opérateur | Approbateur | Référent | Auditeur | Admin sans rôle projet |
 |---|---|---|---|---|---|---|
 | Créer, brouillon, confirmer, simuler, soumettre | — | A | R sauf s’il est aussi opérateur | R sauf s’il est aussi opérateur | R | — |
+| Confirmer la version proposée comme la plus récente | — | A | R sauf s’il est aussi opérateur | R sauf s’il est aussi opérateur | R | — |
 | Voir un brouillon | — | Auteur seulement | — | Demandes soumises et blocages dont il est le recours | — | — |
 | Lire une demande soumise du projet | — | L | L | L | L lecture seule | — |
 | Approuver ou refuser | — | R | A si autre que l’auteur lorsque la séparation s’applique ; sinon R expliqué | R sauf s’il est aussi approbateur et autre que l’auteur | R | — |
@@ -111,6 +112,7 @@ Une personne connectée sans rôle voit pourquoi elle ne voit rien et à qui s�
 | Phrase avec secret | Refus avant l’IA ; formulaire possible |
 | Contenu IA | Besoin métier et noms déjà confirmés du périmètre de la personne |
 | Suggestion | Revalidation serveur et confirmation humaine ; journalisée si retenue ou écartée |
+| Version | « Dernière version » est proposée, affichée, puis confirmée par l’opérateur avant usage. L’IA ne fige pas la version du plan. |
 | Chat | « Oui » ne soumet pas, n’approuve pas, n’exécute pas |
 | Journal | Ajout seul ; aucun secret ; périmètre affiché |
 | Certificat | Désactivation seulement pour vCenter, administrateur, preuve d’identité récente, audit dédié, avertissement permanent. Jamais pour GitHub, l’IA, les notifications ni les mises à jour. |
