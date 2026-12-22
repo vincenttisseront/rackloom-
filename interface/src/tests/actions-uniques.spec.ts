@@ -276,34 +276,22 @@ describe("actions offertes uniques", () => {
     wrapper.unmount();
   });
 
-  it("garde Créer un compte visible une fois après lecture du journal", async () => {
+  it("n'affiche sur le journal que les actions de l'objet journal", async () => {
     window.history.replaceState({}, "", "/journal");
     clientMock.lireSession.mockResolvedValue({ ok: true, valeur: sessionAdmin() });
     const wrapper = mount(App);
     await flushPromises();
     expect(wrapper.text()).toContain(libelleCatalogue("journal.ecran"));
-    expect(compterBoutons(wrapper, libelleCatalogue("action.creer_compte"))).toBe(1);
+    expect(compterBoutons(wrapper, libelleCatalogue("action.creer_compte"))).toBe(0);
+    expect(compterBoutons(wrapper, libelleCatalogue("action.attribuer_role"))).toBe(0);
+    expect(compterBoutons(wrapper, libelleCatalogue("action.retirer_role"))).toBe(0);
     expect(wrapper.get("nav").text()).not.toContain(libelleCatalogue("action.creer_compte"));
     expect(compterBoutons(wrapper, libelleCatalogue("action.se_deconnecter"))).toBe(1);
     expect(wrapper.get("nav").text()).toContain(libelleCatalogue("action.se_deconnecter"));
     expect(compterBoutons(wrapper, libelleCatalogue("action.filtrer"))).toBe(1);
     expect(compterBoutons(wrapper, libelleCatalogue("action.voir_detail"))).toBe(1);
-    wrapper.unmount();
-  });
-
-  it("ouvre les comptes au clic de Créer un compte depuis le journal", async () => {
-    window.history.replaceState({}, "", "/journal");
-    clientMock.lireSession.mockResolvedValue({ ok: true, valeur: sessionAdmin() });
-    const wrapper = mount(App);
-    await flushPromises();
-    const bouton = boutonHorsNav(wrapper, libelleCatalogue("action.creer_compte"));
-    expect(bouton).toBeTruthy();
-    await bouton!.trigger("click");
-    await flushPromises();
-    expect(wrapper.text()).toContain(libelleCatalogue("ecran.comptes"));
-    expect(compterBoutons(wrapper, libelleCatalogue("action.creer_compte"))).toBe(1);
-    expect(wrapper.get("nav").text()).not.toContain(libelleCatalogue("action.creer_compte"));
-    expect(clientMock.listerComptes).toHaveBeenCalled();
+    expect(boutonHorsNav(wrapper, libelleCatalogue("action.filtrer"))).toBeTruthy();
+    expect(boutonHorsNav(wrapper, libelleCatalogue("action.voir_detail"))).toBeTruthy();
     wrapper.unmount();
   });
 

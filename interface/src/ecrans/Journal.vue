@@ -8,10 +8,9 @@ import type {
   ErreurLisible,
   ReponseJournal,
 } from "../echange/types";
-import { actionFiltreJournal, actionsObjetJournal } from "../echange/actions";
+import { actionFiltreJournal, actionVoirDetailJournal } from "../echange/actions";
 import EnTeteObjet from "../composants/EnTeteObjet.vue";
 import PanneauErreur from "../composants/PanneauErreur.vue";
-import ActionsOffertes from "../composants/ActionsOffertes.vue";
 
 const emit = defineEmits<{
   naviguer: [destination: string];
@@ -32,7 +31,10 @@ const filtres = reactive<Record<string, string>>({
 });
 
 const actionFiltre = computed(() => actionFiltreJournal(journal.value?.actions_offertes));
-const actionsObjetRestantes = computed(() => actionsObjetJournal(journal.value?.actions_offertes));
+
+function actionDetail(entree: EntreeJournal) {
+  return actionVoirDetailJournal(entree.actions_offertes);
+}
 
 function retirerDetailHorsListe(entrees: EntreeJournal[]): void {
   if (!detail.value) return;
@@ -79,11 +81,6 @@ async function ouvrir(entree: EntreeJournal): Promise<void> {
     return;
   }
   detail.value = resultat.valeur;
-}
-
-function choisir(action: ActionOfferte): void {
-  if (action.destination) emit("naviguer", action.destination);
-  else emit("action", action);
 }
 
 function valeursFiltre(champ: ChampSaisie): string[] {
@@ -136,18 +133,17 @@ onMounted(() => {
             <td v-if="entree.niveau_preuve">{{ entree.niveau_preuve }}</td>
             <td>
               <button
-                v-if="entree.actions_offertes?.[0]"
+                v-if="actionDetail(entree)"
                 type="button"
                 class="bouton secondaire"
                 @click="ouvrir(entree)"
               >
-                {{ entree.actions_offertes[0].libelle }}
+                {{ actionDetail(entree)?.libelle }}
               </button>
             </td>
           </tr>
         </tbody>
       </table>
-      <ActionsOffertes :actions="actionsObjetRestantes" @choisir="choisir" />
     </template>
   </section>
   <section v-if="detail" class="carte">

@@ -64,8 +64,8 @@ export function actionFiltreJournal(actions: ActionOfferte[] | undefined): Actio
   return actionsUniques(actions).find((action) => cleAction(action) === "filtrer");
 }
 
-const CLES_JOURNAL_DEJA_RENDUES = new Set(["filtrer", "voir_detail"]);
-
-export function actionsObjetJournal(actions: ActionOfferte[] | undefined): ActionOfferte[] {
-  return actionsObjet(actions).filter((action) => !CLES_JOURNAL_DEJA_RENDUES.has(cleAction(action)));
+export function actionVoirDetailJournal(
+  actions: ActionOfferte[] | undefined,
+): ActionOfferte | undefined {
+  return actionsUniques(actions).find((action) => cleAction(action) === "voir_detail");
 }

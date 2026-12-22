@@ -130,6 +130,40 @@ describe("journal I01b : preuve, filtre et détail", () => {
     wrapper.unmount();
   });
 
+  it("n'affiche pas les actions de session ou de comptes renvoyées avec le journal", async () => {
+    clientMock.lireJournal.mockResolvedValue({
+      ok: true,
+      valeur: journalAvec({
+        actions_offertes: [
+          actionFiltrerServeur(),
+          { cle: "voir_detail", libelle: libelleCatalogue("action.voir_detail") },
+          { cle: "se_deconnecter", libelle: libelleCatalogue("action.se_deconnecter") },
+          { cle: "ouvrir_premiers_pas", libelle: libelleCatalogue("action.ouvrir_premiers_pas") },
+          { cle: "ouvrir_projets", libelle: libelleCatalogue("action.ouvrir_projets") },
+          { cle: "creer_compte", libelle: libelleCatalogue("action.creer_compte") },
+          { cle: "attribuer_role", libelle: libelleCatalogue("action.attribuer_role") },
+          { cle: "retirer_role", libelle: libelleCatalogue("action.retirer_role") },
+          { cle: "consulter_journal", libelle: libelleCatalogue("action.consulter_journal") },
+          { cle: "activer_demonstration", libelle: libelleCatalogue("action.activer_demonstration") },
+        ],
+      }),
+    });
+    const wrapper = mount(Journal);
+    await flushPromises();
+    const boutons = wrapper.findAll("button").map((bouton) => bouton.text());
+    expect(boutons).toContain(actionFiltrerServeur().libelle);
+    expect(boutons).toContain(libelleCatalogue("action.voir_detail"));
+    expect(boutons).not.toContain(libelleCatalogue("action.creer_compte"));
+    expect(boutons).not.toContain(libelleCatalogue("action.attribuer_role"));
+    expect(boutons).not.toContain(libelleCatalogue("action.retirer_role"));
+    expect(boutons).not.toContain(libelleCatalogue("action.se_deconnecter"));
+    expect(boutons).not.toContain(libelleCatalogue("action.ouvrir_premiers_pas"));
+    expect(boutons).not.toContain(libelleCatalogue("action.ouvrir_projets"));
+    expect(boutons).not.toContain(libelleCatalogue("action.consulter_journal"));
+    expect(boutons).not.toContain(libelleCatalogue("action.activer_demonstration"));
+    wrapper.unmount();
+  });
+
   it("n'invente pas le bouton de filtre si le serveur ne l'offre pas", async () => {
     clientMock.lireJournal.mockResolvedValue({
       ok: true,
