@@ -19,6 +19,12 @@ import type {
 
 type RoleGlobal = "administrateur" | "auditeur";
 
+export type SecretsJeuFige = {
+  admin: string;
+  auditeur: string;
+  sansRole: string;
+};
+
 type CompteInterne = {
   reference: string;
   nom_affiche: string;
@@ -80,18 +86,21 @@ export class MagasinFige {
   private journal: JournalInterne[] = [];
   private seq = 1;
   private expiree = false;
+  private secretsJeu: SecretsJeuFige | null = null;
 
-  constructor(jeu: "neuve" | "demo") {
+  constructor(jeu: "neuve" | "demo", secretsJeu?: SecretsJeuFige) {
+    this.secretsJeu = secretsJeu ?? null;
     if (jeu === "demo") this.chargerDemo();
   }
 
-  reinitialiser(jeu: "neuve" | "demo"): void {
+  reinitialiser(jeu: "neuve" | "demo", secretsJeu?: SecretsJeuFige): void {
     this.comptes = [];
     this.session = null;
     this.demo = false;
     this.journal = [];
     this.seq = 1;
     this.expiree = false;
+    if (secretsJeu) this.secretsJeu = secretsJeu;
     if (jeu === "demo") this.chargerDemo();
   }
 
@@ -675,13 +684,17 @@ export class MagasinFige {
   }
 
   private chargerDemo(): void {
-    this.ajouterCompte("Admin Démo", "admin@rackloom.demo.invalid", "secret-demo-admin", [
+    const secrets = this.secretsJeu;
+    if (!secrets) {
+      throw new Error("Le jeu figé de démonstration exige des secrets générés à l'exécution des tests.");
+    }
+    this.ajouterCompte("Admin Démo", "admin@rackloom.demo.invalid", secrets.admin, [
       "administrateur",
     ]);
-    this.ajouterCompte("Auditeur Global", "auditeur@rackloom.demo.invalid", "secret-demo-auditeur", [
+    this.ajouterCompte("Auditeur Global", "auditeur@rackloom.demo.invalid", secrets.auditeur, [
       "auditeur",
     ]);
-    this.ajouterCompte("Sans Rôle", "sans-role@rackloom.demo.invalid", "secret-demo-sans-role", []);
+    this.ajouterCompte("Sans Rôle", "sans-role@rackloom.demo.invalid", secrets.sansRole, []);
     this.journaliser("Admin Démo", "création du premier compte", "Admin Démo");
   }
 

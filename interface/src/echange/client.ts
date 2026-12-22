@@ -1,5 +1,4 @@
 import { operations } from "./operations.gen";
-import { MagasinFige, estErreur } from "./fige/magasin";
 import { normaliserAccueil, normaliserBandeauObjet, normaliserSession } from "./normaliser";
 import type {
   CompteVisible,
@@ -14,8 +13,6 @@ import type {
 
 export type ResultatEchange<T> = { ok: true; valeur: T } | { ok: false; erreur: ErreurLisible };
 
-const jeu = (import.meta.env.VITE_JEU ?? "neuve") as "neuve" | "demo";
-const magasin = new MagasinFige(jeu);
 let jetonCsrf = "";
 
 const operationsLive: Record<string, { methode: string; chemin: string }> = {
@@ -40,10 +37,8 @@ const operationsLive: Record<string, { methode: string; chemin: string }> = {
   lire_catalogue: { methode: "GET", chemin: "/api/catalogue" },
 };
 
-function transport(): "fige" | "serveur" {
-  if (import.meta.env.VITE_TRANSPORT === "serveur") return "serveur";
-  if (import.meta.env.VITE_TRANSPORT === "fige") return "fige";
-  return Object.keys(operations).length > 0 ? "serveur" : "fige";
+function transport(): "serveur" {
+  return "serveur";
 }
 
 function lireCookie(nom: string): string | undefined {
@@ -119,16 +114,9 @@ async function appelServeur<T>(
   return { ok: true, valeur: json as T };
 }
 
-function depuisFige<T>(valeur: T): ResultatEchange<Exclude<T, ErreurLisible>> {
-  if (estErreur(valeur)) return { ok: false, erreur: valeur };
-  return { ok: true, valeur: valeur as Exclude<T, ErreurLisible> };
-}
-
 export const client = {
   transport,
-  magasin,
   async lireAccueil(): Promise<ResultatEchange<ReponseAccueil>> {
-    if (transport() === "fige") return depuisFige(magasin.lireAccueil());
     const resultat = await appelServeur<Record<string, unknown>>("lire_accueil");
     if (!resultat.ok) return resultat;
     return { ok: true, valeur: normaliserAccueil(resultat.valeur) };
@@ -139,7 +127,6 @@ export const client = {
     secret: string;
     confirmation: string;
   }): Promise<ResultatEchange<ReponseSession>> {
-    if (transport() === "fige") return depuisFige(magasin.creerPremierCompte(corps));
     const resultat = await appelServeur<Record<string, unknown>>("creer_premier_compte", {
       corps: {
         nom_affiche: corps.nom_affiche,
@@ -152,7 +139,6 @@ export const client = {
     return { ok: true, valeur: normaliserSession({ ...resultat.valeur, destination: "Connexion" }) };
   },
   async seConnecter(corps: { identifiant: string; secret: string }): Promise<ResultatEchange<ReponseSession>> {
-    if (transport() === "fige") return depuisFige(magasin.seConnecter(corps));
     const resultat = await appelServeur<Record<string, unknown>>("se_connecter", {
       corps: { identifiant: corps.identifiant, secret_connexion: corps.secret },
     });
@@ -160,25 +146,21 @@ export const client = {
     return { ok: true, valeur: normaliserSession(resultat.valeur) };
   },
   async seDeconnecter(): Promise<ResultatEchange<ReponseAccueil>> {
-    if (transport() === "fige") return depuisFige(magasin.seDeconnecter());
     const resultat = await appelServeur<Record<string, unknown>>("se_deconnecter", { corps: {} });
     if (!resultat.ok) return resultat;
     return { ok: true, valeur: normaliserAccueil(resultat.valeur) };
   },
   async lireSession(): Promise<ResultatEchange<ReponseSession>> {
-    if (transport() === "fige") return depuisFige(magasin.lireSession());
     const resultat = await appelServeur<Record<string, unknown>>("lire_session");
     if (!resultat.ok) return resultat;
     return { ok: true, valeur: normaliserSession(resultat.valeur) };
   },
   async lireSansRole(): Promise<ResultatEchange<ReponseSession>> {
-    if (transport() === "fige") return depuisFige(magasin.lireSession());
     const resultat = await appelServeur<Record<string, unknown>>("lire_sans_role");
     if (!resultat.ok) return resultat;
     return { ok: true, valeur: normaliserSession(resultat.valeur) };
   },
   async lirePremiersPas(): Promise<ResultatEchange<ReponsePremiersPas>> {
-    if (transport() === "fige") return depuisFige(magasin.lirePremiersPas());
     const resultat = await appelServeur<Record<string, unknown>>("lire_premiers_pas");
     if (!resultat.ok) return resultat;
     return {
@@ -187,7 +169,6 @@ export const client = {
     };
   },
   async listerComptes(): Promise<ResultatEchange<ReponseComptes>> {
-    if (transport() === "fige") return depuisFige(magasin.listerComptes());
     const resultat = await appelServeur<Record<string, unknown>>("lister_comptes");
     if (!resultat.ok) return resultat;
     return {
@@ -196,7 +177,6 @@ export const client = {
     };
   },
   async lireCompte(reference: string): Promise<ResultatEchange<CompteVisible>> {
-    if (transport() === "fige") return depuisFige(magasin.lireCompte(reference));
     const resultat = await appelServeur<Record<string, unknown>>("lire_compte", {
       params: { reference },
     });
@@ -212,7 +192,6 @@ export const client = {
     secret: string;
     confirmation: string;
   }): Promise<ResultatEchange<CompteVisible>> {
-    if (transport() === "fige") return depuisFige(magasin.creerCompte(corps));
     return appelServeur<CompteVisible>("creer_compte", {
       corps: {
         nom_affiche: corps.nom_affiche,
@@ -223,21 +202,18 @@ export const client = {
     });
   },
   async retirerCompte(reference: string, secret: string): Promise<ResultatEchange<CompteVisible>> {
-    if (transport() === "fige") return depuisFige(magasin.retirerCompte(reference, secret));
     return appelServeur<CompteVisible>("retirer_compte", {
       corps: { secret_connexion: secret },
       params: { reference },
     });
   },
   async attribuerRole(reference: string, role: string, secret: string): Promise<ResultatEchange<CompteVisible>> {
-    if (transport() === "fige") return depuisFige(magasin.attribuerRole(reference, role, secret));
     return appelServeur<CompteVisible>("attribuer_role", {
       corps: { role, portee: "globale", secret_connexion: secret },
       params: { reference },
     });
   },
   async retirerRole(reference: string, role: string, secret: string): Promise<ResultatEchange<CompteVisible>> {
-    if (transport() === "fige") return depuisFige(magasin.retirerRole(reference, role, secret));
     return appelServeur<CompteVisible>("retirer_role", {
       corps: { role, portee: "globale", secret_connexion: secret },
       params: { reference },
@@ -251,7 +227,6 @@ export const client = {
     jusqu_a?: string;
     periode?: string;
   }): Promise<ResultatEchange<ReponseJournal>> {
-    if (transport() === "fige") return depuisFige(magasin.lireJournal(filtres));
     const resultat = await appelServeur<Record<string, unknown>>("lire_journal", { query: filtres });
     if (!resultat.ok) return resultat;
     const valeur = normaliserBandeauObjet(resultat.valeur) as unknown as ReponseJournal;
@@ -259,7 +234,6 @@ export const client = {
     return { ok: true, valeur };
   },
   async lireEntree(reference: string): Promise<ResultatEchange<EntreeJournal>> {
-    if (transport() === "fige") return depuisFige(magasin.lireEntree(reference));
     const resultat = await appelServeur<Record<string, unknown>>("lire_entree_journal", {
       params: { reference },
     });
@@ -270,7 +244,6 @@ export const client = {
     };
   },
   async activerDemo(secret: string): Promise<ResultatEchange<ReponseSession>> {
-    if (transport() === "fige") return depuisFige(magasin.activerDemo(secret));
     const resultat = await appelServeur<Record<string, unknown>>("activer_demonstration", {
       corps: { secret_connexion: secret },
     });
@@ -278,7 +251,6 @@ export const client = {
     return this.lireSession();
   },
   async desactiverDemo(secret: string): Promise<ResultatEchange<ReponseSession>> {
-    if (transport() === "fige") return depuisFige(magasin.desactiverDemo(secret));
     const resultat = await appelServeur<Record<string, unknown>>("desactiver_demonstration", {
       corps: { secret_connexion: secret },
     });
@@ -286,11 +258,9 @@ export const client = {
     return this.lireSession();
   },
   async lireProjets() {
-    if (transport() === "fige") return depuisFige(magasin.lireProjets());
     return this.lirePremiersPas();
   },
   async lireCatalogue() {
-    if (transport() === "fige") return { ok: true as const, valeur: {} };
     return appelServeur<Record<string, unknown>>("lire_catalogue");
   },
 };

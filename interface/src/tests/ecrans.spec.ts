@@ -3,6 +3,7 @@ import { MagasinFige } from "../echange/fige/magasin";
 import { contientCodeInterne } from "../echange/affichage";
 import { catalogueDisponible, lireCatalogue, valeursCatalogue } from "./lire-catalogue";
 import { cheminDepuisEcran, ecranDepuisChemin } from "../echange/navigation";
+import { secretEcran, secretsDemoEcran } from "./secrets-ecran";
 
 function textes(valeur: unknown, acc: string[] = []): string[] {
   if (typeof valeur === "string") acc.push(valeur);
@@ -19,6 +20,7 @@ function textes(valeur: unknown, acc: string[] = []): string[] {
 describe("réponses figées I01", () => {
   it("amorce, connecte, liste les manques, sans dire prête", () => {
     const magasin = new MagasinFige("neuve");
+    const secret = secretEcran();
     const accueil = magasin.lireAccueil();
     expect(accueil.libelle).toBe("Créer le premier compte");
     expect(accueil.sso.niveau_libelle).toBe("non disponible");
@@ -28,16 +30,16 @@ describe("réponses figées I01", () => {
     const creation = magasin.creerPremierCompte({
       nom_affiche: "Admin Test",
       identifiant: "admin@rackloom.demo.invalid",
-      secret: "secret-test",
-      confirmation: "secret-test",
+      secret,
+      confirmation: secret,
     });
     expect("motif" in creation).toBe(false);
     if ("motif" in creation) return;
-    expect(JSON.stringify(creation)).not.toContain("secret-test");
+    expect(JSON.stringify(creation)).not.toContain(secret);
 
     const session = magasin.seConnecter({
       identifiant: "admin@rackloom.demo.invalid",
-      secret: "secret-test",
+      secret,
     });
     expect("motif" in session).toBe(false);
     if ("motif" in session) return;
@@ -55,10 +57,11 @@ describe("réponses figées I01", () => {
   });
 
   it("n’expose aucun code interne dans les textes visibles", () => {
-    const magasin = new MagasinFige("demo");
+    const secrets = secretsDemoEcran();
+    const magasin = new MagasinFige("demo", secrets);
     magasin.seConnecter({
       identifiant: "admin@rackloom.demo.invalid",
-      secret: "secret-demo-admin",
+      secret: secrets.admin,
     });
     const paquets = [
       magasin.lireAccueil(),
@@ -77,12 +80,13 @@ describe("réponses figées I01", () => {
   });
 
   it("active le bandeau de démonstration, y compris avant connexion", () => {
-    const magasin = new MagasinFige("demo");
+    const secrets = secretsDemoEcran();
+    const magasin = new MagasinFige("demo", secrets);
     magasin.seConnecter({
       identifiant: "admin@rackloom.demo.invalid",
-      secret: "secret-demo-admin",
+      secret: secrets.admin,
     });
-    const active = magasin.activerDemo("secret-demo-admin");
+    const active = magasin.activerDemo(secrets.admin);
     expect("motif" in active).toBe(false);
     magasin.seDeconnecter();
     const accueil = magasin.lireAccueil();
@@ -91,10 +95,11 @@ describe("réponses figées I01", () => {
   });
 
   it("informe la personne sans rôle", () => {
-    const magasin = new MagasinFige("demo");
+    const secrets = secretsDemoEcran();
+    const magasin = new MagasinFige("demo", secrets);
     const session = magasin.seConnecter({
       identifiant: "sans-role@rackloom.demo.invalid",
-      secret: "secret-demo-sans-role",
+      secret: secrets.sansRole,
     });
     expect("motif" in session).toBe(false);
     if ("motif" in session) return;

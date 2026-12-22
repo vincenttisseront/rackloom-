@@ -1,8 +1,7 @@
 /// <reference types="vite/client" />
 
 interface ImportMetaEnv {
-  readonly VITE_TRANSPORT?: "fige" | "serveur";
-  readonly VITE_JEU?: "neuve" | "demo";
+  readonly VITE_TRANSPORT?: "serveur";
 }
 
 interface ImportMeta {
